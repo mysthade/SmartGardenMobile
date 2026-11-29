@@ -101,7 +101,7 @@ npx expo start
 - Якщо S3/MinIO недоступний (або задано `STORAGE_DRIVER=local`), `StorageService` автоматично перемикається на локальне сховище в `server/uploads/` і видає підписані HMAC-SHA256 посилання (`/api/v1/storage/upload` та `/api/v1/storage/object`).
 - Мобільний клієнт зчитує локальні `file://` / `content://` URI через `XMLHttpRequest` (`responseType = 'blob'`) та резолвить `localhost`-посилання через `resolveAssetUrl` на актуальний `API_BASE_URL`, щоб фото завантажувались і відображались на фізичному Android-пристрої.
 
-## Перевірка та тести
+# Перевірка та тести
 
 ```bash
 # Тести мобільного додатку
@@ -116,4 +116,56 @@ npm run lint
 # Збірка бекенду
 pnpm --filter @smart-garden/api build
 ```
+
+## Як зібрати Release APK / AAB (Android)
+
+### 1. Генерація нативного проєкту та `local.properties`
+
+```bash
+npx expo prebuild --platform android
+```
+
+Створіть або перевірте файл `android/local.properties` (не комітиться в Git):
+
+```properties
+sdk.dir=C:\\Users\\<USER>\\AppData\\Local\\Android\\Sdk
+```
+
+### 2. Генерація власного Release Keystore (термін дії ≥ 25 років)
+
+Зберігайте файл ключа та паролі **поза репозиторієм** (наприклад, у `C:\Users\<USER>\smartgarden-release.keystore`):
+
+```bash
+keytool -genkeypair -v -storetype PKCS12 -keystore C:\Users\%USERNAME%\smartgarden-release.keystore -alias smartgarden-key -keyalg RSA -keysize 2048 -validity 10000
+```
+
+### 3. Мінімізація (R8/ProGuard) та збірка
+
+У `android/app/build.gradle` для `release` увімкніть:
+
+```groovy
+minifyEnabled true
+shrinkResources true
+```
+
+Збірка Release AAB та APK:
+
+```bash
+cd android
+./gradlew bundleRelease
+./gradlew assembleRelease
+```
+
+Після збірки обов'язково збережіть файл відповідності імен для деобфускації стектрейсів:
+`android/app/build/outputs/mapping/release/mapping.txt`.
+
+Також доступна хмарна збірка через `eas.json` (`preview` — APK, `production` — AAB).
+
+## Матеріали сторінки в магазині
+
+- **Назва:** `Smart Garden`
+- **Короткий опис (65/80 символів):** `Планувальник саду, догляд за рослинами, облік урожаю та аналітика`
+- **Повний опис:**
+  Smart Garden — мобільний помічник для планування саду, городу й теплиць. Створюйте сади та зони довільних розмірів, розміщуйте рослини на інтерактивній сітці, ведіть календар догляду й завдань, фіксуйте проблеми з фотографіями, рахуйте врожай та аналізуйте продуктивність кожної грядки навіть в офлайн-режимі.
+
 

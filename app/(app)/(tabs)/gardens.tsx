@@ -538,8 +538,10 @@ export default function GardensScreen() {
           ) : (
             <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <Map size={40} color={theme.mu} />
-              <Text style={[styles.emptyTitle, { color: theme.tx }]}>Немає зон у цьому саді</Text>
-              <Text style={[styles.muted, { color: theme.mu }]}>
+              <Text style={[styles.emptyTitle, { color: theme.tx, fontSize: theme.fontSize.lg }]}>
+                Немає зон у цьому саді
+              </Text>
+              <Text style={[styles.muted, { color: theme.mu, fontSize: theme.fontSize.sm }]}>
                 Створіть грядку, теплицю або клумбу, щоб висаджувати рослини.
               </Text>
               <Pressable
@@ -550,7 +552,9 @@ export default function GardensScreen() {
                 }}
               >
                 <Plus size={16} color="#fff" />
-                <Text style={styles.createFirstBtnText}>Створити першу зону</Text>
+                <Text style={[styles.createFirstBtnText, { fontSize: theme.fontSize.md }]}>
+                  Створити першу зону
+                </Text>
               </Pressable>
             </View>
           )
