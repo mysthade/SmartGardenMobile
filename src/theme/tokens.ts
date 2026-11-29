@@ -1,8 +1,17 @@
 /**
  * Дизайн-токени Smart Garden (єдине джерело для світлої/темної теми).
- * Значення — з референсу welcome-flow-v2.
+ * Власна ботанічна колірна схема без перекриття динамічним кольором зі шпалер.
  */
 export type ThemeName = 'light' | 'dark';
+
+export interface ThemeFontSizes {
+  xs: number;
+  sm: number;
+  md: number;
+  lg: number;
+  xl: number;
+  title: number;
+}
 
 export interface ThemeTokens {
   name: ThemeName;
@@ -16,7 +25,18 @@ export interface ThemeTokens {
   ac3: string;
   /** Колір помилок/небезпечних дій: світла #d64545, темна #e5695f. */
   danger: string;
+  errorBg: string;
+  fontSize: ThemeFontSizes;
 }
+
+const fontSizes: ThemeFontSizes = {
+  xs: 11,
+  sm: 13,
+  md: 15,
+  lg: 17,
+  xl: 20,
+  title: 24,
+};
 
 export const lightTheme: ThemeTokens = {
   name: 'light',
@@ -29,6 +49,8 @@ export const lightTheme: ThemeTokens = {
   ac2: '#1f6e42',
   ac3: '#eaf6ee',
   danger: '#d64545',
+  errorBg: '#fdeeed',
+  fontSize: fontSizes,
 };
 
 export const darkTheme: ThemeTokens = {
@@ -42,6 +64,8 @@ export const darkTheme: ThemeTokens = {
   ac2: '#2f8f57',
   ac3: '#17251c',
   danger: '#e5695f',
+  errorBg: '#2e1919',
+  fontSize: fontSizes,
 };
 
 export const themes: Record<ThemeName, ThemeTokens> = {

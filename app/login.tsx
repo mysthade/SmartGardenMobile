@@ -1,7 +1,7 @@
-import { loginSchema } from '@smart-garden/validation';
+import { loginSchema, passwordSchema } from '@smart-garden/validation';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, type TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   AuthField,
   AuthFormError,
@@ -12,6 +12,7 @@ import {
 } from '@/src/components/auth';
 import { SubmitButton } from '@/src/components/auth/submit-button';
 import { useAuth } from '@/src/features/auth/auth-context';
+import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
 
@@ -29,6 +30,14 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Forgot password & email verification recovery modal
+  const [recoveryMode, setRecoveryMode] = useState<'forgot' | 'verify' | null>(null);
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryNewPass, setRecoveryNewPass] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMsg, setRecoveryMsg] = useState<string | null>(null);
 
   const onSubmit = async () => {
     if (submitting) {
@@ -108,13 +117,36 @@ export default function LoginScreen() {
       />
 
       {formError ? <AuthFormError message={formError} /> : null}
+      {formError && formError.toLowerCase().includes('email') ? (
+        <Pressable
+          onPress={() => {
+            setRecoveryEmail(email.trim());
+            setRecoveryCode('');
+            setRecoveryMsg(null);
+            setRecoveryMode('verify');
+          }}
+          style={styles.forgotWrap}
+        >
+          <Text style={[styles.forgot, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
+            Підтвердити email кодом
+          </Text>
+        </Pressable>
+      ) : null}
 
-      {/* TODO(forgot-password): екрана відновлення пароля в mobile ще немає — потрібен окремий флоу. */}
-      <View style={styles.forgotWrap}>
+      <Pressable
+        onPress={() => {
+          setRecoveryEmail(email.trim());
+          setRecoveryCode('');
+          setRecoveryNewPass('');
+          setRecoveryMsg(null);
+          setRecoveryMode('forgot');
+        }}
+        style={styles.forgotWrap}
+      >
         <Text style={[styles.forgot, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
           Забули пароль?
         </Text>
-      </View>
+      </Pressable>
 
       <SubmitButton
         title="Увійти"
@@ -128,6 +160,129 @@ export default function LoginScreen() {
         action="Зареєструватися"
         onPress={() => router.push('/register')}
       />
+
+      {recoveryMode ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => setRecoveryMode(null)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+              <Text style={[styles.modalTitle, { color: theme.tx }]}>
+                {recoveryMode === 'forgot' ? 'Відновлення пароля' : 'Підтвердження email'}
+              </Text>
+              <TextInput
+                value={recoveryEmail}
+                onChangeText={setRecoveryEmail}
+                placeholder="Email"
+                placeholderTextColor={theme.mu}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                style={[styles.modalInput, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
+              />
+              <Pressable
+                disabled={recoveryBusy}
+                onPress={async () => {
+                  const target = recoveryEmail.trim().toLowerCase();
+                  if (!target) {
+                    Alert.alert('Помилка', 'Введіть email');
+                    return;
+                  }
+                  setRecoveryBusy(true);
+                  try {
+                    const res =
+                      recoveryMode === 'forgot'
+                        ? await api.forgotPassword(target)
+                        : await api.resendVerification(target);
+                    setRecoveryMsg(res.message);
+                  } catch (err) {
+                    Alert.alert('Помилка', formatApiError(err, 'Не вдалося надіслати код'));
+                  } finally {
+                    setRecoveryBusy(false);
+                  }
+                }}
+                style={[styles.modalOutlineBtn, { borderColor: theme.ac }]}
+              >
+                <Text style={[styles.modalOutlineText, { color: theme.ac }]}>
+                  Надіслати код на пошту
+                </Text>
+              </Pressable>
+
+              {recoveryMsg ? (
+                <Text style={[styles.modalHint, { color: theme.ac }]}>{recoveryMsg}</Text>
+              ) : null}
+
+              <TextInput
+                value={recoveryCode}
+                onChangeText={setRecoveryCode}
+                placeholder="Код підтвердження (6 цифр)"
+                placeholderTextColor={theme.mu}
+                autoCapitalize="none"
+                style={[styles.modalInput, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
+              />
+
+              {recoveryMode === 'forgot' ? (
+                <TextInput
+                  value={recoveryNewPass}
+                  onChangeText={setRecoveryNewPass}
+                  placeholder="Новий пароль (мін. 10 символів)"
+                  placeholderTextColor={theme.mu}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  style={[styles.modalInput, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
+                />
+              ) : null}
+
+              <View style={styles.modalActions}>
+                <Pressable
+                  onPress={() => setRecoveryMode(null)}
+                  style={[styles.modalCancelBtn, { borderColor: theme.bd }]}
+                >
+                  <Text style={{ color: theme.mu, fontWeight: '600' }}>Скасувати</Text>
+                </Pressable>
+                <Pressable
+                  disabled={recoveryBusy}
+                  onPress={async () => {
+                    const code = recoveryCode.trim();
+                    if (code.length < 6) {
+                      Alert.alert('Помилка', 'Введіть 6-значний код із пошти');
+                      return;
+                    }
+                    if (recoveryMode === 'forgot') {
+                      const p = passwordSchema.safeParse(recoveryNewPass);
+                      if (!p.success) {
+                        Alert.alert('Помилка', p.error.issues[0]?.message ?? 'Некоректний пароль');
+                        return;
+                      }
+                    }
+                    setRecoveryBusy(true);
+                    try {
+                      if (recoveryMode === 'forgot') {
+                        await api.resetPassword(code, recoveryNewPass);
+                        Alert.alert('Успіх', 'Пароль оновлено. Тепер можна увійти.');
+                      } else {
+                        await api.verifyEmail(code);
+                        Alert.alert('Успіх', 'Email підтверджено! Тепер можна увійти.');
+                        setFormError(null);
+                      }
+                      setRecoveryMode(null);
+                    } catch (err) {
+                      Alert.alert('Помилка', formatApiError(err, 'Невірний або прострочений код'));
+                    } finally {
+                      setRecoveryBusy(false);
+                    }
+                  }}
+                  style={[styles.modalSaveBtn, { backgroundColor: theme.ac }]}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>Підтвердити</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      ) : null}
     </AuthScreenLayout>
   );
 }
@@ -135,5 +290,47 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   forgotWrap: { alignItems: 'flex-end', marginTop: 10 },
   forgot: { fontSize: 13, fontWeight: '700' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    gap: 10,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 15,
+  },
+  modalOutlineBtn: {
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  modalOutlineText: { fontSize: 14, fontWeight: '700' },
+  modalHint: { fontSize: 13, fontWeight: '600' },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  modalCancelBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalSaveBtn: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
 });
 

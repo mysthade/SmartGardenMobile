@@ -26,17 +26,17 @@ export function QueryErrorCard({
 
   return (
     <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-      <View style={[styles.iconWrap, { backgroundColor: theme.name === 'dark' ? '#2e1919' : '#fdeeed' }]}>
+      <View style={[styles.iconWrap, { backgroundColor: theme.errorBg }]}>
         {network ? (
           <WifiOff size={24} color={theme.danger} />
         ) : (
           <AlertTriangle size={24} color={theme.danger} />
         )}
       </View>
-      <Text style={[styles.title, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
+      <Text style={[styles.title, { color: theme.tx, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={1.3}>
         {title ?? (network ? 'Немає зʼєднання з сервером' : 'Помилка завантаження')}
       </Text>
-      <Text style={[styles.message, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
+      <Text style={[styles.message, { color: theme.mu, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={1.3}>
         {message}
       </Text>
       {onRetry ? (
@@ -47,7 +47,7 @@ export function QueryErrorCard({
           style={[styles.retryBtn, { backgroundColor: theme.ac }]}
         >
           <RotateCw size={15} color="#ffffff" />
-          <Text style={styles.retryText} maxFontSizeMultiplier={1.3}>
+          <Text style={[styles.retryText, { fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={1.3}>
             Повторити
           </Text>
         </Pressable>

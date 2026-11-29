@@ -3,22 +3,28 @@
     "name": "Smart Garden",
     "slug": "SmartGardenMobile",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "smartgarden",
     "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f6faf6"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.smartgarden.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2f8f57",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.smartgarden.app",
+      "versionCode": 1,
       "predictiveBackGestureEnabled": false
     },
     "web": {

@@ -389,7 +389,7 @@ export default function ProfileScreen() {
             <TextInput
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="Щонайменше 8 символів"
+              placeholder="Щонайменше 10 символів"
               placeholderTextColor={theme.mu}
               secureTextEntry
               autoCapitalize="none"
