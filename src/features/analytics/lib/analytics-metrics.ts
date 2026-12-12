@@ -1,4 +1,5 @@
 import type { AnalyticsSummaryDto } from '@smart-garden/types';
+import { translate, type TranslationKey } from '@/src/i18n';
 
 export type BreakdownRow = {
   key: string;
@@ -20,29 +21,42 @@ export type ProductivityInsight = {
   message: string;
 };
 
-const CARE_META: Record<string, { label: string; color: string }> = {
-  WATERING: { label: 'Полив та зволоження', color: '#2980B9' },
-  FERTILIZING: { label: 'Підживлення та добрива', color: '#8E44AD' },
-  PRUNING: { label: 'Обрізка та формування', color: '#16A085' },
-  PEST_TREATMENT: { label: 'Захист від шкідників', color: '#D35400' },
-  SOIL_TREATMENT: { label: 'Догляд за ґрунтом', color: '#7F8C8D' },
-  TRANSPLANTING: { label: 'Пересадка', color: '#27AE60' },
-  TYING: { label: 'Підв’язування', color: '#E67E22' },
-  OTHER: { label: 'Інший догляд', color: '#5D6D7E' },
+const CARE_META: Record<string, { labelKey: TranslationKey; color: string }> = {
+  WATERING: { labelKey: 'analytics.care.WATERING', color: '#2980B9' },
+  FERTILIZING: { labelKey: 'analytics.care.FERTILIZING', color: '#8E44AD' },
+  PRUNING: { labelKey: 'analytics.care.PRUNING', color: '#16A085' },
+  PEST_TREATMENT: { labelKey: 'analytics.care.PEST_TREATMENT', color: '#D35400' },
+  SOIL_TREATMENT: { labelKey: 'analytics.care.SOIL_TREATMENT', color: '#7F8C8D' },
+  TRANSPLANTING: { labelKey: 'analytics.care.TRANSPLANTING', color: '#27AE60' },
+  TYING: { labelKey: 'analytics.care.TYING', color: '#E67E22' },
+  OTHER: { labelKey: 'analytics.care.OTHER', color: '#5D6D7E' },
 };
 
-const STATUS_META: Record<string, { label: string; color: string }> = {
-  GROWING: { label: 'Активний ріст', color: '#27AE60' },
-  FLOWERING: { label: 'Цвітіння', color: '#9B59B6' },
-  FRUITING: { label: 'Плодоношення', color: '#E67E22' },
-  HARVESTING: { label: 'Збір урожаю', color: '#D35400' },
-  PLANTED: { label: 'Висаджено', color: '#2980B9' },
-  PLANNED: { label: 'Заплановано', color: '#7F8C8D' },
-  FINISHED: { label: 'Завершено сезон', color: '#95A5A6' },
-  HAS_PROBLEM: { label: 'Потребує уваги', color: '#C0392B' },
+const STATUS_META: Record<string, { labelKey: TranslationKey; color: string }> = {
+  GROWING: { labelKey: 'analytics.status.GROWING', color: '#27AE60' },
+  FLOWERING: { labelKey: 'analytics.status.FLOWERING', color: '#9B59B6' },
+  FRUITING: { labelKey: 'analytics.status.FRUITING', color: '#E67E22' },
+  HARVESTING: { labelKey: 'analytics.status.HARVESTING', color: '#D35400' },
+  PLANTED: { labelKey: 'analytics.status.PLANTED', color: '#2980B9' },
+  PLANNED: { labelKey: 'analytics.status.PLANNED', color: '#7F8C8D' },
+  FINISHED: { labelKey: 'analytics.status.FINISHED', color: '#95A5A6' },
+  HAS_PROBLEM: { labelKey: 'analytics.status.HAS_PROBLEM', color: '#C0392B' },
 };
 
-const UK_MONTHS = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
+const MONTH_KEYS: TranslationKey[] = [
+  'analytics.month.1',
+  'analytics.month.2',
+  'analytics.month.3',
+  'analytics.month.4',
+  'analytics.month.5',
+  'analytics.month.6',
+  'analytics.month.7',
+  'analytics.month.8',
+  'analytics.month.9',
+  'analytics.month.10',
+  'analytics.month.11',
+  'analytics.month.12',
+];
 
 function round1(val: number): number {
   return Math.round(val * 10) / 10;
@@ -56,7 +70,8 @@ export function formatMonthShort(period: string): string {
   const parts = period.split('-');
   if (parts.length < 2) return period;
   const monthIdx = Number(parts[1]) - 1;
-  return UK_MONTHS[monthIdx] ?? period;
+  const key = MONTH_KEYS[monthIdx];
+  return key ? translate(key) : period;
 }
 
 export function computeHarvestMetrics(summary: AnalyticsSummaryDto | undefined, year: number) {
@@ -129,13 +144,13 @@ export function computeCareBreakdown(careByType: Array<{ type: string; count: nu
     .filter((item) => item.count > 0)
     .sort((a, b) => b.count - a.count)
     .map((item) => {
-      const meta = CARE_META[item.type] ?? { label: item.type, color: '#5D6D7E' };
+      const meta = CARE_META[item.type];
       return {
         key: item.type,
-        label: meta.label,
+        label: meta ? translate(meta.labelKey) : item.type,
         count: item.count,
         percentage: Math.round((item.count / total) * 100),
-        color: meta.color,
+        color: meta?.color ?? '#5D6D7E',
       };
     });
 }
@@ -147,13 +162,13 @@ export function computeStatusBreakdown(plantsByStatus: Array<{ status: string; c
     .filter((item) => item.count > 0)
     .sort((a, b) => b.count - a.count)
     .map((item) => {
-      const meta = STATUS_META[item.status] ?? { label: item.status, color: '#7F8C8D' };
+      const meta = STATUS_META[item.status];
       return {
         key: item.status,
-        label: meta.label,
+        label: meta ? translate(meta.labelKey) : item.status,
         count: item.count,
         percentage: Math.round((item.count / total) * 100),
-        color: meta.color,
+        color: meta?.color ?? '#7F8C8D',
       };
     });
 }
@@ -176,33 +191,40 @@ export function buildProductivityInsights(
   if (summary.overdueTasksCount > 0) {
     insights.push({
       tone: 'warn',
-      title: `Прострочені завдання (${summary.overdueTasksCount})`,
-      message: 'Є завдання догляду з простроченим терміном. Перевірте список завдань, щоб не втратити темп росту рослин.',
+      title: translate('analytics.insight.overdueTitle', { count: summary.overdueTasksCount }),
+      message: translate('analytics.insight.overdueMsg'),
     });
   }
 
   if (summary.openProblemsCount > 0) {
     insights.push({
       tone: 'warn',
-      title: `Відкриті проблеми (${summary.openProblemsCount})`,
-      message: 'Зафіксовано активні проблеми зі здоров’ям рослин. Своєчасна обробка зменшує втрати врожаю.',
+      title: translate('analytics.insight.problemsTitle', { count: summary.openProblemsCount }),
+      message: translate('analytics.insight.problemsMsg'),
     });
   }
 
   if (summary.plantsCount > 0 && summary.careLast30DaysCount === 0) {
     insights.push({
       tone: 'info',
-      title: 'Немає записів догляду за 30 днів',
-      message: 'Фіксуйте полив, підживлення та обробку в картці рослини, щоб бачити реальний баланс догляду.',
+      title: translate('analytics.insight.noCareTitle'),
+      message: translate('analytics.insight.noCareMsg'),
     });
   }
 
   if (seasonMassKg > 0) {
-    const densityPart = yieldKgPerSqM !== null ? ` (продуктивність ${yieldKgPerSqM} кг/м²)` : '';
+    const densityPart =
+      yieldKgPerSqM !== null
+        ? translate('analytics.insight.yieldDensity', { yield: yieldKgPerSqM })
+        : '';
     insights.push({
       tone: 'ok',
-      title: `Урожайність сезону: ${seasonMassKg} кг`,
-      message: `Зібрано ${seasonMassKg} кг урожаю${densityPart} по ${summary.plantsCount} рослинах.`,
+      title: translate('analytics.insight.yieldTitle', { mass: seasonMassKg }),
+      message: translate('analytics.insight.yieldMsg', {
+        mass: seasonMassKg,
+        density: densityPart,
+        plants: summary.plantsCount,
+      }),
     });
   }
 
@@ -210,14 +232,19 @@ export function buildProductivityInsights(
     const rate = computeTaskCompletionRate(summary);
     insights.push({
       tone: 'ok',
-      title: 'Сад у стабільному стані',
+      title: translate('analytics.insight.stableTitle'),
       message:
         rate !== null
-          ? `Виконано ${rate}% запланованих завдань, за останні 30 днів проведено ${summary.careLast30DaysCount} операцій догляду.`
-          : `У саду ${summary.plantsCount} рослин у ${summary.zonesCount} зонах без відкритих проблем чи прострочених завдань.`,
+          ? translate('analytics.insight.stableRateMsg', {
+              rate,
+              care: summary.careLast30DaysCount,
+            })
+          : translate('analytics.insight.stableNoRateMsg', {
+              plants: summary.plantsCount,
+              zones: summary.zonesCount,
+            }),
     });
   }
 
   return insights;
 }
-

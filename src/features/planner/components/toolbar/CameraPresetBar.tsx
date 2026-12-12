@@ -14,6 +14,7 @@ import {
   RotateCcw,
 } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n, type TranslationKey } from '@/src/i18n';
 import type { CameraPreset } from '../../types';
 
 interface CameraPresetBarProps {
@@ -26,20 +27,20 @@ interface CameraPresetBarProps {
 
 interface PresetOption {
   key: CameraPreset;
-  label: string;
+  labelKey: TranslationKey;
   icon?: typeof Eye;
-  desc: string;
+  descKey: TranslationKey;
 }
 
 const PRESETS: PresetOption[] = [
-  { key: 'top', label: 'Зверху', icon: Eye, desc: 'Вигляд зверху (ортогональний)' },
-  { key: 'isometric', label: 'Ізометрія', icon: Layers, desc: 'Ізометричний 3D ракурс' },
-  { key: 'perspective', label: 'Перспектива', desc: 'Перспективний огляд' },
-  { key: 'ground', label: 'З землі', desc: 'Огляд на рівні очей' },
-  { key: 'north', label: 'Пн', icon: Compass, desc: 'Вигляд з півночі' },
-  { key: 'east', label: 'Сх', desc: 'Вигляд зі сходу' },
-  { key: 'south', label: 'Пд', desc: 'Вигляд з півдня' },
-  { key: 'west', label: 'Зх', desc: 'Вигляд із заходу' },
+  { key: 'top', labelKey: 'planner.camera.top', icon: Eye, descKey: 'planner.camera.topDesc' },
+  { key: 'isometric', labelKey: 'planner.camera.isometric', icon: Layers, descKey: 'planner.camera.isometricDesc' },
+  { key: 'perspective', labelKey: 'planner.camera.perspective', descKey: 'planner.camera.perspectiveDesc' },
+  { key: 'ground', labelKey: 'planner.camera.ground', descKey: 'planner.camera.groundDesc' },
+  { key: 'north', labelKey: 'planner.camera.north', icon: Compass, descKey: 'planner.camera.northDesc' },
+  { key: 'east', labelKey: 'planner.camera.east', descKey: 'planner.camera.eastDesc' },
+  { key: 'south', labelKey: 'planner.camera.south', descKey: 'planner.camera.southDesc' },
+  { key: 'west', labelKey: 'planner.camera.west', descKey: 'planner.camera.westDesc' },
 ];
 
 export const CameraPresetBar = React.memo(function CameraPresetBar({
@@ -49,6 +50,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
   hasSelection,
   theme,
 }: CameraPresetBarProps) {
+  const { t } = useI18n();
   const scrollRef = useRef<ScrollView>(null);
 
   return (
@@ -73,7 +75,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
           {/* Edit in 2D button if object selected */}
           {hasSelection && (
             <Pressable
-              accessibilityLabel="Редагувати вибраний об'єкт у 2D"
+              accessibilityLabel={t('planner.camera.edit2DA11y')}
               accessibilityRole="button"
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               style={({ pressed }) => [
@@ -86,7 +88,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
               onPress={onEditIn2D}
             >
               <Edit3 size={15} color="#fff" />
-              <Text style={styles.editBtnText}>В 2D</Text>
+              <Text style={styles.editBtnText}>{t('planner.camera.edit2DBtn')}</Text>
             </Pressable>
           )}
 
@@ -95,7 +97,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
             return (
               <Pressable
                 key={p.key}
-                accessibilityLabel={p.desc}
+                accessibilityLabel={t(p.descKey)}
                 accessibilityRole="button"
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                 style={({ pressed }) => [
@@ -110,7 +112,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
               >
                 {IconComp && <IconComp size={14} color={theme.tx} />}
                 <Text style={[styles.presetBtnText, { color: theme.tx }]}>
-                  {p.label}
+                  {t(p.labelKey)}
                 </Text>
               </Pressable>
             );
@@ -122,7 +124,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
 
         {/* Pinned Reset Camera Button (Always visible on any screen width) */}
         <Pressable
-          accessibilityLabel="Скинути ракурс камери (Північ угорі)"
+          accessibilityLabel={t('planner.camera.resetA11y')}
           accessibilityRole="button"
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
           style={({ pressed }) => [
@@ -136,7 +138,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
           onPress={onResetCamera}
         >
           <RotateCcw size={15} color={theme.tx} />
-          <Text style={[styles.resetBtnText, { color: theme.tx }]}>Скинути</Text>
+          <Text style={[styles.resetBtnText, { color: theme.tx }]}>{t('planner.camera.resetBtn')}</Text>
         </Pressable>
       </View>
     </View>

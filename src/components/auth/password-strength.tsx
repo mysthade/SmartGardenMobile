@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { translate, useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { ThemeTokens } from '@/src/theme/tokens';
 
@@ -30,14 +31,14 @@ export function getPasswordStrength(password: string): PasswordStrengthResult {
   const criteriaCount = [hasLower, hasUpper, hasDigit, hasSpecial].filter(Boolean).length;
 
   if (length < 8 || criteriaCount <= 1) {
-    return { score: 1, label: 'Слабкий' };
+    return { score: 1, label: translate('auth.password.weak') };
   }
 
   if (length >= 10 && criteriaCount >= 3) {
-    return { score: 3, label: 'Надійний' };
+    return { score: 3, label: translate('auth.password.strong') };
   }
 
-  return { score: 2, label: 'Середній' };
+  return { score: 2, label: translate('auth.password.medium') };
 }
 
 export function getStrengthColor(score: PasswordStrengthScore, theme: ThemeTokens): string {
@@ -65,14 +66,16 @@ export function PasswordStrengthMeter({
   password,
   hasError = false,
   errorMessage,
-  hint = 'Щонайменше 8 символів',
+  hint,
   testID = 'password-strength',
 }: PasswordStrengthMeterProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
+  const resolvedHint = hint ?? t('auth.password.hint');
   const strength = getPasswordStrength(password);
   const activeColor = getStrengthColor(strength.score, theme);
 
-  const displayMessage = hasError ? (errorMessage || hint) : hint;
+  const displayMessage = hasError ? (errorMessage || resolvedHint) : resolvedHint;
   const messageColor = hasError ? theme.danger : theme.mu;
 
   return (

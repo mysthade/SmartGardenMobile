@@ -15,7 +15,8 @@ import {
   X,
 } from 'lucide-react-native';
 import type { ZoneType } from '@smart-garden/types';
-import { ZONE_TYPE_LABEL } from '@/src/lib/zone-labels';
+import { zoneTypeLabel } from '@/src/lib/zone-labels';
+import { useI18n } from '@/src/i18n';
 import type { SaveStatus } from '../store';
 
 type Props = {
@@ -50,6 +51,7 @@ const STATUS_COLOR: Record<SaveStatus, string> = {
 };
 
 function EditorToolbarInner(props: Props) {
+  const { t } = useI18n();
   const { theme } = props;
 
   return (
@@ -57,7 +59,7 @@ function EditorToolbarInner(props: Props) {
       {/* Верхній рядок: Закрити, назва + бейдж типу, компактна крапка статусу, «Зберегти» */}
       <View style={styles.topRow}>
         <Pressable
-          accessibilityLabel="Закрити редактор"
+          accessibilityLabel={t('zoneEditor.toolbar.closeA11y')}
           hitSlop={8}
           onPress={props.onBack}
           style={styles.iconBtn}
@@ -77,7 +79,7 @@ function EditorToolbarInner(props: Props) {
           <View style={styles.subRow}>
             <View style={[styles.badge, { backgroundColor: theme.bd }]}>
               <Text maxFontSizeMultiplier={1.3} style={[styles.badgeText, { color: theme.tx }]}>
-                {ZONE_TYPE_LABEL[props.zoneType] ?? props.zoneType}
+                {zoneTypeLabel(props.zoneType)}
               </Text>
             </View>
             {/* Компактна крапка статусу замість довгого тексту */}
@@ -100,7 +102,7 @@ function EditorToolbarInner(props: Props) {
                 >
                   <RotateCcw size={10} color="#d64545" />
                   <Text maxFontSizeMultiplier={1.3} style={styles.retryText}>
-                    Повторити
+                    {t('zoneEditor.retry')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -109,7 +111,7 @@ function EditorToolbarInner(props: Props) {
         </View>
 
         <Pressable
-          accessibilityLabel="Зберегти схему"
+          accessibilityLabel={t('zoneEditor.toolbar.saveA11y')}
           onPress={props.onSave}
           style={[
             styles.saveBtn,
@@ -127,7 +129,7 @@ function EditorToolbarInner(props: Props) {
               { color: props.saveStatus === 'dirty' ? '#fff' : theme.tx },
             ]}
           >
-            {props.saveStatus === 'saving' ? '…' : 'Зберегти'}
+            {props.saveStatus === 'saving' ? '…' : t('zoneEditor.toolbar.saveBtn')}
           </Text>
         </Pressable>
       </View>
@@ -140,14 +142,14 @@ function EditorToolbarInner(props: Props) {
           contentContainerStyle={styles.actionsContent}
         >
           <ToolBtn
-            label="Назад (скасувати)"
+            label={t('zoneEditor.toolbar.undoA11y')}
             icon={<Undo2 size={19} color={props.canUndo ? theme.tx : theme.mu} />}
             disabled={!props.canUndo}
             onPress={props.onUndo}
             theme={theme}
           />
           <ToolBtn
-            label="Вперед (повторити)"
+            label={t('zoneEditor.toolbar.redoA11y')}
             icon={<Redo2 size={19} color={props.canRedo ? theme.tx : theme.mu} />}
             disabled={!props.canRedo}
             onPress={props.onRedo}
@@ -155,33 +157,33 @@ function EditorToolbarInner(props: Props) {
           />
           <View style={[styles.separator, { backgroundColor: theme.bd }]} />
           <ToolBtn
-            label="Зменшити масштаб"
+            label={t('zoneEditor.toolbar.zoomOutA11y')}
             icon={<Minus size={19} color={theme.tx} />}
             onPress={props.onZoomOut}
             theme={theme}
           />
           <ToolBtn
-            label="Збільшити масштаб"
+            label={t('zoneEditor.toolbar.zoomInA11y')}
             icon={<Plus size={19} color={theme.tx} />}
             onPress={props.onZoomIn}
             theme={theme}
           />
           <ToolBtn
-            label="Вписати в екран"
+            label={t('zoneEditor.toolbar.fitA11y')}
             icon={<Maximize size={19} color={theme.tx} />}
             onPress={props.onFit}
             theme={theme}
           />
           <View style={[styles.separator, { backgroundColor: theme.bd }]} />
           <ToolBtn
-            label="Сітка"
+            label={t('zoneEditor.toolbar.gridA11y')}
             icon={<Grid3x3 size={19} color={props.showGrid ? theme.ac : theme.mu} />}
             active={props.showGrid}
             onPress={props.onToggleGrid}
             theme={theme}
           />
           <ToolBtn
-            label="Прив'язка до сітки"
+            label={t('zoneEditor.toolbar.snapA11y')}
             icon={<Magnet size={19} color={props.snapToGrid ? theme.ac : theme.mu} />}
             active={props.snapToGrid}
             onPress={props.onToggleSnap}
@@ -189,14 +191,14 @@ function EditorToolbarInner(props: Props) {
           />
           <View style={[styles.separator, { backgroundColor: theme.bd }]} />
           <ToolBtn
-            label="Дублювати рослину"
+            label={t('zoneEditor.toolbar.duplicateA11y')}
             icon={<Copy size={19} color={props.hasSelection ? theme.tx : theme.mu} />}
             disabled={!props.hasSelection}
             onPress={props.onDuplicate}
             theme={theme}
           />
           <ToolBtn
-            label="Видалити рослину"
+            label={t('zoneEditor.toolbar.deleteA11y')}
             icon={<Trash2 size={19} color={props.hasSelection ? theme.danger : theme.mu} />}
             disabled={!props.hasSelection}
             onPress={props.onDelete}

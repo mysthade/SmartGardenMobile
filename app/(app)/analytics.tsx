@@ -22,12 +22,14 @@ import {
   computeStatusBreakdown,
   computeTaskCompletionRate,
 } from '@/src/features/analytics/lib/analytics-metrics';
+import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { type ThemeTokens } from '@/src/theme/tokens';
 
 export default function AnalyticsScreen() {
   const { theme } = useTheme();
+  const { t, language } = useI18n();
   const insets = useSafeAreaInsets();
   const [selectedGardenId, setSelectedGardenId] = useState<string | undefined>(undefined);
 
@@ -57,6 +59,8 @@ export default function AnalyticsScreen() {
     harvestMetrics.seasonMassKg,
     harvestMetrics.yieldKgPerSqM,
   );
+  // language triggers live re-evaluation of helper labels above when toggled
+  void language;
 
   const maxMonthlyKg = Math.max(0.1, ...harvestMetrics.monthlyMassSeries.map((p) => p.kg));
 
@@ -84,7 +88,7 @@ export default function AnalyticsScreen() {
         >
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>Аналітика продуктивності</Text>
+        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('analytics.title')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -106,7 +110,7 @@ export default function AnalyticsScreen() {
             ]}
           >
             <Text style={[styles.filterText, { color: !selectedGardenId ? '#fff' : theme.tx }]}>
-              Усі сади
+              {t('analytics.allGardens')}
             </Text>
           </Pressable>
           {gardens.map((garden) => {
@@ -137,7 +141,7 @@ export default function AnalyticsScreen() {
       ) : summaryQuery.isError && !data ? (
         <QueryErrorCard
           error={summaryQuery.error}
-          fallbackMessage="Не вдалося завантажити аналітику саду"
+          fallbackMessage={t('analytics.loadError')}
           onRetry={() => void summaryQuery.refetch()}
         />
       ) : (
@@ -159,14 +163,24 @@ export default function AnalyticsScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.harvestBannerTitle, { color: theme.tx }]}>
-                  Урожай {currentYear}: {harvestMetrics.seasonMassKg} кг
-                  {harvestMetrics.seasonPieces > 0 ? ` · ${harvestMetrics.seasonPieces} шт` : ''}
-                  {harvestMetrics.seasonLiters > 0 ? ` · ${harvestMetrics.seasonLiters} л` : ''}
+                  {t('analytics.harvestYearTitle', {
+                    year: currentYear,
+                    mass: harvestMetrics.seasonMassKg,
+                  })}
+                  {harvestMetrics.seasonPieces > 0
+                    ? ` · ${harvestMetrics.seasonPieces} ${t('units.pcs')}`
+                    : ''}
+                  {harvestMetrics.seasonLiters > 0
+                    ? ` · ${harvestMetrics.seasonLiters} ${t('units.l')}`
+                    : ''}
                 </Text>
                 <Text style={[styles.harvestBannerSub, { color: theme.mu }]}>
                   {harvestMetrics.yieldKgPerSqM !== null
-                    ? `Продуктивність: ${harvestMetrics.yieldKgPerSqM} кг/м² · Площа ${Math.round((data?.totalAreaSqM ?? 0) * 10) / 10} м²`
-                    : `Зон: ${data?.zonesCount ?? 0} · Натисніть для детального обліку`}
+                    ? t('analytics.yieldSub', {
+                        yield: harvestMetrics.yieldKgPerSqM,
+                        area: Math.round((data?.totalAreaSqM ?? 0) * 10) / 10,
+                      })
+                    : t('analytics.zonesSub', { zones: data?.zonesCount ?? 0 })}
                 </Text>
               </View>
             </View>
@@ -179,7 +193,7 @@ export default function AnalyticsScreen() {
               <Sprout size={20} color="#27AE60" />
               <Text style={[styles.statNumber, { color: theme.tx }]}>{data?.plantsCount ?? 0}</Text>
               <Text style={[styles.statLabel, { color: theme.mu }]}>
-                Рослин у {data?.zonesCount ?? 0} зонах
+                {t('analytics.plantsInZones', { zones: data?.zonesCount ?? 0 })}
               </Text>
             </View>
 
@@ -189,7 +203,10 @@ export default function AnalyticsScreen() {
                 {taskCompletionRate !== null ? `${taskCompletionRate}%` : '—'}
               </Text>
               <Text style={[styles.statLabel, { color: theme.mu }]}>
-                Виконано завдань ({data?.completedTasksCount ?? 0}/{(data?.completedTasksCount ?? 0) + (data?.openTasksCount ?? 0)})
+                {t('analytics.tasksCompleted', {
+                  completed: data?.completedTasksCount ?? 0,
+                  total: (data?.completedTasksCount ?? 0) + (data?.openTasksCount ?? 0),
+                })}
               </Text>
             </View>
 
@@ -198,7 +215,9 @@ export default function AnalyticsScreen() {
               <Text style={[styles.statNumber, { color: theme.tx }]}>
                 {data?.careLast30DaysCount ?? 0}
               </Text>
-              <Text style={[styles.statLabel, { color: theme.mu }]}>Операцій догляду за 30 дн.</Text>
+              <Text style={[styles.statLabel, { color: theme.mu }]}>
+                {t('analytics.careLast30Days')}
+              </Text>
             </View>
 
             <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
@@ -210,7 +229,7 @@ export default function AnalyticsScreen() {
                 {data?.openProblemsCount ?? 0}
               </Text>
               <Text style={[styles.statLabel, { color: theme.mu }]}>
-                Відкритих проблем · {data?.resolvedProblemsCount ?? 0} вир.
+                {t('analytics.problemsSummary', { resolved: data?.resolvedProblemsCount ?? 0 })}
               </Text>
             </View>
           </View>
@@ -219,16 +238,16 @@ export default function AnalyticsScreen() {
           <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.cardHeader}>
               <Text style={[styles.cardTitle, { color: theme.tx, marginBottom: 0 }]}>
-                Динаміка врожаю (кг)
+                {t('analytics.monthlyTitle')}
               </Text>
               <Text style={[styles.cardMeta, { color: theme.mu }]}>
-                Всього: {harvestMetrics.totalMassKg} кг
+                {t('analytics.totalMass', { total: harvestMetrics.totalMassKg })}
               </Text>
             </View>
 
             {harvestMetrics.monthlyMassSeries.length === 0 ? (
               <Text style={[styles.emptyHint, { color: theme.mu }]}>
-                Поки немає зафіксованих зборів у кілограмах або грамах.
+                {t('analytics.noMonthlyData')}
               </Text>
             ) : (
               <View style={styles.chartRow}>
@@ -257,14 +276,14 @@ export default function AnalyticsScreen() {
           <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.cardHeader}>
               <Text style={[styles.cardTitle, { color: theme.tx, marginBottom: 0 }]}>
-                Реальний баланс догляду
+                {t('analytics.careBalanceTitle')}
               </Text>
               <Activity size={16} color={theme.mu} />
             </View>
 
             {careBreakdown.length === 0 ? (
               <Text style={[styles.emptyHint, { color: theme.mu }]}>
-                Ще немає записів догляду. Додайте полив чи підживлення у вкладці «Догляд» рослини.
+                {t('analytics.noCareData')}
               </Text>
             ) : (
               careBreakdown.map((row) => (
@@ -281,10 +300,12 @@ export default function AnalyticsScreen() {
 
           {/* Plants by Status */}
           <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-            <Text style={[styles.cardTitle, { color: theme.tx }]}>Стан рослин за етапами</Text>
+            <Text style={[styles.cardTitle, { color: theme.tx }]}>
+              {t('analytics.plantsStatusTitle')}
+            </Text>
             {statusBreakdown.length === 0 ? (
               <Text style={[styles.emptyHint, { color: theme.mu }]}>
-                У вибраному саду ще немає рослин.
+                {t('analytics.noPlantsInGarden')}
               </Text>
             ) : (
               statusBreakdown.map((row) => (

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import type { PlannerViewMode } from '../../types';
 
 interface ViewModeSwitcherProps {
@@ -20,6 +21,7 @@ export const ViewModeSwitcher = React.memo(function ViewModeSwitcher({
   onSelectMode,
   theme,
 }: ViewModeSwitcherProps) {
+  const { t } = useI18n();
   return (
     <View
       style={[
@@ -30,7 +32,7 @@ export const ViewModeSwitcher = React.memo(function ViewModeSwitcher({
         },
       ]}
       accessibilityRole="radiogroup"
-      accessibilityLabel="Перемикач режимів перегляду"
+      accessibilityLabel={t('planner.viewMode.switcherA11y')}
     >
       {MODES.map((item) => {
         const isActive = viewMode === item.id;
@@ -39,7 +41,7 @@ export const ViewModeSwitcher = React.memo(function ViewModeSwitcher({
             key={item.id}
             accessibilityRole="radio"
             accessibilityState={{ selected: isActive }}
-            accessibilityLabel={`Режим ${item.label}`}
+            accessibilityLabel={t('planner.viewMode.modeA11y', { mode: item.label })}
             hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
             style={[
               styles.tabBtn,

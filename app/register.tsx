@@ -14,6 +14,7 @@ import {
   SubmitButton,
 } from '@/src/components/auth';
 import { useAuth } from '@/src/features/auth/auth-context';
+import { localizeValidationMessage, useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -23,6 +24,7 @@ type FieldErrors = Partial<Record<'name' | 'email' | 'password' | 'confirmPasswo
 export default function RegisterScreen() {
   const { register } = useAuth();
   const { theme } = useTheme();
+  const { t } = useI18n();
   const isDark = theme.name === 'dark';
 
   const emailRef = useRef<TextInput>(null);
@@ -50,10 +52,10 @@ export default function RegisterScreen() {
   const isConfirmMismatch = hasConfirm && confirmPassword !== password;
 
   const confirmError = isConfirmMismatch
-    ? 'Паролі не збігаються'
+    ? t('auth.register.passwordsMismatch')
     : errors.confirmPassword;
   const confirmSuccessMessage = isConfirmMatch
-    ? '✓ Паролі збігаються'
+    ? t('auth.register.passwordsMatch')
     : undefined;
 
   const handleNameChange = (text: string) => {
@@ -101,15 +103,15 @@ export default function RegisterScreen() {
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
         if (key === 'name' || key === 'email' || key === 'password') {
-          fieldErrors[key] = issue.message;
+          fieldErrors[key] = localizeValidationMessage(issue.message, key);
         }
       }
     }
 
     if (!confirmPassword) {
-      fieldErrors.confirmPassword = 'Підтвердіть пароль';
+      fieldErrors.confirmPassword = t('auth.register.confirmRequired');
     } else if (confirmPassword !== password) {
-      fieldErrors.confirmPassword = 'Паролі не збігаються';
+      fieldErrors.confirmPassword = t('auth.register.passwordsMismatch');
     }
 
     if (Object.keys(fieldErrors).length > 0) {
@@ -123,7 +125,7 @@ export default function RegisterScreen() {
       const message = await register(name.trim(), email.trim().toLowerCase(), password);
       setNotice(message);
     } catch (error) {
-      setFormError(formatApiError(error, 'Не вдалося зареєструватися'));
+      setFormError(formatApiError(error, t('auth.register.failed')));
     } finally {
       setSubmitting(false);
     }
@@ -132,7 +134,7 @@ export default function RegisterScreen() {
   const onVerifyEmail = async () => {
     const clean = verifyCode.trim();
     if (clean.length < 6) {
-      setVerifyError('Введіть 6-значний код підтвердження з пошти');
+      setVerifyError(t('auth.recovery.enterCode'));
       return;
     }
     setVerifyError(null);
@@ -141,7 +143,7 @@ export default function RegisterScreen() {
       await api.verifyEmail(clean);
       router.replace('/login');
     } catch (error) {
-      setVerifyError(formatApiError(error, 'Невірний або прострочений код'));
+      setVerifyError(formatApiError(error, t('auth.recovery.invalidCode')));
     } finally {
       setVerifying(false);
     }
@@ -154,7 +156,7 @@ export default function RegisterScreen() {
       const res = await api.resendVerification(email.trim().toLowerCase());
       setNotice(res.message);
     } catch (error) {
-      setVerifyError(formatApiError(error, 'Не вдалося повторно надіслати код'));
+      setVerifyError(formatApiError(error, t('auth.verify.resendFailed')));
     } finally {
       setResending(false);
     }
@@ -165,16 +167,16 @@ export default function RegisterScreen() {
       <AuthScreenLayout onBack={() => router.replace('/login')} testID="register-notice-screen">
         <View style={styles.noticeContainer}>
           <Text style={styles.noticeIcon}>📧</Text>
-          <AuthSheetHeader title="Підтвердження пошти" subtitle={notice} />
+          <AuthSheetHeader title={t('auth.verify.title')} subtitle={notice} />
         </View>
         <AuthField
-          label="Код підтвердження з email"
+          label={t('auth.verify.codeLabel')}
           value={verifyCode}
           onChangeText={(text) => {
             setVerifyCode(text);
             if (verifyError) setVerifyError(null);
           }}
-          placeholder="123456"
+          placeholder={t('auth.verify.codePlaceholder')}
           leadingIcon="🔑"
           error={verifyError ?? undefined}
           focused={focusedField === 'verifyCode'}
@@ -184,22 +186,22 @@ export default function RegisterScreen() {
           testID="register-verify-code"
         />
         <SubmitButton
-          title="Підтвердити email"
+          title={t('auth.verify.submit')}
           loading={verifying}
           onPress={onVerifyEmail}
           testID="register-verify-submit"
         />
         <View style={styles.noticeButtonWrap}>
           <AuthSwitchRow
-            prefix="Не прийшов код?"
-            action={resending ? 'Надсилаємо...' : 'Надіслати ще раз'}
+            prefix={t('auth.verify.noCode')}
+            action={resending ? t('auth.verify.sending') : t('auth.verify.resend')}
             onPress={() => {
               if (!resending) void onResendCode();
             }}
           />
           <AuthSwitchRow
-            prefix="Вже підтвердили?"
-            action="До входу"
+            prefix={t('auth.verify.alreadyVerified')}
+            action={t('auth.verify.toLogin')}
             onPress={() => router.replace('/login')}
           />
         </View>
@@ -210,15 +212,15 @@ export default function RegisterScreen() {
   return (
     <AuthScreenLayout onBack={() => router.replace('/welcome')} testID="register-screen">
       <AuthSheetHeader
-        title="Створімо акаунт 🌱"
-        subtitle="Ті самі дані з'являться і на сайті"
+        title={t('auth.register.title')}
+        subtitle={t('auth.register.subtitle')}
       />
 
       <AuthField
-        label="Ім'я"
+        label={t('auth.register.nameLabel')}
         value={name}
         onChangeText={handleNameChange}
-        placeholder="Олена"
+        placeholder={t('auth.register.namePlaceholder')}
         leadingIcon="👤"
         error={errors.name}
         focused={focusedField === 'name'}
@@ -233,10 +235,10 @@ export default function RegisterScreen() {
 
       <AuthField
         ref={emailRef}
-        label="Email"
+        label={t('auth.login.emailLabel')}
         value={email}
         onChangeText={handleEmailChange}
-        placeholder="you@example.com"
+        placeholder={t('auth.login.emailPlaceholder')}
         leadingIcon="✉️"
         error={errors.email}
         focused={focusedField === 'email'}
@@ -253,10 +255,10 @@ export default function RegisterScreen() {
 
       <AuthField
         ref={passwordRef}
-        label="Пароль"
+        label={t('auth.login.passwordLabel')}
         value={password}
         onChangeText={handlePasswordChange}
-        placeholder="••••••••"
+        placeholder={t('auth.login.passwordPlaceholder')}
         leadingIcon="🔒"
         error={errors.password}
         focused={focusedField === 'password'}
@@ -285,10 +287,10 @@ export default function RegisterScreen() {
 
       <AuthField
         ref={confirmPasswordRef}
-        label="Повторіть пароль"
+        label={t('auth.register.confirmPasswordLabel')}
         value={confirmPassword}
         onChangeText={handleConfirmPasswordChange}
-        placeholder="••••••••"
+        placeholder={t('auth.login.passwordPlaceholder')}
         leadingIcon="🔒"
         error={confirmError}
         success={isConfirmMatch}
@@ -308,7 +310,7 @@ export default function RegisterScreen() {
               <View
                 style={[styles.matchBadge, { backgroundColor: theme.ac3 }]}
                 testID="register-confirm-match-badge"
-                accessibilityLabel="Паролі збігаються"
+                accessibilityLabel={t('auth.register.passwordsMatchLabel')}
               >
                 <Check size={14} color={theme.ac} strokeWidth={3} />
               </View>
@@ -319,7 +321,7 @@ export default function RegisterScreen() {
                   { backgroundColor: isDark ? '#2e1919' : '#fdeeed' },
                 ]}
                 testID="register-confirm-mismatch-badge"
-                accessibilityLabel="Паролі не збігаються"
+                accessibilityLabel={t('auth.register.passwordsMismatch')}
               >
                 <X size={14} color={theme.danger} strokeWidth={3} />
               </View>
@@ -335,15 +337,15 @@ export default function RegisterScreen() {
       {formError ? <AuthFormError message={formError} /> : null}
 
       <SubmitButton
-        title="Зареєструватися"
+        title={t('auth.register.submit')}
         onPress={() => void onSubmit()}
         loading={submitting}
         testID="register-submit"
       />
 
       <AuthSwitchRow
-        prefix="Вже є акаунт?"
-        action="Увійти"
+        prefix={t('auth.register.haveAccount')}
+        action={t('auth.register.loginAction')}
         onPress={() => router.push('/login')}
       />
     </AuthScreenLayout>

@@ -17,7 +17,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, Check, Clock, Image as ImageIcon, Trash2, X } from 'lucide-react-native';
 import type { HarvestQuality } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
-import { HARVEST_QUALITY_OPTIONS, getUnitShortLabel } from '../lib/harvest-defaults';
+import { useI18n } from '@/src/i18n';
+import { getHarvestQualityOptions, getUnitShortLabel } from '../lib/harvest-defaults';
 import type { HarvestExtendedItem } from '../types';
 
 interface HarvestDetailsModalProps {
@@ -46,6 +47,7 @@ function HarvestDetailsModalInner({
   onSaveDetails,
   onDeleteHarvest,
 }: HarvestDetailsModalProps) {
+  const { t, locale } = useI18n();
   const [quality, setQuality] = useState<HarvestQuality>(harvest?.quality ?? 'GOOD');
   const [notes, setNotes] = useState<string>(harvest?.notes ?? '');
   const [damagedQty, setDamagedQty] = useState<string>(harvest?.damagedQuantity ?? '');
@@ -62,7 +64,7 @@ function HarvestDetailsModalInner({
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Доступ заборонено', 'Будь ласка, надайте доступ до фото для прикріплення світлини.');
+        Alert.alert(t('harvests.details.permDenied'), t('harvests.details.galleryPermMsg'));
         return;
       }
 
@@ -77,7 +79,7 @@ function HarvestDetailsModalInner({
         setPhotoUri(result.assets[0].uri);
       }
     } catch {
-      Alert.alert('Помилка', 'Не вдалося вибрати фото');
+      Alert.alert(t('common.error'), t('harvests.details.galleryErr'));
     }
   };
 
@@ -85,7 +87,7 @@ function HarvestDetailsModalInner({
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Доступ заборонено', 'Будь ласка, надайте доступ до камери для створення знімка.');
+        Alert.alert(t('harvests.details.permDenied'), t('harvests.details.cameraPermMsg'));
         return;
       }
 
@@ -99,7 +101,7 @@ function HarvestDetailsModalInner({
         setPhotoUri(result.assets[0].uri);
       }
     } catch {
-      Alert.alert('Помилка', 'Не вдалося зробити фото');
+      Alert.alert(t('common.error'), t('harvests.details.cameraErr'));
     }
   };
 
@@ -115,12 +117,14 @@ function HarvestDetailsModalInner({
       });
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Не вдалося зберегти деталі';
-      Alert.alert('Помилка', msg);
+      const msg = err instanceof Error ? err.message : t('harvests.details.saveErr');
+      Alert.alert(t('common.error'), msg);
     } finally {
       setSaving(false);
     }
   };
+
+  const qualityOptions = getHarvestQualityOptions();
 
   return (
     <Modal visible={Boolean(harvest)} transparent animationType="slide" onRequestClose={onClose}>
@@ -130,7 +134,7 @@ function HarvestDetailsModalInner({
           <View style={styles.header}>
             <View>
               <Text style={[styles.title, { color: theme.tx }]}>
-                Деталі збору: {harvest.plantName}
+                {t('harvests.details.title', { name: harvest.plantName })}
               </Text>
               <Text style={[styles.subtitle, { color: theme.mu }]}>
                 {harvest.quantity} {getUnitShortLabel(harvest.unit)}
@@ -149,9 +153,11 @@ function HarvestDetailsModalInner({
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
             {/* Quality selection */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.tx }]}>Якість урожаю</Text>
+              <Text style={[styles.fieldLabel, { color: theme.tx }]}>
+                {t('harvests.details.qualityLabel')}
+              </Text>
               <View style={styles.qualityChipsRow}>
-                {HARVEST_QUALITY_OPTIONS.map((q) => {
+                {qualityOptions.map((q) => {
                   const isSelected = quality === q.value;
                   return (
                     <Pressable
@@ -182,19 +188,22 @@ function HarvestDetailsModalInner({
 
             {/* Date and time */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.tx }]}>Дата та час збору</Text>
+              <Text style={[styles.fieldLabel, { color: theme.tx }]}>
+                {t('harvests.details.dateTimeLabel')}
+              </Text>
               <Pressable
                 onPress={() => setShowDatePicker(true)}
                 style={[styles.input, styles.dateRow, { backgroundColor: theme.bg, borderColor: theme.bd }]}
               >
                 <Clock size={16} color={theme.mu} />
                 <Text style={[styles.dateText, { color: theme.tx }]}>
-                  {harvestedAt.toLocaleDateString('uk-UA', {
+                  {harvestedAt.toLocaleDateString(locale, {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric',
                   })}{' '}
-                  о {harvestedAt.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}
+                  {t('harvests.details.atWord')}{' '}
+                  {harvestedAt.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
                 </Text>
               </Pressable>
             </View>
@@ -202,13 +211,13 @@ function HarvestDetailsModalInner({
             {/* Damaged quantity */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: theme.tx }]}>
-                Пошкоджена кількість ({getUnitShortLabel(harvest.unit)}) (опційно)
+                {t('harvests.details.damagedLabel', { unit: getUnitShortLabel(harvest.unit) })}
               </Text>
               <TextInput
                 value={damagedQty}
                 onChangeText={setDamagedQty}
                 keyboardType="numeric"
-                placeholder="напр. 0.5"
+                placeholder={t('harvests.details.damagedPlaceholder')}
                 placeholderTextColor={theme.mu}
                 style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.bd, color: theme.tx }]}
               />
@@ -217,14 +226,14 @@ function HarvestDetailsModalInner({
             {/* Notes / Sold to / Given to */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: theme.tx }]}>
-                Нотатка (сорт, смак, кому продано/віддано)
+                {t('harvests.details.notesLabel')}
               </Text>
               <TextInput
                 value={notes}
                 onChangeText={setNotes}
                 multiline
                 numberOfLines={3}
-                placeholder="Наприклад: солодкі плоди, 2 кг передано сусідам..."
+                placeholder={t('harvests.details.notesPlaceholder')}
                 placeholderTextColor={theme.mu}
                 style={[
                   styles.input,
@@ -237,7 +246,7 @@ function HarvestDetailsModalInner({
             {/* Photo Attachment */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: theme.tx }]}>
-                Світлина збору (додається до фото-щоденника)
+                {t('harvests.details.photoLabel')}
               </Text>
 
               {photoUri ? (
@@ -258,7 +267,9 @@ function HarvestDetailsModalInner({
                     onPress={handlePickPhoto}
                   >
                     <ImageIcon size={18} color={theme.ac} />
-                    <Text style={[styles.photoActionText, { color: theme.tx }]}>Галерея</Text>
+                    <Text style={[styles.photoActionText, { color: theme.tx }]}>
+                      {t('harvests.details.galleryBtn')}
+                    </Text>
                   </Pressable>
 
                   <Pressable
@@ -266,7 +277,9 @@ function HarvestDetailsModalInner({
                     onPress={handleTakePhoto}
                   >
                     <Camera size={18} color={theme.ac} />
-                    <Text style={[styles.photoActionText, { color: theme.tx }]}>Камера</Text>
+                    <Text style={[styles.photoActionText, { color: theme.tx }]}>
+                      {t('harvests.details.cameraBtn')}
+                    </Text>
                   </Pressable>
                 </View>
               )}
@@ -279,10 +292,10 @@ function HarvestDetailsModalInner({
               <Pressable
                 style={[styles.deleteBtn, { borderColor: theme.bd }]}
                 onPress={() => {
-                  Alert.alert('Видалити збір?', 'Видалити цей запис про збір урожаю?', [
-                    { text: 'Скасувати', style: 'cancel' },
+                  Alert.alert(t('harvests.details.deleteTitle'), t('harvests.details.deleteMsg'), [
+                    { text: t('common.cancel'), style: 'cancel' },
                     {
-                      text: 'Видалити',
+                      text: t('common.delete'),
                       style: 'destructive',
                       onPress: () => {
                         onDeleteHarvest(harvest.id);
@@ -306,7 +319,7 @@ function HarvestDetailsModalInner({
               ) : (
                 <>
                   <Check size={18} color="#ffffff" />
-                  <Text style={styles.saveBtnText}>Зберегти деталі</Text>
+                  <Text style={styles.saveBtnText}>{t('harvests.details.saveBtn')}</Text>
                 </>
               )}
             </Pressable>

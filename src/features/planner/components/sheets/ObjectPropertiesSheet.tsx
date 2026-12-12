@@ -31,7 +31,9 @@ import {
   X,
 } from 'lucide-react-native';
 import type { PlanObjectLayer } from '@smart-garden/types';
+import { useI18n } from '../../../../i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
+import { getPlannerLayerLabel } from '../../utils/planner-i18n';
 
 interface ObjectPropertiesSheetProps {
   visible: boolean;
@@ -54,27 +56,16 @@ const COLOR_SWATCHES = [
   '#71717a',
 ];
 
-const LAYERS: { id: PlanObjectLayer; label: string }[] = [
-  { id: 'BUILDINGS', label: 'Будівлі' },
-  { id: 'UTILITIES', label: 'Комунікації' },
-  { id: 'PLANTS', label: 'Рослини' },
-  { id: 'PATHS', label: 'Доріжки/Огорожі' },
-  { id: 'OTHER', label: 'Інше' },
-];
+const LAYER_IDS: PlanObjectLayer[] = ['BUILDINGS', 'UTILITIES', 'PLANTS', 'PATHS', 'OTHER'];
 
-const NUDGE_STEPS: Array<{ label: string; cm: number }> = [
-  { label: '1 см', cm: 1 },
-  { label: '5 см', cm: 5 },
-  { label: '10 см', cm: 10 },
-  { label: '50 см', cm: 50 },
-  { label: '1 м', cm: 100 },
-];
+const NUDGE_STEP_CMS = [1, 5, 10, 50, 100];
 
 export function ObjectPropertiesSheet({
   visible,
   onClose,
   isDark,
 }: ObjectPropertiesSheetProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const selectedIds = useGardenPlannerStore((s) => s.selectedIds);
   const objects = useGardenPlannerStore((s) => s.objects);
@@ -139,12 +130,12 @@ export function ObjectPropertiesSheet({
 
   const handleDelete = () => {
     const msg = isMultiSelect
-      ? `Видалити ${selectedIds.length} вибраних обʼєктів?`
-      : `Ви впевнені, що хочете видалити «${selectedObject?.label}»?`;
-    Alert.alert('Видалити обʼєкт?', msg, [
-      { text: 'Скасувати', style: 'cancel' },
+      ? t('planner.props.deleteManyMsg', { count: selectedIds.length })
+      : t('planner.props.deleteOneMsg', { label: selectedObject?.label ?? '' });
+    Alert.alert(t('planner.props.deleteTitle'), msg, [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Видалити',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => {
           deleteSelected();
@@ -170,11 +161,13 @@ export function ObjectPropertiesSheet({
           <View style={[styles.header, { borderBottomColor: border }]}>
             <View style={styles.headerTitleWrap}>
               <Text style={[styles.title, { color: text }]} numberOfLines={1}>
-                {isMultiSelect ? `Вибрано обʼєктів: ${selectedIds.length}` : selectedObject?.label}
+                {isMultiSelect
+                  ? t('planner.props.multiTitle', { count: selectedIds.length })
+                  : selectedObject?.label}
               </Text>
               {!isMultiSelect && selectedObject && (
                 <Text style={[styles.subtitle, { color: muted }]}>
-                  {selectedObject.type} • {(selectedObject.widthCm / 100).toFixed(2)}×{(selectedObject.heightCm / 100).toFixed(2)} м
+                  {selectedObject.type} • {(selectedObject.widthCm / 100).toFixed(2)}×{(selectedObject.heightCm / 100).toFixed(2)} {t('planner.unit.m')}
                 </Text>
               )}
             </View>
@@ -183,7 +176,9 @@ export function ObjectPropertiesSheet({
                 <Pressable
                   style={[styles.actionBtn, { backgroundColor: cardBg }]}
                   onPress={toggleLockSelected}
-                  accessibilityLabel={selectedObject.locked ? 'Розблокувати' : 'Заблокувати'}
+                  accessibilityLabel={
+                    selectedObject.locked ? t('planner.props.unlockA11y') : t('planner.props.lockA11y')
+                  }
                 >
                   {selectedObject.locked ? (
                     <Lock size={16} color="#ef4444" />
@@ -195,7 +190,7 @@ export function ObjectPropertiesSheet({
               <Pressable
                 style={[styles.actionBtn, { backgroundColor: cardBg }]}
                 onPress={onClose}
-                accessibilityLabel="Закрити панель"
+                accessibilityLabel={t('planner.props.closeA11y')}
               >
                 <X size={16} color={text} />
               </Pressable>
@@ -206,7 +201,7 @@ export function ObjectPropertiesSheet({
             {/* Multi-Selection Alignment Toolbar */}
             {isMultiSelect && (
               <View style={styles.fieldSection}>
-                <Text style={[styles.fieldLabel, { color: muted }]}>Вирівнювання вибраних обʼєктів</Text>
+                <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.alignLabel')}</Text>
                 <View style={styles.alignRow}>
                   <Pressable
                     style={[styles.alignBtn, { backgroundColor: cardBg, borderColor: border }]}
@@ -251,13 +246,13 @@ export function ObjectPropertiesSheet({
                     style={[styles.controlBtn, { backgroundColor: cardBg, borderColor: border }]}
                     onPress={() => distributeSelected('horizontal')}
                   >
-                    <Text style={[styles.btnText, { color: text }]}>Рівномірно по гориз.</Text>
+                    <Text style={[styles.btnText, { color: text }]}>{t('planner.props.distH')}</Text>
                   </Pressable>
                   <Pressable
                     style={[styles.controlBtn, { backgroundColor: cardBg, borderColor: border }]}
                     onPress={() => distributeSelected('vertical')}
                   >
-                    <Text style={[styles.btnText, { color: text }]}>Рівномірно по вертик.</Text>
+                    <Text style={[styles.btnText, { color: text }]}>{t('planner.props.distV')}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -287,27 +282,29 @@ export function ObjectPropertiesSheet({
                 <View style={styles.warningContainer}>
                   <View style={styles.warningHeader}>
                     <AlertTriangle size={16} color="#f59e0b" style={{ marginRight: 6 }} />
-                    <Text style={styles.warningTitle}>Попередження планування</Text>
+                    <Text style={styles.warningTitle}>{t('planner.props.warningTitle')}</Text>
                   </View>
                   {selectedObject.hasCollision && (
-                    <Text style={styles.warningItem}>• Обʼєкт перетинається з іншими обʼєктами на плані.</Text>
+                    <Text style={styles.warningItem}>{t('planner.props.warningCollision')}</Text>
                   )}
                   {isOutOfBounds && (
-                    <Text style={styles.warningItem}>• Частина обʼєкта виходить за межі ділянки.</Text>
+                    <Text style={styles.warningItem}>{t('planner.props.warningBounds')}</Text>
                   )}
                   {isTooClose && (
                     <Text style={styles.warningItem}>
-                      • Відступ від межі ділянки: {(minBoundaryOffsetCm / 100).toFixed(2)} м (&lt; 1.00 м рекомендовано).
+                      {t('planner.props.warningMargin', {
+                        dist: (minBoundaryOffsetCm / 100).toFixed(2),
+                      })}
                     </Text>
                   )}
                 </View>
               );
             })()}
 
-            {/* 1. Назва обʼєкта */}
+            {/* 1. {t('planner.props.labelTitle')} */}
             {!isMultiSelect && selectedObject && (
               <View style={styles.fieldSection}>
-                <Text style={[styles.fieldLabel, { color: muted }]}>Назва обʼєкта</Text>
+                <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.labelTitle')}</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                   value={selectedObject.label}
@@ -320,17 +317,19 @@ export function ObjectPropertiesSheet({
             <View style={styles.fieldSection}>
               <View style={styles.sectionHeaderRow}>
                 <Text style={[styles.fieldLabel, { color: muted }]}>
-                  Точне переміщення (довге натискання повторює)
+                  {t('planner.props.nudgeTitle')}
                 </Text>
               </View>
 
               {/* Вибір кроку зміщення */}
               <View style={styles.stepChipsRow}>
-                {NUDGE_STEPS.map((s) => {
-                  const active = nudgeStepCm === s.cm;
+                {NUDGE_STEP_CMS.map((cm) => {
+                  const active = nudgeStepCm === cm;
+                  const stepLabel =
+                    cm < 100 ? `${cm} ${t('planner.unit.cm')}` : `1 ${t('planner.unit.m')}`;
                   return (
                     <Pressable
-                      key={`step-${s.cm}`}
+                      key={`step-${cm}`}
                       style={[
                         styles.stepChip,
                         {
@@ -338,7 +337,7 @@ export function ObjectPropertiesSheet({
                           borderColor: active ? '#10b981' : border,
                         },
                       ]}
-                      onPress={() => setNudgeStepCm(s.cm)}
+                      onPress={() => setNudgeStepCm(cm)}
                     >
                       <Text
                         style={[
@@ -346,7 +345,7 @@ export function ObjectPropertiesSheet({
                           { color: active ? '#ffffff' : text },
                         ]}
                       >
-                        {s.label}
+                        {stepLabel}
                       </Text>
                     </Pressable>
                   );
@@ -359,7 +358,7 @@ export function ObjectPropertiesSheet({
                   style={[styles.nudgeBtn, { backgroundColor: cardBg, borderColor: border }]}
                   onPressIn={() => startRepeating(() => moveSelected(0, -nudgeStepCm))}
                   onPressOut={stopRepeating}
-                  accessibilityLabel="Зсунути вгору"
+                  accessibilityLabel={t('planner.props.nudgeUpA11y')}
                 >
                   <ArrowUp size={20} color={text} />
                 </Pressable>
@@ -368,7 +367,7 @@ export function ObjectPropertiesSheet({
                     style={[styles.nudgeBtn, { backgroundColor: cardBg, borderColor: border }]}
                     onPressIn={() => startRepeating(() => moveSelected(-nudgeStepCm, 0))}
                     onPressOut={stopRepeating}
-                    accessibilityLabel="Зсунути вліво"
+                    accessibilityLabel={t('planner.props.nudgeLeftA11y')}
                   >
                     <ArrowLeft size={20} color={text} />
                   </Pressable>
@@ -376,10 +375,10 @@ export function ObjectPropertiesSheet({
                     {!isMultiSelect && selectedObject && (
                       <>
                         <Text style={[styles.nudgeCoordText, { color: text }]}>
-                          X: {(selectedObject.xCm / 100).toFixed(2)} м
+                          X: {(selectedObject.xCm / 100).toFixed(2)} {t('planner.unit.m')}
                         </Text>
                         <Text style={[styles.nudgeCoordText, { color: text }]}>
-                          Y: {(selectedObject.yCm / 100).toFixed(2)} м
+                          Y: {(selectedObject.yCm / 100).toFixed(2)} {t('planner.unit.m')}
                         </Text>
                       </>
                     )}
@@ -388,7 +387,7 @@ export function ObjectPropertiesSheet({
                     style={[styles.nudgeBtn, { backgroundColor: cardBg, borderColor: border }]}
                     onPressIn={() => startRepeating(() => moveSelected(nudgeStepCm, 0))}
                     onPressOut={stopRepeating}
-                    accessibilityLabel="Зсунути вправо"
+                    accessibilityLabel={t('planner.props.nudgeRightA11y')}
                   >
                     <ArrowRight size={20} color={text} />
                   </Pressable>
@@ -397,7 +396,7 @@ export function ObjectPropertiesSheet({
                   style={[styles.nudgeBtn, { backgroundColor: cardBg, borderColor: border }]}
                   onPressIn={() => startRepeating(() => moveSelected(0, nudgeStepCm))}
                   onPressOut={stopRepeating}
-                  accessibilityLabel="Зсунути вниз"
+                  accessibilityLabel={t('planner.props.nudgeDownA11y')}
                 >
                   <ArrowDown size={20} color={text} />
                 </Pressable>
@@ -408,7 +407,7 @@ export function ObjectPropertiesSheet({
             {!isMultiSelect && selectedObject && (
               <View style={styles.fieldSection}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.fieldLabel, { color: muted }]}>Числові координати (метри)</Text>
+                  <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.coordsTitle')}</Text>
                   <View style={styles.refToggleRow}>
                     <Pressable
                       style={[
@@ -418,7 +417,7 @@ export function ObjectPropertiesSheet({
                       onPress={() => setCoordRef('corner')}
                     >
                       <Text style={{ fontSize: 10, color: coordRef === 'corner' ? '#ffffff' : muted, fontWeight: '700' }}>
-                        Кут
+                        {t('planner.props.refCorner')}
                       </Text>
                     </Pressable>
                     <Pressable
@@ -429,7 +428,7 @@ export function ObjectPropertiesSheet({
                       onPress={() => setCoordRef('center')}
                     >
                       <Text style={{ fontSize: 10, color: coordRef === 'center' ? '#ffffff' : muted, fontWeight: '700' }}>
-                        Центр
+                        {t('planner.props.refCenter')}
                       </Text>
                     </Pressable>
                   </View>
@@ -438,7 +437,7 @@ export function ObjectPropertiesSheet({
                 <View style={styles.row}>
                   <View style={styles.col}>
                     <Text style={[styles.fieldSubLabel, { color: muted }]}>
-                      {coordRef === 'corner' ? 'X (лівий край)' : 'X (центр)'}
+                      {coordRef === 'corner' ? t('planner.props.xLeft') : t('planner.props.xCenter')}
                     </Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
@@ -458,7 +457,7 @@ export function ObjectPropertiesSheet({
 
                   <View style={styles.col}>
                     <Text style={[styles.fieldSubLabel, { color: muted }]}>
-                      {coordRef === 'corner' ? 'Y (верхній край)' : 'Y (центр)'}
+                      {coordRef === 'corner' ? t('planner.props.yTop') : t('planner.props.yCenter')}
                     </Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
@@ -479,11 +478,11 @@ export function ObjectPropertiesSheet({
 
                 {/* Відступи від 4 меж ділянки */}
                 <Text style={[styles.fieldLabel, { color: muted, marginTop: 12 }]}>
-                  Відступи від меж ділянки (метри)
+                  {t('planner.props.marginsTitle')}
                 </Text>
                 <View style={styles.row}>
                   <View style={styles.col}>
-                    <Text style={[styles.fieldSubLabel, { color: muted }]}>Від лівої межі</Text>
+                    <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.marginLeft')}</Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                       keyboardType="numeric"
@@ -497,7 +496,7 @@ export function ObjectPropertiesSheet({
                     />
                   </View>
                   <View style={styles.col}>
-                    <Text style={[styles.fieldSubLabel, { color: muted }]}>Від верхньої межі</Text>
+                    <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.marginTop')}</Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                       keyboardType="numeric"
@@ -514,7 +513,7 @@ export function ObjectPropertiesSheet({
 
                 <View style={[styles.row, { marginTop: 6 }]}>
                   <View style={styles.col}>
-                    <Text style={[styles.fieldSubLabel, { color: muted }]}>Від правої межі</Text>
+                    <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.marginRight')}</Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                       keyboardType="numeric"
@@ -529,7 +528,7 @@ export function ObjectPropertiesSheet({
                     />
                   </View>
                   <View style={styles.col}>
-                    <Text style={[styles.fieldSubLabel, { color: muted }]}>Від нижньої межі</Text>
+                    <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.marginBottom')}</Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                       keyboardType="numeric"
@@ -547,13 +546,13 @@ export function ObjectPropertiesSheet({
               </View>
             )}
 
-            {/* 4. Розміри обʼєкта (метри) */}
+            {/* 4. {t('planner.props.dimsTitle')} */}
             {!isMultiSelect && selectedObject && (
               <View style={styles.fieldSection}>
-                <Text style={[styles.fieldLabel, { color: muted }]}>Розміри обʼєкта (метри)</Text>
+                <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.dimsTitle')}</Text>
                 <View style={styles.row}>
                   <View style={styles.col}>
-                    <Text style={[styles.fieldSubLabel, { color: muted }]}>Ширина</Text>
+                    <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.widthLabel')}</Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                       keyboardType="numeric"
@@ -567,7 +566,7 @@ export function ObjectPropertiesSheet({
                     />
                   </View>
                   <View style={styles.col}>
-                    <Text style={[styles.fieldSubLabel, { color: muted }]}>Довжина (висота)</Text>
+                    <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.heightLabel')}</Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                       keyboardType="numeric"
@@ -589,7 +588,7 @@ export function ObjectPropertiesSheet({
               <View style={styles.fieldSection}>
                 <View style={styles.sectionHeaderRow}>
                   <Text style={[styles.fieldLabel, { color: muted }]}>
-                    Поворот: {selectedObject.rotationDeg}°
+                    {t('planner.props.rotationTitle', { deg: selectedObject.rotationDeg })}
                   </Text>
                   <View style={styles.rotMicroRow}>
                     <Pressable
@@ -640,14 +639,14 @@ export function ObjectPropertiesSheet({
             {/* 6. Масив та Дублювання зі зміщенням */}
             {!isMultiSelect && selectedObject && (
               <View style={styles.fieldSection}>
-                <Text style={[styles.fieldLabel, { color: muted }]}>Тиражування (масив / ряд)</Text>
+                <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.arrayTitle')}</Text>
                 <Pressable
                   style={[styles.controlBtn, { backgroundColor: cardBg, borderColor: border, marginBottom: 8 }]}
                   onPress={() => setIsArrayOpen(!isArrayOpen)}
                 >
                   <Grid size={16} color={text} />
                   <Text style={[styles.btnText, { color: text }]}>
-                    {isArrayOpen ? 'Приховати параметри масиву' : 'Створити ряд (масив копій)'}
+                    {isArrayOpen ? t('planner.props.arrayHide') : t('planner.props.arrayShow')}
                   </Text>
                 </Pressable>
 
@@ -655,7 +654,7 @@ export function ObjectPropertiesSheet({
                   <View style={[styles.arrayCard, { backgroundColor: cardBg, borderColor: border }]}>
                     <View style={styles.row}>
                       <View style={styles.col}>
-                        <Text style={[styles.fieldSubLabel, { color: muted }]}>Кількість копій</Text>
+                        <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.arrayCount')}</Text>
                         <TextInput
                           style={[styles.input, { backgroundColor: bg, color: text, borderColor: border }]}
                           keyboardType="numeric"
@@ -664,7 +663,7 @@ export function ObjectPropertiesSheet({
                         />
                       </View>
                       <View style={styles.col}>
-                        <Text style={[styles.fieldSubLabel, { color: muted }]}>Крок (метри)</Text>
+                        <Text style={[styles.fieldSubLabel, { color: muted }]}>{t('planner.props.arrayStep')}</Text>
                         <TextInput
                           style={[styles.input, { backgroundColor: bg, color: text, borderColor: border }]}
                           keyboardType="numeric"
@@ -686,7 +685,7 @@ export function ObjectPropertiesSheet({
                         }}
                       >
                         <Text style={[styles.btnText, { color: '#ffffff', fontWeight: 'bold' }]}>
-                          В горизонтальний ряд
+                          {t('planner.props.arrayH')}
                         </Text>
                       </Pressable>
                       <Pressable
@@ -701,7 +700,7 @@ export function ObjectPropertiesSheet({
                         }}
                       >
                         <Text style={[styles.btnText, { color: '#ffffff', fontWeight: 'bold' }]}>
-                          У вертикальний ряд
+                          {t('planner.props.arrayV')}
                         </Text>
                       </Pressable>
                     </View>
@@ -713,13 +712,13 @@ export function ObjectPropertiesSheet({
             {/* 7. Шар */}
             {!isMultiSelect && selectedObject && (
               <View style={styles.fieldSection}>
-                <Text style={[styles.fieldLabel, { color: muted }]}>Шар обʼєкта</Text>
+                <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.layerTitle')}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.layersRow}>
-                  {LAYERS.map((l) => {
-                    const active = selectedObject.layer === l.id;
+                  {LAYER_IDS.map((layerId) => {
+                    const active = selectedObject.layer === layerId;
                     return (
                       <Pressable
-                        key={l.id}
+                        key={layerId}
                         style={[
                           styles.layerChip,
                           {
@@ -727,10 +726,10 @@ export function ObjectPropertiesSheet({
                             borderColor: active ? '#10b981' : border,
                           },
                         ]}
-                        onPress={() => updateObjectFields(selectedObject.id, { layer: l.id })}
+                        onPress={() => updateObjectFields(selectedObject.id, { layer: layerId })}
                       >
                         <Text style={{ color: active ? '#ffffff' : text, fontSize: 12, fontWeight: active ? '700' : '500' }}>
-                          {l.label}
+                          {getPlannerLayerLabel(layerId, 'full')}
                         </Text>
                       </Pressable>
                     );
@@ -742,7 +741,7 @@ export function ObjectPropertiesSheet({
             {/* 8. Колір */}
             {!isMultiSelect && selectedObject && (
               <View style={styles.fieldSection}>
-                <Text style={[styles.fieldLabel, { color: muted }]}>Колір заливки</Text>
+                <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.colorTitle')}</Text>
                 <View style={styles.paletteRow}>
                   {COLOR_SWATCHES.map((color) => {
                     const isCurrent = (selectedObject.color || '').toLowerCase() === color.toLowerCase();
@@ -764,19 +763,19 @@ export function ObjectPropertiesSheet({
 
             {/* 9. Порядок шарів та Видалення */}
             <View style={styles.fieldSection}>
-              <Text style={[styles.fieldLabel, { color: muted }]}>Дії</Text>
+              <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.props.actionsTitle')}</Text>
               <View style={styles.actionsRow}>
                 <Pressable
                   style={[styles.controlBtn, { backgroundColor: cardBg, borderColor: border }]}
                   onPress={bringForwardSelected}
                 >
-                  <Text style={[styles.btnText, { color: text }]}>На передній план</Text>
+                  <Text style={[styles.btnText, { color: text }]}>{t('planner.props.bringForward')}</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.controlBtn, { backgroundColor: cardBg, borderColor: border }]}
                   onPress={sendBackwardSelected}
                 >
-                  <Text style={[styles.btnText, { color: text }]}>На задній план</Text>
+                  <Text style={[styles.btnText, { color: text }]}>{t('planner.props.sendBackward')}</Text>
                 </Pressable>
               </View>
               <View style={[styles.actionsRow, { marginTop: 8 }]}>
@@ -785,14 +784,14 @@ export function ObjectPropertiesSheet({
                   onPress={duplicateSelected}
                 >
                   <Copy size={16} color={text} />
-                  <Text style={[styles.btnText, { color: text }]}>Дублювати</Text>
+                  <Text style={[styles.btnText, { color: text }]}>{t('planner.props.duplicate')}</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.controlBtn, { backgroundColor: '#fee2e2', borderColor: '#fca5a5' }]}
                   onPress={handleDelete}
                 >
                   <Trash2 size={16} color="#dc2626" />
-                  <Text style={[styles.btnText, { color: '#dc2626' }]}>Видалити</Text>
+                  <Text style={[styles.btnText, { color: '#dc2626' }]}>{t('common.delete')}</Text>
                 </Pressable>
               </View>
             </View>

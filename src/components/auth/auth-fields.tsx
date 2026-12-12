@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { AuthBackground, AuthSheet, AuthTopBar } from './auth-chrome';
 import { SproutBadge } from './sprout-badge';
@@ -121,11 +122,12 @@ export function PasswordVisibilityToggle({
   visible: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <Pressable
       onPress={onToggle}
       accessibilityRole="button"
-      accessibilityLabel={visible ? 'Приховати пароль' : 'Показати пароль'}
+      accessibilityLabel={visible ? t('auth.password.hide') : t('auth.password.show')}
       hitSlop={10}
       style={styles.eye}
     >

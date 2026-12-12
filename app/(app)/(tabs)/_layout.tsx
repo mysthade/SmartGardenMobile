@@ -2,11 +2,13 @@ import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LayoutDashboard, Trees, ClipboardList, CloudSun, Menu } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { useDashboardSummary } from '@/src/hooks/use-dashboard-summary';
 
 export default function TabLayout() {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const summary = useDashboardSummary();
 
@@ -48,21 +50,21 @@ export default function TabLayout() {
       <Tabs.Screen
         name="dashboard"
         options={{
-          title: 'Огляд',
+          title: t('tabs.dashboard'),
           tabBarIcon: ({ color }) => <LayoutDashboard size={22} color={color} strokeWidth={2.2} />,
         }}
       />
       <Tabs.Screen
         name="gardens"
         options={{
-          title: 'Сади',
+          title: t('tabs.gardens'),
           tabBarIcon: ({ color }) => <Trees size={22} color={color} strokeWidth={2.2} />,
         }}
       />
       <Tabs.Screen
         name="tasks"
         options={{
-          title: 'Завдання',
+          title: t('tabs.tasks'),
           tabBarBadge: tasksBadge,
           tabBarBadgeStyle: {
             backgroundColor: theme.ac,
@@ -76,14 +78,14 @@ export default function TabLayout() {
       <Tabs.Screen
         name="weather"
         options={{
-          title: 'Погода',
+          title: t('tabs.weather'),
           tabBarIcon: ({ color }) => <CloudSun size={22} color={color} strokeWidth={2.2} />,
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
-          title: 'Більше',
+          title: t('tabs.more'),
           tabBarIcon: ({ color }) => <Menu size={22} color={color} strokeWidth={2.2} />,
         }}
       />

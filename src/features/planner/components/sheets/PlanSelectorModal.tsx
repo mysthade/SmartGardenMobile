@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Copy, Edit2, Plus, Trash2, X } from 'lucide-react-native';
 import type { GardenPlanDto } from '@smart-garden/types';
 import { cmToMeters, metersToCm } from '@smart-garden/validation';
+import { useI18n } from '../../../../i18n';
 import {
   useCreatePlanMutation,
   useDeletePlanMutation,
@@ -39,10 +40,11 @@ export function PlanSelectorModal({
   onSelectPlan,
   isDark,
 }: PlanSelectorModalProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
   const [createMode, setCreateMode] = useState(false);
-  const [newPlanName, setNewPlanName] = useState('Новий план');
+  const [newPlanName, setNewPlanName] = useState('');
   const [newPlanWidthM, setNewPlanWidthM] = useState('20');
   const [newPlanHeightM, setNewPlanHeightM] = useState('15');
 
@@ -64,13 +66,13 @@ export function PlanSelectorModal({
     const wM = parseFloat(newPlanWidthM);
     const hM = parseFloat(newPlanHeightM);
     if (!wM || !hM || wM <= 0 || hM <= 0) {
-      Alert.alert('Помилка', 'Введіть коректні розміри ділянки');
+      Alert.alert(t('common.error'), t('planner.planSelector.invalidSizeErr'));
       return;
     }
 
     try {
       const created = await createMutation.mutateAsync({
-        name: newPlanName.trim() || 'Новий план',
+        name: newPlanName.trim() || t('planner.planSelector.defaultNewName'),
         widthCm: metersToCm(wM),
         heightCm: metersToCm(hM),
         gridSizeCm: 50,
@@ -80,7 +82,7 @@ export function PlanSelectorModal({
       onSelectPlan(created.id);
       onClose();
     } catch {
-      Alert.alert('Помилка', 'Не вдалося створити план');
+      Alert.alert(t('common.error'), t('planner.planSelector.createErr'));
     }
   };
 
@@ -90,23 +92,23 @@ export function PlanSelectorModal({
       onSelectPlan(duplicated.id);
       onClose();
     } catch {
-      Alert.alert('Помилка', 'Не вдалося дублювати план');
+      Alert.alert(t('common.error'), t('planner.planSelector.dupErr'));
     }
   };
 
   const handleDelete = (plan: GardenPlanDto) => {
     if (plans.length <= 1) {
-      Alert.alert('Увага', 'Неможливо видалити єдиний план саду');
+      Alert.alert(t('planner.planSelector.warningTitle'), t('planner.planSelector.lastPlanErr'));
       return;
     }
 
     Alert.alert(
-      'Видалити план?',
-      `Видалити «${plan.name}» та всі його обʼєкти?`,
+      t('planner.planSelector.deleteTitle'),
+      t('planner.planSelector.deleteMsg', { name: plan.name }),
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Видалити',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             await deleteMutation.mutateAsync(plan.id);
@@ -131,7 +133,7 @@ export function PlanSelectorModal({
       });
       setEditingPlanId(null);
     } catch {
-      Alert.alert('Помилка', 'Не вдалося перейменувати план');
+      Alert.alert(t('common.error'), t('planner.planSelector.renameErr'));
     }
   };
 
@@ -143,7 +145,7 @@ export function PlanSelectorModal({
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: border }]}>
             <Text style={[styles.title, { color: text }]}>
-              {createMode ? 'Створити новий план' : 'Плани території'}
+              {createMode ? t('planner.planSelector.createTitle') : t('planner.planSelector.listTitle')}
             </Text>
             <Pressable style={[styles.closeBtn, { backgroundColor: cardBg }]} onPress={onClose}>
               <X size={18} color={text} />
@@ -154,18 +156,18 @@ export function PlanSelectorModal({
             /* Create new plan form */
             <View style={styles.formContent}>
               <View style={styles.fieldSection}>
-                <Text style={[styles.fieldLabel, { color: muted }]}>Назва плану</Text>
+                <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.planSelector.nameLabel')}</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                   value={newPlanName}
                   onChangeText={setNewPlanName}
-                  placeholder="Наприклад, Літній сад"
+                  placeholder={t('planner.planSelector.namePlaceholder')}
                   placeholderTextColor={muted}
                 />
               </View>
               <View style={styles.row}>
                 <View style={styles.col}>
-                  <Text style={[styles.fieldLabel, { color: muted }]}>Ширина (метри)</Text>
+                  <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.planSelector.widthLabel')}</Text>
                   <TextInput
                     style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                     keyboardType="numeric"
@@ -174,7 +176,7 @@ export function PlanSelectorModal({
                   />
                 </View>
                 <View style={styles.col}>
-                  <Text style={[styles.fieldLabel, { color: muted }]}>Довжина (метри)</Text>
+                  <Text style={[styles.fieldLabel, { color: muted }]}>{t('planner.planSelector.heightLabel')}</Text>
                   <TextInput
                     style={[styles.input, { backgroundColor: cardBg, color: text, borderColor: border }]}
                     keyboardType="numeric"
@@ -189,7 +191,7 @@ export function PlanSelectorModal({
                   style={[styles.cancelBtn, { borderColor: border }]}
                   onPress={() => setCreateMode(false)}
                 >
-                  <Text style={{ color: muted, fontWeight: '600' }}>Скасувати</Text>
+                  <Text style={{ color: muted, fontWeight: '600' }}>{t('common.cancel')}</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.submitBtn, { backgroundColor: '#2f8f57' }]}
@@ -197,7 +199,7 @@ export function PlanSelectorModal({
                   disabled={createMutation.isPending}
                 >
                   <Text style={{ color: '#ffffff', fontWeight: '700' }}>
-                    {createMutation.isPending ? 'Створення...' : 'Створити план'}
+                    {createMutation.isPending ? t('planner.planSelector.creating') : t('planner.planSelector.createBtn')}
                   </Text>
                 </Pressable>
               </View>
@@ -251,12 +253,12 @@ export function PlanSelectorModal({
                         )}
                         {isActive ? (
                           <View style={styles.activeBadge}>
-                            <Text style={styles.activeBadgeText}>Активний</Text>
+                            <Text style={styles.activeBadgeText}>{t('planner.planSelector.activeBadge')}</Text>
                           </View>
                         ) : null}
                       </View>
                       <Text style={[styles.planSubtitle, { color: muted }]}>
-                        {wM} × {hM} м • v{p.version}
+                        {wM} × {hM} {t('planner.unit.m')} • v{p.version}
                       </Text>
                     </Pressable>
 
@@ -268,21 +270,21 @@ export function PlanSelectorModal({
                           setEditingPlanId(p.id);
                           setEditName(p.name);
                         }}
-                        accessibilityLabel="Перейменувати"
+                        accessibilityLabel={t('planner.planSelector.renameA11y')}
                       >
                         <Edit2 size={15} color={muted} />
                       </Pressable>
                       <Pressable
                         style={[styles.smallIconBtn, { backgroundColor: bg }]}
                         onPress={() => handleDuplicate(p)}
-                        accessibilityLabel="Дублювати план"
+                        accessibilityLabel={t('planner.planSelector.duplicateA11y')}
                       >
                         <Copy size={15} color={muted} />
                       </Pressable>
                       <Pressable
                         style={[styles.smallIconBtn, { backgroundColor: bg }]}
                         onPress={() => handleDelete(p)}
-                        accessibilityLabel="Видалити план"
+                        accessibilityLabel={t('planner.planSelector.deleteA11y')}
                       >
                         <Trash2 size={15} color="#ef4444" />
                       </Pressable>
@@ -295,12 +297,12 @@ export function PlanSelectorModal({
               <Pressable
                 style={[styles.addNewPlanBtn, { borderColor: '#2f8f57' }]}
                 onPress={() => {
-                  setNewPlanName(`План ${plans.length + 1}`);
+                  setNewPlanName(t('planner.planSelector.indexedNewName', { index: plans.length + 1 }));
                   setCreateMode(true);
                 }}
               >
                 <Plus size={18} color="#2f8f57" />
-                <Text style={styles.addNewPlanBtnText}>Створити новий план</Text>
+                <Text style={styles.addNewPlanBtnText}>{t('planner.planSelector.addNewBtn')}</Text>
               </Pressable>
             </ScrollView>
           )}

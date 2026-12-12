@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RotateCw, Sprout, WifiOff } from 'lucide-react-native';
 import { AppLoadingSkeleton } from '@/src/components/skeleton';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 
 export interface OfflineScreenProps {
@@ -29,6 +30,7 @@ export function OfflineScreen({
   testID = 'offline-screen',
 }: OfflineScreenProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const isDark = theme.name === 'dark';
 
@@ -50,14 +52,14 @@ export function OfflineScreen({
         <View style={styles.brandRow}>
           <Sprout size={18} color={theme.ac} />
           <Text style={[styles.brandText, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
-            Smart Garden
+            {t('common.appName')}
           </Text>
         </View>
 
         <View style={[styles.offlinePill, { backgroundColor: theme.errorBg }]}>
           <View style={[styles.offlinePillDot, { backgroundColor: theme.danger }]} />
           <Text style={[styles.offlinePillText, { color: theme.danger }]} maxFontSizeMultiplier={1.3}>
-            Офлайн
+            {t('offline.badge')}
           </Text>
         </View>
       </View>
@@ -120,12 +122,11 @@ export function OfflineScreen({
               </View>
 
               <Text style={[styles.title, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                Немає підключення до інтернету
+                {t('offline.title')}
               </Text>
 
               <Text style={[styles.description, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                Перевірте Wi-Fi або мобільну мережу. Щойно зʼєднання відновиться, Smart Garden
-                автоматично синхронізує ваші дані.
+                {t('offline.description')}
               </Text>
 
               <View style={[styles.statusPill, { backgroundColor: theme.ac3 }]}>
@@ -136,13 +137,13 @@ export function OfflineScreen({
                   ]}
                 />
                 <Text style={[styles.statusText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                  {isChecking ? 'Перевірка зʼєднання…' : 'Очікування мережі…'}
+                  {isChecking ? t('offline.checking') : t('offline.waiting')}
                 </Text>
               </View>
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Спробувати підключитися знову"
+                accessibilityLabel={t('offline.retryAccessibility')}
                 disabled={isChecking}
                 onPress={onRetry}
                 style={[
@@ -160,7 +161,7 @@ export function OfflineScreen({
                   <>
                     <RotateCw size={18} color="#ffffff" />
                     <Text style={styles.retryBtnText} maxFontSizeMultiplier={1.3}>
-                      Спробувати знову
+                      {t('offline.retry')}
                     </Text>
                   </>
                 )}
@@ -169,7 +170,7 @@ export function OfflineScreen({
               {canContinueOffline && onContinueOffline ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Переглянути збережені дані офлайн"
+                  accessibilityLabel={t('offline.continueAccessibility')}
                   onPress={onContinueOffline}
                   style={[
                     styles.offlineBtn,
@@ -181,7 +182,7 @@ export function OfflineScreen({
                   testID="offline-continue-button"
                 >
                   <Text style={[styles.offlineBtnText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                    Переглянути збережені дані
+                    {t('offline.continue')}
                   </Text>
                 </Pressable>
               ) : null}

@@ -1,5 +1,6 @@
 import type { HarvestDto, PlantDto, ZoneDto } from '@smart-garden/types';
 import * as SecureStore from 'expo-secure-store';
+import { translate } from '../../../i18n';
 import type { HarvestReminderItem } from '../types';
 
 const REMINDER_SETTINGS_KEY = 'sg_harvest_reminder_settings_v1';
@@ -82,7 +83,7 @@ export function findReadyToHarvestPlants(
 
   for (const plant of plants) {
     const zone = zoneMap.get(plant.zoneId);
-    const zoneName = zone?.name ?? 'Грядка';
+    const zoneName = zone?.name ?? translate('harvests.reminder.fallbackZone');
     const lastHarvest = lastHarvestByPlant.get(plant.id);
     let daysSinceLast: number | undefined;
 
@@ -94,8 +95,8 @@ export function findReadyToHarvestPlants(
     // 1. Статус HARVESTING - найвищий пріоритет
     if (plant.status === 'HARVESTING') {
       const msg = daysSinceLast !== undefined && daysSinceLast > 0
-        ? `Минуло ${daysSinceLast} дн. від останнього збору на «${zoneName}»`
-        : `Рослина у стадії активного збору на «${zoneName}»`;
+        ? translate('harvests.reminder.harvestingSince', { days: daysSinceLast, zone: zoneName })
+        : translate('harvests.reminder.harvestingActive', { zone: zoneName });
 
       results.push({
         plantId: plant.id,
@@ -122,7 +123,7 @@ export function findReadyToHarvestPlants(
         status: plant.status,
         daysSinceLastHarvest: daysSinceLast,
         urgency: 'NORMAL',
-        message: `Плодоношення на «${zoneName}» — перевірте стиглість плодів`,
+        message: translate('harvests.reminder.fruiting', { zone: zoneName }),
       });
       continue;
     }
@@ -143,8 +144,8 @@ export function findReadyToHarvestPlants(
           expectedDate: plant.expectedHarvestAt,
           urgency: diffDays <= 0 ? 'HIGH' : 'NORMAL',
           message: diffDays <= 0
-            ? `Очікуваний строк збору настав на «${zoneName}»`
-            : `Збір очікується через ${diffDays} дн. на «${zoneName}»`,
+            ? translate('harvests.reminder.expectedDue', { zone: zoneName })
+            : translate('harvests.reminder.expectedIn', { days: diffDays, zone: zoneName }),
         });
       }
     }

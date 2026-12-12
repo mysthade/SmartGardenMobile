@@ -1,4 +1,5 @@
 import type { HarvestDto, PlantDto, ZoneDto } from '@smart-garden/types';
+import { translate, type TranslationKey } from '../../../i18n';
 import type { SeasonComparisonResult, ZoneYieldStat } from '../types';
 
 export interface HarvestMonthlyPoint {
@@ -87,7 +88,7 @@ export function compareHarvestSeasons(
     const qty = Number(h.quantity) || 0;
     const kg = convertToKg(qty, h.unit);
     const plant = plantMap.get(h.plantId);
-    const cropName = h.plantName ?? plant?.name ?? 'Урожай';
+    const cropName = h.plantName ?? plant?.name ?? translate('harvests.fallbackName');
     const zoneId = plant?.zoneId ?? h.zoneId;
 
     if (yr === currentYear) {
@@ -266,7 +267,7 @@ export function buildMonthlySeries(
     const data = monthlyMap.get(key)!;
     return {
       period: key,
-      monthLabel: m.label,
+      monthLabel: translate(`harvests.month.${m.key}` as TranslationKey),
       monthIndex: m.index,
       massKg: Math.round(data.massKg * 10) / 10,
       pieces: Math.round(data.pieces),

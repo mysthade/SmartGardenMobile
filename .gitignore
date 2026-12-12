@@ -44,6 +44,7 @@ server/uploads/
 # generated native folders
 /ios
 /android
+*.apk
 install*.log
 
 # local dev / test scratch files

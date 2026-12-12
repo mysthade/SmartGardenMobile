@@ -6,6 +6,7 @@ import {
   View,
 } from 'react-native';
 import { Clock } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { HourlyForecastItem, WeatherSettings } from '../types';
 import { getWeatherCodeInfo } from '../lib/weather-codes';
@@ -18,6 +19,7 @@ interface HourlyForecastScrollProps {
 
 export const HourlyForecastScroll = memo(function HourlyForecastScroll({ hourly, settings }: HourlyForecastScrollProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
 
   if (!hourly || hourly.length === 0) return null;
 
@@ -26,7 +28,7 @@ export const HourlyForecastScroll = memo(function HourlyForecastScroll({ hourly,
       <View style={styles.sectionHeader}>
         <Clock size={18} color={theme.ac} />
         <Text style={[styles.sectionTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-          Погодинний прогноз на 48 годин
+          {t('weather.hourly.title')}
         </Text>
       </View>
 
@@ -67,7 +69,7 @@ export const HourlyForecastScroll = memo(function HourlyForecastScroll({ hourly,
                 </Text>
               ) : (
                 <Text style={[styles.windText, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                  {Math.round(item.windSpeed)} м/с
+                  {Math.round(item.windSpeed)} {t('units.ms')}
                 </Text>
               )}
             </View>

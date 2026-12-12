@@ -1,4 +1,5 @@
 import { ApiClientError, api, newIdempotencyKey } from '@/src/lib/api';
+import { translate } from '@/src/i18n';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useZoneEditorStore } from '../store';
@@ -85,10 +86,10 @@ export function useZoneAutosave(zoneId: string) {
       const conflict =
         err instanceof ApiClientError && (err.statusCode === 409 || /інш/i.test(err.message));
       const message = conflict
-        ? 'Дані були змінені в іншій вкладці'
+        ? translate('zoneEditor.conflictErr')
         : err instanceof ApiClientError
           ? err.message
-          : 'Не вдалося зберегти';
+          : translate('zoneEditor.saveErr');
       useZoneEditorStore.getState().setSaveStatus('error', message);
     },
     onSettled: () => {

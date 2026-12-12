@@ -28,6 +28,7 @@ import {
   MousePointer,
 } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import { usePlannerStore } from '../../store/use-planner-store';
 
 interface PlannerBottomBarProps {
@@ -47,6 +48,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
   onFitToScreen,
   theme,
 }: PlannerBottomBarProps) {
+  const { t } = useI18n();
   const showGrid = usePlannerStore((s) => s.grid.enabled);
   const snapToGrid = usePlannerStore((s) => s.grid.snap);
   const showRulers = usePlannerStore((s) => s.settings.showRulers);
@@ -92,16 +94,19 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
   const handleDelete = () => {
     if (!hasSelection) return;
     const count = selectedIds.length;
-    const msg = count === 1 ? 'Видалити вибраний об’єкт?' : `Видалити ${count} вибрані об’єкти?`;
+    const msg =
+      count === 1
+        ? t('planner.bottomBar.deleteOne')
+        : t('planner.bottomBar.deleteMany', { count });
 
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       if (window.confirm(msg)) {
         deleteSelected();
       }
     } else {
-      Alert.alert('Підтвердження', msg, [
-        { text: 'Скасувати', style: 'cancel' },
-        { text: 'Видалити', style: 'destructive', onPress: deleteSelected },
+      Alert.alert(t('planner.bottomBar.confirmTitle'), msg, [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.delete'), style: 'destructive', onPress: deleteSelected },
       ]);
     }
   };
@@ -123,7 +128,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
       >
         {/* + Add Object primary button */}
         <Pressable
-          accessibilityLabel="Додати новий об'єкт"
+          accessibilityLabel={t('planner.bottomBar.addObjectA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.primaryBtn,
@@ -136,13 +141,15 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
         >
           <Plus size={18} color="#fff" />
           <Text maxFontSizeMultiplier={1.2} style={styles.primaryBtnText}>
-            + Об’єкт
+            {t('planner.bottomBar.addObjectBtn')}
           </Text>
         </Pressable>
 
         {onOpenObjectList && (
           <Pressable
-            accessibilityLabel={`Список об'єктів (${objectIds.filter((id) => objects[id] && !objects[id]?.deleted).length})`}
+            accessibilityLabel={t('planner.bottomBar.objectListA11y', {
+              count: objectIds.filter((id) => objects[id] && !objects[id]?.deleted).length,
+            })}
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.toggleBtn,
@@ -156,7 +163,9 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
           >
             <Layers size={17} color={theme.tx} />
             <Text maxFontSizeMultiplier={1.2} style={[styles.toggleBtnText, { color: theme.tx }]}>
-              {`Об'єкти: ${objectIds.filter((id) => objects[id] && !objects[id]?.deleted).length}`}
+              {t('planner.bottomBar.objectListBtn', {
+                count: objectIds.filter((id) => objects[id] && !objects[id]?.deleted).length,
+              })}
             </Text>
           </Pressable>
         )}
@@ -165,7 +174,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
 
         {/* 1. Tool selection group (Вибір, Виміряти, Площа) */}
         <Pressable
-          accessibilityLabel="Інструмент вибору"
+          accessibilityLabel={t('planner.bottomBar.selectA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -182,12 +191,12 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
             maxFontSizeMultiplier={1.2}
             style={[styles.toggleBtnText, { color: activeTool === 'select' ? theme.ac : theme.tx }]}
           >
-            Вибір
+            {t('planner.bottomBar.selectBtn')}
           </Text>
         </Pressable>
 
         <Pressable
-          accessibilityLabel="Інструмент вимірювання лінійкою"
+          accessibilityLabel={t('planner.bottomBar.measureA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -204,12 +213,12 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
             maxFontSizeMultiplier={1.2}
             style={[styles.toggleBtnText, { color: isMeasureMode ? '#0284c7' : theme.tx }]}
           >
-            Виміряти
+            {t('planner.bottomBar.measureBtn')}
           </Text>
         </Pressable>
 
         <Pressable
-          accessibilityLabel="Інструмент вимірювання площі"
+          accessibilityLabel={t('planner.bottomBar.areaA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -226,13 +235,13 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
             maxFontSizeMultiplier={1.2}
             style={[styles.toggleBtnText, { color: isAreaMode ? '#059669' : theme.tx }]}
           >
-            Площа
+            {t('planner.bottomBar.areaBtn')}
           </Text>
         </Pressable>
 
         {onOpenAreaSummary && (
           <Pressable
-            accessibilityLabel="Зведення площ території"
+            accessibilityLabel={t('planner.bottomBar.areaSummaryA11y')}
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.toolBtn,
@@ -252,7 +261,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
 
         {/* Undo */}
         <Pressable
-          accessibilityLabel="Скасувати дію"
+          accessibilityLabel={t('planner.bottomBar.undoA11y')}
           accessibilityRole="button"
           disabled={!canUndo}
           style={({ pressed }) => [
@@ -270,7 +279,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
 
         {/* Redo */}
         <Pressable
-          accessibilityLabel="Повторити дію"
+          accessibilityLabel={t('planner.bottomBar.redoA11y')}
           accessibilityRole="button"
           disabled={!canRedo}
           style={({ pressed }) => [
@@ -290,7 +299,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
 
         {/* Zoom In */}
         <Pressable
-          accessibilityLabel="Збільшити масштаб"
+          accessibilityLabel={t('planner.bottomBar.zoomInA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toolBtn,
@@ -307,7 +316,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
 
         {/* Zoom Out */}
         <Pressable
-          accessibilityLabel="Зменшити масштаб"
+          accessibilityLabel={t('planner.bottomBar.zoomOutA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toolBtn,
@@ -324,7 +333,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
 
         {/* Fit */}
         <Pressable
-          accessibilityLabel="Вписати ділянку в екран"
+          accessibilityLabel={t('planner.bottomBar.fitA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toolBtn,
@@ -343,7 +352,9 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
 
         {/* Grid toggle */}
         <Pressable
-          accessibilityLabel={`Сітка ${showGrid ? 'увімкнена' : 'вимкнена'}`}
+          accessibilityLabel={t('planner.bottomBar.gridA11y', {
+            state: showGrid ? t('planner.bottomBar.stateOnF') : t('planner.bottomBar.stateOffF'),
+          })}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -363,13 +374,15 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
               { color: showGrid ? theme.ac : theme.tx },
             ]}
           >
-            Сітка
+            {t('planner.bottomBar.gridBtn')}
           </Text>
         </Pressable>
 
         {/* Snap toggle */}
         <Pressable
-          accessibilityLabel={`Прив'язка до сітки ${snapToGrid ? 'увімкнена' : 'вимкнена'}`}
+          accessibilityLabel={t('planner.bottomBar.snapA11y', {
+            state: snapToGrid ? t('planner.bottomBar.stateOnF') : t('planner.bottomBar.stateOffF'),
+          })}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -389,13 +402,15 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
               { color: snapToGrid ? theme.ac : theme.tx },
             ]}
           >
-            Прив’язка
+            {t('planner.bottomBar.snapBtn')}
           </Text>
         </Pressable>
 
         {/* Rulers toggle */}
         <Pressable
-          accessibilityLabel={`Лінійки ${showRulers ? 'увімкнені' : 'вимкнені'}`}
+          accessibilityLabel={t('planner.bottomBar.rulersA11y', {
+            state: showRulers ? t('planner.bottomBar.stateOnPl') : t('planner.bottomBar.stateOffPl'),
+          })}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -415,13 +430,17 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
               { color: showRulers ? theme.ac : theme.tx },
             ]}
           >
-            Лінійки
+            {t('planner.bottomBar.rulersBtn')}
           </Text>
         </Pressable>
 
         {/* Boundary Editor toggle */}
         <Pressable
-          accessibilityLabel={`Редактор межі ділянки ${isBoundaryEditMode ? 'активний' : 'вимкнений'}`}
+          accessibilityLabel={t('planner.bottomBar.boundaryA11y', {
+            state: isBoundaryEditMode
+              ? t('planner.bottomBar.boundaryActive')
+              : t('planner.bottomBar.boundaryInactive'),
+          })}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -441,13 +460,13 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
               { color: isBoundaryEditMode ? '#8e44ad' : theme.tx },
             ]}
           >
-            Межа
+            {t('planner.bottomBar.boundaryBtn')}
           </Text>
         </Pressable>
 
         {/* Layers Sheet Trigger */}
         <Pressable
-          accessibilityLabel="Керування шарами"
+          accessibilityLabel={t('planner.bottomBar.layersA11y')}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -464,13 +483,17 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
             maxFontSizeMultiplier={1.2}
             style={[styles.toggleBtnText, { color: theme.tx }]}
           >
-            Шари
+            {t('planner.bottomBar.layersBtn')}
           </Text>
         </Pressable>
 
         {/* Multi-select toggle */}
         <Pressable
-          accessibilityLabel={`Режим мультивибору ${isMultiSelectMode ? 'увімкнено' : 'вимкнено'}`}
+          accessibilityLabel={t('planner.bottomBar.multiSelectA11y', {
+            state: isMultiSelectMode
+              ? t('planner.bottomBar.stateOnN')
+              : t('planner.bottomBar.stateOffN'),
+          })}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.toggleBtn,
@@ -494,7 +517,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
               { color: isMultiSelectMode ? theme.ac : theme.tx },
             ]}
           >
-            Мультивибір
+            {t('planner.bottomBar.multiSelectBtn')}
           </Text>
         </Pressable>
 
@@ -504,7 +527,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
             <View style={[styles.separator, { backgroundColor: theme.bd }]} />
 
             <Pressable
-              accessibilityLabel="Дублювати вибрані об'єкти"
+              accessibilityLabel={t('planner.bottomBar.duplicateA11y')}
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.toolBtn,
@@ -520,7 +543,7 @@ export const PlannerBottomBar = React.memo(function PlannerBottomBar({
             </Pressable>
 
             <Pressable
-              accessibilityLabel="Видалити вибрані об'єкти"
+              accessibilityLabel={t('planner.bottomBar.deleteA11y')}
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.toolBtn,

@@ -23,6 +23,7 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { ResolvedLocation, GeocodingResult } from '../types';
 import {
@@ -47,6 +48,7 @@ export function LocationSelectModal({
   onLocationSelected,
 }: LocationSelectModalProps) {
   const { theme } = useTheme();
+  const { t, locale } = useI18n();
   const {
     settings,
     activeLocation,
@@ -114,12 +116,12 @@ export function LocationSelectModal({
           const nomResults = await searchNominatimGeocoding(trimmed, controller.signal);
           setSearchResults(nomResults);
           if (nomResults.length === 0) {
-            setSearchError('Нічого не знайдено. Перевірте написання або введіть координати вручну.');
+            setSearchError(t('weather.locModal.notFound'));
           }
         }
       } catch (err: unknown) {
         if (err instanceof Error && err.name !== 'AbortError') {
-          setSearchError('Помилка пошуку. Перевірте зʼєднання.');
+          setSearchError(t('weather.locModal.searchError'));
         }
       } finally {
         setIsSearching(false);
@@ -130,7 +132,7 @@ export function LocationSelectModal({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [searchQuery, activeTab]);
+  }, [searchQuery, activeTab, t]);
 
   const handleSelectGeocodingItem = async (item: GeocodingResult) => {
     const loc: ResolvedLocation = {
@@ -138,7 +140,7 @@ export function LocationSelectModal({
       name: item.name,
       admin1: item.admin1,
       admin2: item.admin2,
-      country: item.country || 'Україна',
+      country: item.country || t('weather.location.defaultCountry'),
       countryCode: item.countryCode,
       latitude: item.latitude,
       longitude: item.longitude,
@@ -162,7 +164,7 @@ export function LocationSelectModal({
     setIsGpsLoading(false);
 
     if (res.error || !res.location) {
-      setGpsError(res.error || 'Не вдалося отримати GPS-координати');
+      setGpsError(res.error || t('weather.locModal.gpsFailed'));
     } else {
       setResolvedGpsLocation(res.location);
     }
@@ -179,7 +181,7 @@ export function LocationSelectModal({
     setCoordsError(null);
     const parsed = parseManualCoordinates(latInput, lonInput, customNameInput);
     if (parsed.error || !parsed.location) {
-      setCoordsError(parsed.error || 'Некоректні координати');
+      setCoordsError(parsed.error || t('weather.locModal.invalidCoords'));
       return;
     }
 
@@ -201,12 +203,12 @@ export function LocationSelectModal({
 
   const handleDeleteSaved = (loc: ResolvedLocation) => {
     Alert.alert(
-      'Видалити місце?',
-      `Видалити «${loc.customLabel || loc.name}» зі збережених?`,
+      t('weather.locModal.deleteTitle'),
+      t('weather.locModal.deleteMessage', { name: loc.customLabel || loc.name }),
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Видалити',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => void removeSavedLocation(loc.id),
         },
@@ -224,13 +226,13 @@ export function LocationSelectModal({
           {/* Header */}
           <View style={styles.header}>
             <Text style={[styles.headerTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-              Вибір місця
+              {t('weather.locModal.title')}
             </Text>
             <Pressable
               style={[styles.closeButton, { backgroundColor: theme.pn }]}
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Закрити"
+              accessibilityLabel={t('common.close')}
             >
               <X size={20} color={theme.tx} />
             </Pressable>
@@ -253,7 +255,7 @@ export function LocationSelectModal({
                 ]}
                 maxFontSizeMultiplier={1.3}
               >
-                Пошук
+                {t('weather.locModal.tabSearch')}
               </Text>
             </Pressable>
 
@@ -272,7 +274,7 @@ export function LocationSelectModal({
                 ]}
                 maxFontSizeMultiplier={1.3}
               >
-                GPS
+                {t('weather.locModal.tabGps')}
               </Text>
             </Pressable>
 
@@ -291,7 +293,7 @@ export function LocationSelectModal({
                 ]}
                 maxFontSizeMultiplier={1.3}
               >
-                Координати
+                {t('weather.locModal.tabCoords')}
               </Text>
             </Pressable>
 
@@ -310,7 +312,7 @@ export function LocationSelectModal({
                 ]}
                 maxFontSizeMultiplier={1.3}
               >
-                Збережені ({settings.savedLocations.length})
+                {t('weather.locModal.tabSaved', { count: settings.savedLocations.length })}
               </Text>
             </Pressable>
           </View>
@@ -322,7 +324,7 @@ export function LocationSelectModal({
                 <Search size={18} color={theme.mu} />
                 <TextInput
                   style={[styles.searchInput, { color: theme.tx }]}
-                  placeholder="Введіть назву міста, смт або села..."
+                  placeholder={t('weather.locModal.searchPlaceholder')}
                   placeholderTextColor={theme.mu}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
@@ -340,7 +342,9 @@ export function LocationSelectModal({
                 <View style={styles.loadingBox}>
                   <ActivityIndicator size="small" color={theme.ac} />
                   <Text style={[styles.loadingText, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                    {triedNominatim ? 'Пошук у базі OpenStreetMap...' : 'Шукаємо населений пункт...'}
+                    {triedNominatim
+                      ? t('weather.locModal.searchingOsm')
+                      : t('weather.locModal.searchingDefault')}
                   </Text>
                 </View>
               )}
@@ -400,7 +404,11 @@ export function LocationSelectModal({
                         </Text>
                         <Text style={[styles.resultCoords, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
                           {item.latitude.toFixed(3)}, {item.longitude.toFixed(3)}
-                          {item.population ? ` • ~${item.population.toLocaleString('uk-UA')} жителів` : ''}
+                          {item.population
+                            ? t('weather.locModal.population', {
+                                count: item.population.toLocaleString(locale),
+                              })
+                            : ''}
                         </Text>
                       </View>
                     </Pressable>
@@ -419,11 +427,10 @@ export function LocationSelectModal({
                 </View>
 
                 <Text style={[styles.gpsTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                  Визначення через GPS
+                  {t('weather.locModal.gpsTitle')}
                 </Text>
                 <Text style={[styles.gpsDesc, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                  Отримайте точні координати вашого садового пристрою або поточної ділянки. Застосунок
-                  використовує збалансовану точність.
+                  {t('weather.locModal.gpsDesc')}
                 </Text>
 
                 <Pressable
@@ -437,7 +444,7 @@ export function LocationSelectModal({
                     <>
                       <Navigation size={18} color="#ffffff" />
                       <Text style={styles.gpsButtonText} maxFontSizeMultiplier={1.3}>
-                        Визначити поточне місце
+                        {t('weather.locModal.gpsBtn')}
                       </Text>
                     </>
                   )}
@@ -455,7 +462,7 @@ export function LocationSelectModal({
                 {resolvedGpsLocation && (
                   <View style={[styles.resolvedCard, { backgroundColor: theme.pn, borderColor: theme.ac }]}>
                     <Text style={[styles.resolvedTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                      Знайдено: {resolvedGpsLocation.name}
+                      {t('weather.locModal.gpsFound', { name: resolvedGpsLocation.name })}
                     </Text>
                     <Text style={[styles.resolvedCoords, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
                       {resolvedGpsLocation.latitude.toFixed(4)}, {resolvedGpsLocation.longitude.toFixed(4)}
@@ -468,7 +475,7 @@ export function LocationSelectModal({
                     >
                       <Check size={18} color="#ffffff" />
                       <Text style={styles.applyButtonText} maxFontSizeMultiplier={1.3}>
-                        Вибрати це місце
+                        {t('weather.locModal.gpsApply')}
                       </Text>
                     </Pressable>
                   </View>
@@ -481,18 +488,19 @@ export function LocationSelectModal({
           {activeTab === 'coords' && (
             <ScrollView style={styles.tabContent} showsVerticalScrollIndicator={false}>
               <Text style={[styles.formLabel, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                Ввід координат вручну
+                {t('weather.locModal.coordsTitle')}
               </Text>
               <Text style={[styles.formHint, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                Підтримуються крапки і коми (наприклад 50.45 або 50,45). Можна скопіювати з Google Maps або
-                Apple Maps.
+                {t('weather.locModal.coordsHint')}
               </Text>
 
               <View style={styles.inputGroup}>
-                <Text style={[styles.inputSubLabel, { color: theme.mu }]}>Широта (Latitude: −90…90)</Text>
+                <Text style={[styles.inputSubLabel, { color: theme.mu }]}>
+                  {t('weather.locModal.latLabel')}
+                </Text>
                 <TextInput
                   style={[styles.textInput, { backgroundColor: theme.pn, borderColor: theme.bd, color: theme.tx }]}
-                  placeholder="Наприклад: 50.4501 або 50,45"
+                  placeholder={t('weather.locModal.latPlaceholder')}
                   placeholderTextColor={theme.mu}
                   value={latInput}
                   onChangeText={setLatInput}
@@ -501,10 +509,12 @@ export function LocationSelectModal({
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={[styles.inputSubLabel, { color: theme.mu }]}>Довгота (Longitude: −180…180)</Text>
+                <Text style={[styles.inputSubLabel, { color: theme.mu }]}>
+                  {t('weather.locModal.lonLabel')}
+                </Text>
                 <TextInput
                   style={[styles.textInput, { backgroundColor: theme.pn, borderColor: theme.bd, color: theme.tx }]}
-                  placeholder="Наприклад: 30.5234 або 30,52"
+                  placeholder={t('weather.locModal.lonPlaceholder')}
                   placeholderTextColor={theme.mu}
                   value={lonInput}
                   onChangeText={setLonInput}
@@ -513,10 +523,12 @@ export function LocationSelectModal({
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={[styles.inputSubLabel, { color: theme.mu }]}>Власна назва ділянки (необовʼязково)</Text>
+                <Text style={[styles.inputSubLabel, { color: theme.mu }]}>
+                  {t('weather.locModal.customNameLabel')}
+                </Text>
                 <TextInput
                   style={[styles.textInput, { backgroundColor: theme.pn, borderColor: theme.bd, color: theme.tx }]}
-                  placeholder="Наприклад: Дача біля лісу / Сад №2"
+                  placeholder={t('weather.locModal.customNamePlaceholder')}
                   placeholderTextColor={theme.mu}
                   value={customNameInput}
                   onChangeText={setCustomNameInput}
@@ -538,7 +550,7 @@ export function LocationSelectModal({
               >
                 <Check size={18} color="#ffffff" />
                 <Text style={styles.applyButtonText} maxFontSizeMultiplier={1.3}>
-                  Застосувати координати
+                  {t('weather.locModal.applyCoords')}
                 </Text>
               </Pressable>
             </ScrollView>
@@ -551,7 +563,7 @@ export function LocationSelectModal({
                 <View style={styles.emptySavedBox}>
                   <MapPin size={32} color={theme.mu} />
                   <Text style={[styles.emptySavedText, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                    Немає збережених місць. Знайдіть місце в пошуку або введіть координати.
+                    {t('weather.locModal.savedEmpty')}
                   </Text>
                 </View>
               ) : (
@@ -605,7 +617,7 @@ export function LocationSelectModal({
                               maxFontSizeMultiplier={1.3}
                             >
                               {loc.customLabel || loc.name}
-                              {isCurrent ? ' (Поточне)' : ''}
+                              {isCurrent ? t('weather.locModal.currentSuffix') : ''}
                             </Text>
                             <Text style={[styles.savedCoords, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
                               {loc.latitude.toFixed(3)}, {loc.longitude.toFixed(3)}

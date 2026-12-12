@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Crosshair, Move, Rotate3d, Sliders } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 
 LogBox.ignoreLogs([
   'WARNING: Multiple instances of Three.js being imported.',
@@ -216,6 +217,7 @@ export default function PlannerCanvas3D({
   onFallbackTo25D,
   onOpenProperties,
 }: PlannerCanvas3DProps) {
+  const { t } = useI18n();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   // Store data
@@ -558,7 +560,7 @@ export default function PlannerCanvas3D({
               onPress={() => setCameraMode('orbit')}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityRole="button"
-              accessibilityLabel="Режим вільного обертання камери"
+              accessibilityLabel={t('planner.canvas3d.orbitA11y')}
             >
               <Rotate3d
                 size={14}
@@ -570,7 +572,7 @@ export default function PlannerCanvas3D({
                   { color: cameraMode === 'orbit' ? '#fff' : isDark ? '#cbd5e1' : '#475569' },
                 ]}
               >
-                Обертання
+                {t('planner.canvas3d.orbit')}
               </Text>
             </Pressable>
 
@@ -579,7 +581,7 @@ export default function PlannerCanvas3D({
               onPress={() => setCameraMode('pan')}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityRole="button"
-              accessibilityLabel="Режим переміщення (пан) камери"
+              accessibilityLabel={t('planner.canvas3d.panA11y')}
             >
               <Move
                 size={14}
@@ -591,7 +593,7 @@ export default function PlannerCanvas3D({
                   { color: cameraMode === 'pan' ? '#fff' : isDark ? '#cbd5e1' : '#475569' },
                 ]}
               >
-                Пан
+                {t('planner.canvas3d.pan')}
               </Text>
             </Pressable>
           </View>
@@ -611,7 +613,7 @@ export default function PlannerCanvas3D({
               onPress={() => setCamera3D({ targetX: 0, targetY: 0 })}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityRole="button"
-              accessibilityLabel="Повернути камеру до центру ділянки"
+              accessibilityLabel={t('planner.canvas3d.centerA11y')}
             >
               <Crosshair size={13} color="#10b981" />
               <Text
@@ -620,7 +622,7 @@ export default function PlannerCanvas3D({
                   { color: isDark ? '#e2e8f0' : '#1e293b' },
                 ]}
               >
-                До центру
+                {t('planner.canvas3d.center')}
               </Text>
             </Pressable>
           )}
@@ -654,17 +656,17 @@ export default function PlannerCanvas3D({
                 style={styles.propsBtn}
                 onPress={onOpenProperties}
                 accessibilityRole="button"
-                accessibilityLabel="Відкрити властивості обʼєкта"
+                accessibilityLabel={t('planner.canvas3d.propsA11y')}
               >
                 <Sliders size={14} color="#fff" />
-                <Text style={styles.propsBtnText}>Властивості</Text>
+                <Text style={styles.propsBtnText}>{t('planner.canvas3d.props')}</Text>
               </Pressable>
             )}
             <Pressable
               style={styles.deselectBtn}
               onPress={clearSelection}
               accessibilityRole="button"
-              accessibilityLabel="Зняти вибір"
+              accessibilityLabel={t('planner.canvas3d.deselectA11y')}
             >
               <Text style={styles.deselectBtnText}>✕</Text>
             </Pressable>
@@ -685,7 +687,7 @@ export default function PlannerCanvas3D({
                 { color: isDark ? '#e2e8f0' : '#1e293b' },
               ]}
             >
-              Для кращої швидкості рекомендуємо 2.5D
+              {t('planner.canvas3d.perfHint')}
             </Text>
             <TouchableOpacity
               style={styles.switchButton}
@@ -694,15 +696,15 @@ export default function PlannerCanvas3D({
                 onFallbackTo25D();
               }}
               accessibilityRole="button"
-              accessibilityLabel="Перейти в режим 2.5D"
+              accessibilityLabel={t('planner.canvas3d.switch25DA11y')}
             >
-              <Text style={styles.switchButtonText}>Перейти</Text>
+              <Text style={styles.switchButtonText}>{t('planner.canvas3d.switch25DBtn')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.closeButton}
               onPress={() => setSuggest25D(false)}
               accessibilityRole="button"
-              accessibilityLabel="Закрити пропозицію"
+              accessibilityLabel={t('planner.canvas3d.dismissA11y')}
             >
               <Text style={styles.closeButtonText}>✕</Text>
             </TouchableOpacity>

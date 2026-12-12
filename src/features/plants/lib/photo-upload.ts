@@ -1,3 +1,5 @@
+import { translate } from '../../../i18n';
+
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /**
@@ -38,10 +40,10 @@ export function readUriAsBlob(uri: string): Promise<Blob> {
           return;
         }
       }
-      reject(new Error('Не вдалося прочитати вибраний файл'));
+      reject(new Error(translate('plant.photos.readFileError')));
     };
     xhr.onerror = () => {
-      reject(new Error('Не вдалося прочитати вибраний файл'));
+      reject(new Error(translate('plant.photos.readFileError')));
     };
     xhr.responseType = 'blob';
     xhr.open('GET', uri, true);

@@ -16,6 +16,7 @@ import { Leaf, Plus } from 'lucide-react-native';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
+import { useI18n } from '@/src/i18n';
 import { useZoneEditorStore } from '@/src/features/zone-editor/store';
 import { useZoneAutosave } from '@/src/features/zone-editor/hooks/use-zone-autosave';
 import { EditorToolbar } from '@/src/features/zone-editor/components/EditorToolbar';
@@ -37,6 +38,7 @@ export default function ZoneEditorScreen() {
   const isLandscape = width > height;
   const isWide = width >= 600 || isLandscape;
   const { theme } = useTheme();
+  const { t } = useI18n();
 
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -105,16 +107,16 @@ export default function ZoneEditorScreen() {
 
   const goBack = () => {
     if (saveStatus === 'dirty' || saveStatus === 'error') {
-      Alert.alert('Незбережені зміни', 'Зберегти зміни перед виходом?', [
-        { text: 'Залишитись', style: 'cancel' },
+      Alert.alert(t('zoneEditor.unsavedTitle'), t('zoneEditor.unsavedMsg'), [
+        { text: t('zoneEditor.stay'), style: 'cancel' },
         {
-          text: 'Зберегти і вийти',
+          text: t('zoneEditor.saveAndLeave'),
           onPress: () => {
             saveNow();
             router.back();
           },
         },
-        { text: 'Вийти без збереження', style: 'destructive', onPress: () => router.back() },
+        { text: t('zoneEditor.leaveWithoutSaving'), style: 'destructive', onPress: () => router.back() },
       ]);
     } else {
       router.back();
@@ -125,7 +127,7 @@ export default function ZoneEditorScreen() {
     return (
       <View style={[styles.center, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
         <ActivityIndicator size="large" color={theme.ac} />
-        <Text style={[styles.centerText, { color: theme.mu }]}>Завантаження схеми…</Text>
+        <Text style={[styles.centerText, { color: theme.mu }]}>{t('zoneEditor.loading')}</Text>
       </View>
     );
   }
@@ -136,11 +138,11 @@ export default function ZoneEditorScreen() {
         <Leaf size={40} color={theme.mu} />
         <Text style={[styles.centerText, { color: theme.mu }]}>
           {zoneId
-            ? formatApiError(layoutQuery.error, 'Не вдалося завантажити зону')
-            : 'Зону не знайдено'}
+            ? formatApiError(layoutQuery.error, t('zoneEditor.loadErr'))
+            : t('zoneEditor.notFound')}
         </Text>
         <Pressable onPress={goBack} style={[styles.retryBtn, { borderColor: theme.ac }]}>
-          <Text style={[styles.retryText, { color: theme.ac }]}>Назад</Text>
+          <Text style={[styles.retryText, { color: theme.ac }]}>{t('common.back')}</Text>
         </Pressable>
       </View>
     );
@@ -149,7 +151,7 @@ export default function ZoneEditorScreen() {
   return (
     <View style={[styles.root, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
       <EditorToolbar
-        zoneName={zone.name || 'Зона'}
+        zoneName={zone.name || t('zoneEditor.fallbackZone')}
         zoneType={zoneType}
         saveStatus={saveStatus}
         canUndo={canUndo}
@@ -174,10 +176,10 @@ export default function ZoneEditorScreen() {
       {lastError || saveStatus === 'error' ? (
         <View style={[styles.errorBar, { backgroundColor: theme.danger }]}>
           <Text style={styles.errorText} numberOfLines={2}>
-            {lastError || 'Помилка збереження'}
+            {lastError || t('zoneEditor.saveErr')}
           </Text>
           <Pressable onPress={saveNow} style={styles.retrySaveBtn} hitSlop={8}>
-            <Text style={styles.retrySaveText}>Повторити</Text>
+            <Text style={styles.retrySaveText}>{t('zoneEditor.retry')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -204,12 +206,12 @@ export default function ZoneEditorScreen() {
 
       {!catalogOpen ? (
         <Pressable
-          accessibilityLabel="Відкрити каталог рослин"
+          accessibilityLabel={t('zoneEditor.openCatalogA11y')}
           onPress={() => setCatalogOpen(true)}
           style={[styles.fab, { backgroundColor: theme.ac, bottom: insets.bottom + 20 }]}
         >
           <Plus size={20} color="#fff" />
-          <Text style={styles.fabText}>Рослина</Text>
+          <Text style={styles.fabText}>{t('zoneEditor.plantBtn')}</Text>
         </Pressable>
       ) : null}
 

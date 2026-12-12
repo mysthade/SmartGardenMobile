@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import type { PlantTypeDto } from '@smart-garden/types';
-import { STATUS_MAP } from '../../lib/gardens-helpers';
+import { useI18n } from '../../../../i18n';
+import { getPlantStatusInfo } from '../../lib/gardens-helpers';
 
 type Theme = {
   pn: string;
@@ -60,6 +61,7 @@ function AddPlantModalInner({
   onSubmit,
   onClose,
 }: AddPlantModalProps) {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (
@@ -67,14 +69,18 @@ function AddPlantModalInner({
       <View style={styles.modalOverlay}>
         <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: theme.tx }]}>Посадити нову рослину</Text>
+            <Text style={[styles.modalTitle, { color: theme.tx }]}>
+              {t('gardens.modal.addPlant.title')}
+            </Text>
             <Pressable hitSlop={10} onPress={onClose}>
               <X size={20} color={theme.mu} />
             </Pressable>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
-            <Text style={[styles.fieldLabel, { color: theme.mu }]}>Оберіть культуру</Text>
+            <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+              {t('gardens.modal.addPlant.cropLabel')}
+            </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
               <View style={styles.typesRow}>
                 {plantTypes.slice(0, 15).map((pt) => {
@@ -100,25 +106,31 @@ function AddPlantModalInner({
               </View>
             </ScrollView>
 
-            <Text style={[styles.fieldLabel, { color: theme.mu }]}>Назва рослини *</Text>
+            <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+              {t('gardens.modal.addPlant.nameLabel')}
+            </Text>
             <TextInput
               style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
               value={plantName}
               onChangeText={onChangePlantName}
-              placeholder="напр. Томат Чері"
+              placeholder={t('gardens.modal.addPlant.namePlaceholder')}
               placeholderTextColor={theme.mu}
             />
 
-            <Text style={[styles.fieldLabel, { color: theme.mu }]}>Сорт / різновид</Text>
+            <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+              {t('gardens.modal.addPlant.varietyLabel')}
+            </Text>
             <TextInput
               style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
               value={plantVariety}
               onChangeText={onChangePlantVariety}
-              placeholder="напр. Сливка рожева"
+              placeholder={t('gardens.modal.addPlant.varietyPlaceholder')}
               placeholderTextColor={theme.mu}
             />
 
-            <Text style={[styles.fieldLabel, { color: theme.mu }]}>Кількість саджанців</Text>
+            <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+              {t('gardens.modal.addPlant.qtyLabel')}
+            </Text>
             <TextInput
               style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
               value={plantQuantity}
@@ -128,7 +140,9 @@ function AddPlantModalInner({
               placeholderTextColor={theme.mu}
             />
 
-            <Text style={[styles.fieldLabel, { color: theme.mu }]}>Статус</Text>
+            <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+              {t('gardens.modal.addPlant.statusLabel')}
+            </Text>
             <View style={styles.statusChipsRow}>
               {['PLANTED', 'GROWING', 'FRUITING'].map((st) => (
                 <Pressable
@@ -143,7 +157,7 @@ function AddPlantModalInner({
                   onPress={() => onChangePlantStatus(st)}
                 >
                   <Text style={{ color: plantStatus === st ? '#fff' : theme.tx, fontSize: 12, fontWeight: '600' }}>
-                    {STATUS_MAP[st]?.label ?? st}
+                    {getPlantStatusInfo(st).label}
                   </Text>
                 </Pressable>
               ))}
@@ -158,7 +172,7 @@ function AddPlantModalInner({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.submitModalBtnText}>Посадити в грядку</Text>
+              <Text style={styles.submitModalBtnText}>{t('gardens.modal.addPlant.submit')}</Text>
             )}
           </Pressable>
         </View>

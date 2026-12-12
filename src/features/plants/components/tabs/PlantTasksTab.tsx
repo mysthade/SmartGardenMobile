@@ -29,6 +29,7 @@ import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
 
 interface PlantTasksTabProps {
@@ -37,6 +38,7 @@ interface PlantTasksTabProps {
 }
 
 function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -84,7 +86,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
       resetForm();
     },
     onError: (err) => {
-      setFormError(formatApiError(err, 'Не вдалося створити завдання'));
+      setFormError(formatApiError(err, t('plant.tasks.createErr')));
     },
   });
 
@@ -97,7 +99,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
       await invalidateTasks();
     },
     onError: (err) => {
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося оновити завдання'));
+      Alert.alert(t('common.error'), formatApiError(err, t('plant.tasks.updateErr')));
     },
   });
 
@@ -107,7 +109,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
       await invalidateTasks();
     },
     onError: (err) => {
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося видалити завдання'));
+      Alert.alert(t('common.error'), formatApiError(err, t('plant.tasks.deleteErr')));
     },
   });
 
@@ -126,7 +128,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
   const handleSubmit = async () => {
     const trimmed = title.trim();
     if (!trimmed) {
-      setFormError('Введіть назву завдання');
+      setFormError(t('plant.tasks.titleRequired'));
       return;
     }
     setFormError(null);
@@ -138,10 +140,10 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
   };
 
   const confirmDelete = (task: TaskDto) => {
-    Alert.alert('Видалити завдання?', `Видалити «${task.title}»?`, [
-      { text: 'Скасувати', style: 'cancel' },
+    Alert.alert(t('plant.tasks.deleteTitle'), t('plant.tasks.deleteMsg', { title: task.title }), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Видалити',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => void deleteMutation.mutateAsync(task.id),
       },
@@ -155,15 +157,17 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
       <View style={styles.topBar}>
         <View style={styles.topBarTextWrap}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.sectionTitle, { color: theme.tx }]}>
-            Завдання для рослини
+            {t('plant.tasks.sectionTitle')}
           </Text>
           <Text maxFontSizeMultiplier={1.3} style={[styles.sectionSubtitle, { color: theme.mu }]}>
-            {tasks.length === 1 ? '1 завдання' : `${tasks.length} завдань`}
+            {tasks.length === 1
+              ? t('plant.tasks.countOne')
+              : t('plant.tasks.countMany', { count: tasks.length })}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Нове завдання"
+          accessibilityLabel={t('plant.tasks.newBtnA11y')}
           onPress={() => {
             resetForm();
             setIsModalOpen(true);
@@ -171,7 +175,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
           style={[styles.addBtn, { backgroundColor: theme.ac }]}
         >
           <Plus size={16} color="#ffffff" />
-          <Text style={styles.addBtnText}>Додати</Text>
+          <Text style={styles.addBtnText}>{t('plant.tasks.addBtn')}</Text>
         </Pressable>
       </View>
 
@@ -185,21 +189,21 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={theme.ac} />
             <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>
-              Завантаження завдань...
+              {t('plant.tasks.loading')}
             </Text>
           </View>
         ) : isError ? (
           <QueryErrorCard
             error={error}
-            fallbackMessage="Не вдалося завантажити завдання"
+            fallbackMessage={t('plant.tasks.loadErr')}
             onRetry={() => void refetch()}
           />
         ) : tasks.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <ClipboardList size={40} color={theme.mu} />
-            <Text style={[styles.emptyTitle, { color: theme.tx }]}>Завдань ще немає</Text>
+            <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('plant.tasks.emptyTitle')}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-              Заплануйте полив, підживлення або обрізку для цієї рослини.
+              {t('plant.tasks.emptySubtitle')}
             </Text>
             <Pressable
               onPress={() => {
@@ -209,7 +213,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
               style={[styles.emptyActionBtn, { backgroundColor: theme.ac }]}
             >
               <Plus size={16} color="#ffffff" />
-              <Text style={styles.addBtnText}>Створити завдання</Text>
+              <Text style={styles.addBtnText}>{t('plant.tasks.emptyAction')}</Text>
             </Pressable>
           </View>
         ) : (
@@ -281,7 +285,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.tx }]}>Нове завдання</Text>
+              <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.tasks.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>
                 <X size={20} color={theme.mu} />
               </Pressable>
@@ -295,36 +299,36 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
 
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: theme.tx }]}>
-                Назва <Text style={{ color: theme.danger }}>*</Text>
+                {t('plant.tasks.titleLabel')} <Text style={{ color: theme.danger }}>*</Text>
               </Text>
               <TextInput
                 value={title}
                 onChangeText={setTitle}
-                placeholder="Наприклад: Полити теплою водою"
+                placeholder={t('plant.tasks.titlePlaceholder')}
                 placeholderTextColor={theme.mu}
                 style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.bd, color: theme.tx }]}
               />
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.tx }]}>Термін виконання (опціонально)</Text>
+              <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.tasks.dueLabel')}</Text>
               <Pressable
                 onPress={() => setShowDatePicker(true)}
                 style={[styles.input, styles.dateRowBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
               >
                 <Calendar size={18} color={theme.mu} />
                 <Text style={[styles.dateRowBtnText, { color: dueAt ? theme.tx : theme.mu }]}>
-                  {dueAt ? formatDateUkrainian(dueAt) : 'Оберіть дату'}
+                  {dueAt ? formatDateUkrainian(dueAt) : t('plant.tasks.pickDate')}
                 </Text>
               </Pressable>
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: theme.tx }]}>Деталі</Text>
+              <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.tasks.descLabel')}</Text>
               <TextInput
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Додаткові примітки..."
+                placeholder={t('plant.tasks.descPlaceholder')}
                 placeholderTextColor={theme.mu}
                 multiline
                 numberOfLines={3}
@@ -347,7 +351,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
               ) : (
                 <>
                   <Check size={18} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>Створити завдання</Text>
+                  <Text style={styles.submitBtnText}>{t('plant.tasks.submit')}</Text>
                 </>
               )}
             </Pressable>

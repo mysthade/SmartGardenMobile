@@ -18,6 +18,7 @@ import {
   Wheat,
 } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import { getQualityLabel, getUnitShortLabel } from '../lib/harvest-defaults';
 import type { HarvestExtendedItem, HarvestFilterType } from '../types';
 
@@ -44,6 +45,7 @@ function HarvestsListTabInner({
   onDeleteHarvest,
   onRetrySync,
 }: HarvestsListTabProps) {
+  const { t, locale } = useI18n();
   const [activeFilter, setActiveFilter] = useState<HarvestFilterType>('ALL');
 
   // Filter items
@@ -87,14 +89,14 @@ function HarvestsListTabInner({
     for (const key of sortedKeys) {
       let title = key;
       if (key === todayStr) {
-        title = 'Сьогодні';
+        title = t('harvests.list.today');
       } else if (key === yesterdayStr) {
-        title = 'Вчора';
+        title = t('harvests.list.yesterday');
       } else if (key !== 'other') {
         const d = new Date(key);
-        title = d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
+        title = d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
       } else {
-        title = 'Раніше';
+        title = t('harvests.list.earlier');
       }
 
       groups.push({
@@ -105,7 +107,7 @@ function HarvestsListTabInner({
     }
 
     return groups;
-  }, [filteredHarvests]);
+  }, [filteredHarvests, locale, t]);
 
   // Flatten for FlatList with section headers
   const flatData = useMemo(() => {
@@ -127,13 +129,16 @@ function HarvestsListTabInner({
       <View style={styles.filtersRow}>
         {(
           [
-            { key: 'ALL', label: 'Усі збори' },
+            { key: 'ALL', label: t('harvests.list.filter.all') },
             {
               key: 'WITHOUT_DETAILS',
-              label: withoutDetailsCount > 0 ? `Без деталей (${withoutDetailsCount})` : 'Без деталей',
+              label:
+                withoutDetailsCount > 0
+                  ? t('harvests.list.filter.withoutDetailsCount', { count: withoutDetailsCount })
+                  : t('harvests.list.filter.withoutDetails'),
             },
-            { key: 'WITH_PHOTOS', label: 'З фото' },
-            { key: 'HAS_PROBLEMS', label: 'Проблеми' },
+            { key: 'WITH_PHOTOS', label: t('harvests.list.filter.withPhotos') },
+            { key: 'HAS_PROBLEMS', label: t('harvests.list.filter.problems') },
           ] as const
         ).map((f) => {
           const isSelected = activeFilter === f.key;
@@ -149,7 +154,7 @@ function HarvestsListTabInner({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Фільтр ${f.label}`}
+              accessibilityLabel={t('harvests.list.filterA11y', { label: f.label })}
             >
               <Text
                 style={[
@@ -178,7 +183,7 @@ function HarvestsListTabInner({
             <View style={styles.center}>
               <ActivityIndicator color={theme.ac} size="large" />
               <Text style={[styles.muted, { color: theme.mu, marginTop: 12 }]}>
-                Завантаження зборів…
+                {t('harvests.list.loading')}
               </Text>
             </View>
           ) : (
@@ -186,13 +191,13 @@ function HarvestsListTabInner({
               <Wheat size={40} color="#D35400" />
               <Text style={[styles.emptyTitle, { color: theme.tx }]}>
                 {activeFilter === 'WITHOUT_DETAILS'
-                  ? 'Усі збори мають заповнені деталі!'
-                  : 'Ще немає записів про збір'}
+                  ? t('harvests.list.emptyNoDetailsTitle')
+                  : t('harvests.list.emptyTitle')}
               </Text>
               <Text style={[styles.muted, { color: theme.mu }]}>
                 {activeFilter === 'WITHOUT_DETAILS'
-                  ? 'Чудова робота — всі записи містять нотатки або оцінку якості.'
-                  : 'Натисніть кнопку «+ Збір» внизу, щоб швидко зафіксувати зібраний урожай.'}
+                  ? t('harvests.list.emptyNoDetailsSub')
+                  : t('harvests.list.emptySub')}
               </Text>
             </View>
           )
@@ -218,7 +223,11 @@ function HarvestsListTabInner({
               onLongPress={() => onDuplicateHarvest(h)}
               style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}
               accessibilityRole="button"
-              accessibilityLabel={`Збір урожаю ${h.plantName}, ${h.quantity} ${getUnitShortLabel(h.unit)}`}
+              accessibilityLabel={t('harvests.list.itemA11y', {
+                name: h.plantName ?? t('harvests.fallbackName'),
+                qty: h.quantity,
+                unit: getUnitShortLabel(h.unit),
+              })}
             >
               <View style={styles.cardHeader}>
                 <View style={{ flex: 1 }}>
@@ -266,7 +275,7 @@ function HarvestsListTabInner({
                     {h.isWithoutDetails ? (
                       <View style={[styles.detailNoticeBadge, { backgroundColor: '#fdebd0' }]}>
                         <Text style={[styles.detailNoticeText, { color: '#D35400' }]}>
-                          Без деталей
+                          {t('harvests.list.badgeNoDetails')}
                         </Text>
                       </View>
                     ) : null}
@@ -278,7 +287,9 @@ function HarvestsListTabInner({
                       >
                         <RefreshCw size={10} color="#E74C3C" />
                         <Text style={[styles.offlineText, { color: '#E74C3C' }]}>
-                          {h.syncStatus === 'FAILED' ? 'Помилка' : 'Офлайн'}
+                          {h.syncStatus === 'FAILED'
+                            ? t('harvests.list.badgeFailed')
+                            : t('harvests.list.badgeOffline')}
                         </Text>
                       </Pressable>
                     ) : null}
@@ -304,7 +315,7 @@ function HarvestsListTabInner({
               {/* Card Footer Actions */}
               <View style={[styles.cardFooter, { borderTopColor: 'rgba(128,128,128,0.1)' }]}>
                 <Text style={[styles.dateText, { color: theme.mu }]}>
-                  {new Date(h.harvestedAt).toLocaleTimeString('uk-UA', {
+                  {new Date(h.harvestedAt).toLocaleTimeString(locale, {
                     hour: '2-digit',
                     minute: '2-digit',
                   })}
@@ -319,7 +330,7 @@ function HarvestsListTabInner({
                     >
                       <Edit3 size={13} color={theme.ac} />
                       <Text style={[styles.addDetailsText, { color: theme.ac }]}>
-                        Дозаповнити
+                        {t('harvests.list.fillDetails')}
                       </Text>
                     </Pressable>
                   ) : null}
@@ -327,7 +338,7 @@ function HarvestsListTabInner({
                   <Pressable
                     style={styles.iconActionBtn}
                     onPress={() => onDuplicateHarvest(h)}
-                    accessibilityLabel="Повторити цей збір"
+                    accessibilityLabel={t('harvests.list.duplicateA11y')}
                     hitSlop={6}
                   >
                     <Copy size={15} color={theme.mu} />
@@ -336,7 +347,7 @@ function HarvestsListTabInner({
                   <Pressable
                     style={styles.iconActionBtn}
                     onPress={() => onDeleteHarvest(h.id)}
-                    accessibilityLabel="Видалити збір"
+                    accessibilityLabel={t('harvests.list.deleteA11y')}
                     hitSlop={6}
                   >
                     <Trash2 size={15} color="#E74C3C" />

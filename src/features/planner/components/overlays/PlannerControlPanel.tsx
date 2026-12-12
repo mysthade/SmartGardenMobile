@@ -14,6 +14,7 @@ import {
   Ruler,
   ZoomIn,
 } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
 interface PlannerControlPanelProps {
@@ -25,6 +26,7 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
   isDark,
   onFitToScreen,
 }: PlannerControlPanelProps) {
+  const { t } = useI18n();
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const northAngleDeg = useGardenPlannerStore((s) => s.plan.northAngleDeg);
@@ -69,12 +71,14 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
           style={styles.controlItem}
           onPress={handleCompassPress}
           accessibilityRole="button"
-          accessibilityLabel={`Північ: ${Math.round(displayAngle)}°`}
+          accessibilityLabel={t('planner.controls.northA11y', { deg: Math.round(displayAngle) })}
         >
           <View style={{ transform: [{ rotate: `${displayAngle}deg` }] }}>
             <Compass size={20} color="#ef4444" />
           </View>
-          <Text style={[styles.microLabel, { color: textColor }]}>Пн</Text>
+          <Text style={[styles.microLabel, { color: textColor }]}>
+            {t('planner.controls.northShort')}
+          </Text>
         </Pressable>
 
         <View style={[styles.divider, { backgroundColor: dividerColor }]} />
@@ -89,7 +93,9 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
               ]}
               onPress={toggleRulers}
               accessibilityRole="button"
-              accessibilityLabel={`Лінійки ${showRulers ? 'увімкнено' : 'вимкнено'}`}
+              accessibilityLabel={t('planner.controls.rulersA11y', {
+                state: showRulers ? t('planner.controls.rulersOn') : t('planner.controls.rulersOff'),
+              })}
             >
               <Ruler size={18} color={showRulers ? '#0ea5e9' : mutedColor} />
             </Pressable>
@@ -105,7 +111,7 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
               style={styles.controlItem}
               onPress={onFitToScreen}
               accessibilityRole="button"
-              accessibilityLabel="Показати всю ділянку"
+              accessibilityLabel={t('planner.controls.fitA11y')}
             >
               <Maximize2 size={18} color={mutedColor} />
             </Pressable>
@@ -119,7 +125,7 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
           style={styles.controlItem}
           onPress={() => setIsHelpOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel="Підказка жестів і керування"
+          accessibilityLabel={t('planner.controls.helpA11y')}
         >
           <HelpCircle size={18} color={mutedColor} />
         </Pressable>
@@ -143,7 +149,9 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
             ]}
           >
             <Text style={[styles.modalTitle, { color: textColor }]}>
-              {viewMode === '2D' ? 'Швидкі підказки 2D планувальника' : 'Жести керування 3D'}
+              {viewMode === '2D'
+                ? t('planner.controls.helpTitle2D')
+                : t('planner.controls.helpTitle3D')}
             </Text>
 
             {viewMode === '2D' ? (
@@ -151,21 +159,24 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
                 <View style={styles.hintItem}>
                   <Move size={18} color="#0ea5e9" />
                   <Text style={[styles.hintText, { color: textColor }]}>
-                    <Text style={{ fontWeight: 'bold' }}>Перетягування:</Text> торкніться обʼєкта для вибору, перетягуйте пальцем (лупа збільшує зону дотику).
+                    <Text style={{ fontWeight: 'bold' }}>{t('planner.controls.dragTitle')}</Text>
+                    {t('planner.controls.dragBody')}
                   </Text>
                 </View>
 
                 <View style={styles.hintItem}>
                   <ZoomIn size={18} color="#10b981" />
                   <Text style={[styles.hintText, { color: textColor }]}>
-                    <Text style={{ fontWeight: 'bold' }}>Масштаб і панорамування:</Text> щипок двома пальцями для зуму, проведіть для переміщення полотна.
+                    <Text style={{ fontWeight: 'bold' }}>{t('planner.controls.zoom2DTitle')}</Text>
+                    {t('planner.controls.zoom2DBody')}
                   </Text>
                 </View>
 
                 <View style={styles.hintItem}>
                   <Ruler size={18} color="#f59e0b" />
                   <Text style={[styles.hintText, { color: textColor }]}>
-                    <Text style={{ fontWeight: 'bold' }}>Точні розміри:</Text> виберіть обʼєкт для показу стрілок розмірів і відступів до меж і сусідів.
+                    <Text style={{ fontWeight: 'bold' }}>{t('planner.controls.dimsTitle')}</Text>
+                    {t('planner.controls.dimsBody')}
                   </Text>
                 </View>
               </View>
@@ -174,14 +185,16 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
                 <View style={styles.hintItem}>
                   <Move size={18} color="#0ea5e9" />
                   <Text style={[styles.hintText, { color: textColor }]}>
-                    <Text style={{ fontWeight: 'bold' }}>Обертання:</Text> один палець обертає камеру навколо центру саду.
+                    <Text style={{ fontWeight: 'bold' }}>{t('planner.controls.orbitTitle')}</Text>
+                    {t('planner.controls.orbitBody')}
                   </Text>
                 </View>
 
                 <View style={styles.hintItem}>
                   <ZoomIn size={18} color="#10b981" />
                   <Text style={[styles.hintText, { color: textColor }]}>
-                    <Text style={{ fontWeight: 'bold' }}>Зум:</Text> зведення або розведення двох пальців наближає чи віддаляє сцену.
+                    <Text style={{ fontWeight: 'bold' }}>{t('planner.controls.zoom3DTitle')}</Text>
+                    {t('planner.controls.zoom3DBody')}
                   </Text>
                 </View>
               </View>
@@ -191,7 +204,9 @@ export const PlannerControlPanel = React.memo(function PlannerControlPanel({
               style={[styles.closeBtn, { backgroundColor: isDark ? '#334155' : '#f1f5f9' }]}
               onPress={() => setIsHelpOpen(false)}
             >
-              <Text style={[styles.closeBtnText, { color: textColor }]}>Зрозуміло</Text>
+              <Text style={[styles.closeBtnText, { color: textColor }]}>
+                {t('planner.controls.gotIt')}
+              </Text>
             </Pressable>
           </View>
         </Pressable>

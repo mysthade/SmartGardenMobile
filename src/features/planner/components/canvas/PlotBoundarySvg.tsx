@@ -5,6 +5,7 @@ import {
   getPolygonSignedArea,
   type BoundaryPoint,
 } from '@smart-garden/validation';
+import { useI18n } from '@/src/i18n';
 
 interface PlotBoundarySvgProps {
   plan: {
@@ -21,6 +22,9 @@ export const PlotBoundarySvg = React.memo(function PlotBoundarySvg({
   scale = 0.25,
   isDark,
 }: PlotBoundarySvgProps) {
+  const { t } = useI18n();
+  const unitM = t('planner.unit.m');
+  const unitSqM = t('planner.unit.sqM');
   const boundary = useMemo(() => {
     return getEffectiveBoundary(plan);
   }, [plan.widthCm, plan.heightCm, plan.boundary]);
@@ -65,7 +69,7 @@ export const PlotBoundarySvg = React.memo(function PlotBoundarySvg({
 
       const midX = (p1.xCm + p2.xCm) / 2;
       const midY = (p1.yCm + p2.yCm) / 2;
-      const lengthText = `${(lenCm / 100).toFixed(2)} м`;
+      const lengthText = `${(lenCm / 100).toFixed(2)} ${unitM}`;
       let angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
       if (angleDeg > 90 || angleDeg < -90) {
         angleDeg += 180;
@@ -164,7 +168,7 @@ export const PlotBoundarySvg = React.memo(function PlotBoundarySvg({
             fontWeight="bold"
             textAnchor="middle"
           >
-            {`S = ${areaM2} м² • P = ${perimeterM} м`}
+            {`S = ${areaM2} ${unitSqM} • P = ${perimeterM} ${unitM}`}
           </SvgText>
         </G>
       )}

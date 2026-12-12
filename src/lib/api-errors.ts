@@ -1,3 +1,4 @@
+import { translate } from '@/src/i18n';
 import { ApiClientError } from './api';
 
 const NETWORK_ERROR_PATTERNS = [
@@ -45,7 +46,7 @@ export function formatApiError(error: unknown, fallback: string): string {
     return error.message || fallback;
   }
   if (isNetworkError(error)) {
-    return 'Не вдалося зʼєднатися із сервером. Перевірте підключення до інтернету та доступність сервера.';
+    return translate('errors.network');
   }
   if (error instanceof Error && error.message) {
     return error.message;

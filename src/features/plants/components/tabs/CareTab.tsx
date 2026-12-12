@@ -18,6 +18,7 @@ import { Calendar, Check, Droplets, Plus, Scissors, Sparkles, Trash2, X } from '
 import { createCareActivitySchema } from '@smart-garden/validation';
 import type { CareActivityDto, CareActivityType } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
 
@@ -26,18 +27,28 @@ interface CareTabProps {
   theme: ThemeTokens;
 }
 
-const CARE_TYPE_LABELS: Record<CareActivityType, { label: string; color: string; bg: string }> = {
-  WATERING: { label: 'Полив', color: '#0284C7', bg: '#E0F2FE' },
-  FERTILIZING: { label: 'Підживлення', color: '#16A34A', bg: '#DCFCE7' },
-  PRUNING: { label: 'Обрізка', color: '#D97706', bg: '#FEF3C7' },
-  TRANSPLANTING: { label: 'Пересадка', color: '#7C3AED', bg: '#EDE9FE' },
-  PEST_TREATMENT: { label: 'Обробка', color: '#DC2626', bg: '#FEE2E2' },
-  TYING: { label: 'Підвʼязка', color: '#4B5563', bg: '#F3F4F6' },
-  SOIL_TREATMENT: { label: 'Ґрунт', color: '#92400E', bg: '#FEF3C7' },
-  OTHER: { label: 'Інше', color: '#4B5563', bg: '#F3F4F6' },
+const CARE_TYPE_CONFIG: Record<CareActivityType, { key: TranslationKey; color: string; bg: string }> = {
+  WATERING: { key: 'plant.care.type.WATERING', color: '#0284C7', bg: '#E0F2FE' },
+  FERTILIZING: { key: 'plant.care.type.FERTILIZING', color: '#16A34A', bg: '#DCFCE7' },
+  PRUNING: { key: 'plant.care.type.PRUNING', color: '#D97706', bg: '#FEF3C7' },
+  TRANSPLANTING: { key: 'plant.care.type.TRANSPLANTING', color: '#7C3AED', bg: '#EDE9FE' },
+  PEST_TREATMENT: { key: 'plant.care.type.PEST_TREATMENT', color: '#DC2626', bg: '#FEE2E2' },
+  TYING: { key: 'plant.care.type.TYING', color: '#4B5563', bg: '#F3F4F6' },
+  SOIL_TREATMENT: { key: 'plant.care.type.SOIL_TREATMENT', color: '#92400E', bg: '#FEF3C7' },
+  OTHER: { key: 'plant.care.type.OTHER', color: '#4B5563', bg: '#F3F4F6' },
 };
 
+function getCareTypeMeta(type: CareActivityType) {
+  const cfg = CARE_TYPE_CONFIG[type] ?? CARE_TYPE_CONFIG.OTHER;
+  return {
+    label: translate(cfg.key),
+    color: cfg.color,
+    bg: cfg.bg,
+  };
+}
+
 function CareTabInner({ plantId, theme }: CareTabProps) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -72,7 +83,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
       resetForm();
     },
     onError: (err) => {
-      setServerError(err instanceof ApiClientError ? err.message : 'Не вдалося зберегти активність');
+      setServerError(err instanceof ApiClientError ? err.message : t('plant.care.saveErr'));
     },
   });
 
@@ -82,11 +93,11 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
       await createMutation.mutateAsync({
         type: quickType,
         performedAt: new Date().toISOString(),
-        notes: `Швидка дія: ${label}`,
+        notes: t('plant.care.quickNote', { label }),
       });
-      Alert.alert('Успішно', `Дію «${label}» зафіксовано.`);
+      Alert.alert(t('plant.care.quickSuccessTitle'), t('plant.care.quickSuccessMsg', { label }));
     } catch {
-      Alert.alert('Помилка', 'Не вдалося зафіксувати дію.');
+      Alert.alert(t('common.error'), t('plant.care.quickErrMsg'));
     }
   };
 
@@ -98,7 +109,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
-      Alert.alert('Помилка', err instanceof ApiClientError ? err.message : 'Не вдалося видалити активність');
+      Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.care.deleteErr'));
     },
   });
 
@@ -127,7 +138,8 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
 
     const validation = createCareActivitySchema.safeParse(payload);
     if (!validation.success) {
-      setServerError(validation.error.issues[0]?.message ?? 'Помилка валідації');
+      const msg = validation.error.issues[0]?.message;
+      setServerError(msg ? localizeValidationMessage(msg) : t('plant.care.validationErr'));
       return;
     }
 
@@ -135,14 +147,17 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
   };
 
   const confirmDelete = (activity: CareActivityDto) => {
-    const meta = CARE_TYPE_LABELS[activity.type] ?? CARE_TYPE_LABELS.OTHER;
+    const meta = getCareTypeMeta(activity.type);
     Alert.alert(
-      'Видалити запис догляду?',
-      `Ви впевнені, що хочете видалити дію «${meta.label}» від ${formatDateUkrainian(activity.performedAt)}?`,
+      t('plant.care.deleteTitle'),
+      t('plant.care.deleteMsg', {
+        label: meta.label,
+        date: formatDateUkrainian(activity.performedAt),
+      }),
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Видалити',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             void deleteMutation.mutateAsync(activity.id);
@@ -158,33 +173,33 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Quick Care Actions Header */}
       <View style={[styles.quickCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-        <Text style={[styles.quickCardTitle, { color: theme.tx }]}>Швидкий догляд</Text>
+        <Text style={[styles.quickCardTitle, { color: theme.tx }]}>{t('plant.care.quickTitle')}</Text>
         <View style={styles.quickButtonsRow}>
           <Pressable
             disabled={createMutation.isPending}
-            onPress={() => void handleQuickAction('WATERING', 'Полив')}
+            onPress={() => void handleQuickAction('WATERING', getCareTypeMeta('WATERING').label)}
             style={[styles.quickBtn, { backgroundColor: '#E0F2FE', borderColor: '#0284C7' }]}
           >
             <Droplets size={18} color="#0284C7" />
-            <Text style={[styles.quickBtnText, { color: '#0284C7' }]}>Полити</Text>
+            <Text style={[styles.quickBtnText, { color: '#0284C7' }]}>{t('plant.care.quickWater')}</Text>
           </Pressable>
 
           <Pressable
             disabled={createMutation.isPending}
-            onPress={() => void handleQuickAction('FERTILIZING', 'Підживлення')}
+            onPress={() => void handleQuickAction('FERTILIZING', getCareTypeMeta('FERTILIZING').label)}
             style={[styles.quickBtn, { backgroundColor: '#DCFCE7', borderColor: '#16A34A' }]}
           >
             <Sparkles size={18} color="#16A34A" />
-            <Text style={[styles.quickBtnText, { color: '#16A34A' }]}>Підживити</Text>
+            <Text style={[styles.quickBtnText, { color: '#16A34A' }]}>{t('plant.care.quickFertilize')}</Text>
           </Pressable>
 
           <Pressable
             disabled={createMutation.isPending}
-            onPress={() => void handleQuickAction('PRUNING', 'Обрізка')}
+            onPress={() => void handleQuickAction('PRUNING', getCareTypeMeta('PRUNING').label)}
             style={[styles.quickBtn, { backgroundColor: '#FEF3C7', borderColor: '#D97706' }]}
           >
             <Scissors size={18} color="#D97706" />
-            <Text style={[styles.quickBtnText, { color: '#D97706' }]}>Обрізати</Text>
+            <Text style={[styles.quickBtnText, { color: '#D97706' }]}>{t('plant.care.quickPrune')}</Text>
           </Pressable>
 
           <Pressable
@@ -195,16 +210,18 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
             style={[styles.quickBtn, { backgroundColor: theme.ac, borderColor: theme.ac }]}
           >
             <Plus size={18} color="#ffffff" />
-            <Text style={[styles.quickBtnText, { color: '#ffffff' }]}>Інше</Text>
+            <Text style={[styles.quickBtnText, { color: '#ffffff' }]}>{t('plant.care.quickOther')}</Text>
           </Pressable>
         </View>
       </View>
 
       {/* History List */}
       <View style={styles.listHeaderRow}>
-        <Text style={[styles.sectionTitle, { color: theme.tx }]}>Історія догляду</Text>
+        <Text style={[styles.sectionTitle, { color: theme.tx }]}>{t('plant.care.historyTitle')}</Text>
         <Text style={[styles.sectionSubtitle, { color: theme.mu }]}>
-          {activities.length} {activities.length === 1 ? 'запис' : 'записів'}
+          {activities.length === 1
+            ? t('plant.care.countOne')
+            : t('plant.care.countMany', { count: activities.length })}
         </Text>
       </View>
 
@@ -217,19 +234,21 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
         {isLoading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={theme.ac} />
-            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>Завантаження догляду...</Text>
+            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>
+              {t('plant.care.loading')}
+            </Text>
           </View>
         ) : activities.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <Droplets size={40} color={theme.mu} />
-            <Text style={[styles.emptyTitle, { color: theme.tx }]}>Догляд ще не зафіксовано</Text>
+            <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('plant.care.emptyTitle')}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-              Використовуйте швидкі кнопки «Полити» чи «Підживити» для збереження історії.
+              {t('plant.care.emptySubtitle')}
             </Text>
           </View>
         ) : (
           activities.map((item) => {
-            const meta = CARE_TYPE_LABELS[item.type] ?? CARE_TYPE_LABELS.OTHER;
+            const meta = getCareTypeMeta(item.type);
             return (
               <View
                 key={item.id}
@@ -256,7 +275,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
 
                 {item.productName ? (
                   <Text style={[styles.productText, { color: theme.tx }]}>
-                    Препарат / добриво: <Text style={{ fontWeight: '700' }}>{item.productName}</Text>
+                    {t('plant.care.productLabel')} <Text style={{ fontWeight: '700' }}>{item.productName}</Text>
                   </Text>
                 ) : null}
 
@@ -274,7 +293,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.tx }]}>Додати дію з догляду</Text>
+              <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.care.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>
                 <X size={20} color={theme.mu} />
               </Pressable>
@@ -289,11 +308,11 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
               {/* Type Chips */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Тип процедури</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.care.modalTypeLabel')}</Text>
                 <View style={styles.chipsWrap}>
-                  {(Object.keys(CARE_TYPE_LABELS) as CareActivityType[]).map((cKey) => {
+                  {(Object.keys(CARE_TYPE_CONFIG) as CareActivityType[]).map((cKey) => {
                     const isSelected = type === cKey;
-                    const meta = CARE_TYPE_LABELS[cKey];
+                    const meta = getCareTypeMeta(cKey);
                     return (
                       <Pressable
                         key={cKey}
@@ -317,7 +336,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
 
               {/* Date */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Дата виконання</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.care.modalDateLabel')}</Text>
                 <Pressable
                   onPress={() => setShowDatePicker(true)}
                   style={[styles.input, styles.dateRowBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
@@ -331,11 +350,13 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
 
               {/* Product Name */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Препарат / добриво (опціонально)</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>
+                  {t('plant.care.modalProductLabel')}
+                </Text>
                 <TextInput
                   value={productName}
                   onChangeText={setProductName}
-                  placeholder="Наприклад: Біогумус, Фітоспорин"
+                  placeholder={t('plant.care.modalProductPlaceholder')}
                   placeholderTextColor={theme.mu}
                   style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.bd, color: theme.tx }]}
                 />
@@ -343,11 +364,11 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
 
               {/* Notes */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Примітки / обʼєм</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.care.modalNotesLabel')}</Text>
                 <TextInput
                   value={notes}
                   onChangeText={setNotes}
-                  placeholder="Наприклад: 2 літри під корінь"
+                  placeholder={t('plant.care.modalNotesPlaceholder')}
                   placeholderTextColor={theme.mu}
                   multiline
                   numberOfLines={3}
@@ -371,7 +392,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
               ) : (
                 <>
                   <Check size={18} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>Зберегти дію</Text>
+                  <Text style={styles.submitBtnText}>{t('plant.care.submit')}</Text>
                 </>
               )}
             </Pressable>

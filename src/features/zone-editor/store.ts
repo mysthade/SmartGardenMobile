@@ -18,6 +18,7 @@ import {
   type ZoneSettingsInput,
 } from '@smart-garden/validation';
 import { create } from 'zustand';
+import { translate } from '../../i18n';
 import { placePoint, suggestedPlantSizeM } from './lib/geometry';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -401,7 +402,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       size: sizeM,
       positionX: placed.x,
       positionY: placed.y,
-      name: `${source.name} (копія)`,
+      name: `${source.name} (${translate('zoneEditor.copySuffix')})`,
     };
     set({
       ...pushHistory(state),

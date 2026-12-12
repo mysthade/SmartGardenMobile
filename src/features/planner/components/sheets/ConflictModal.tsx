@@ -1,6 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AlertTriangle } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 
 interface ConflictModalProps {
   visible: boolean;
@@ -15,6 +16,7 @@ export function ConflictModal({
   onTakeServer,
   theme,
 }: ConflictModalProps) {
+  const { t } = useI18n();
   if (!visible) return null;
 
   return (
@@ -33,11 +35,11 @@ export function ConflictModal({
             <View style={styles.iconCircle}>
               <AlertTriangle size={24} color="#e67e22" />
             </View>
-            <Text style={[styles.title, { color: theme.tx }]}>Виявлено зміни на сервері</Text>
+            <Text style={[styles.title, { color: theme.tx }]}>{t('planner.conflict.title')}</Text>
           </View>
 
           <Text style={[styles.message, { color: theme.mu }]}>
-            План було змінено в іншому сеансі (наприклад, на веб-сайті), але у вас є незбережені локальні правки. Що ви хочете зробити?
+            {t('planner.conflict.message')}
           </Text>
 
           <View style={styles.actions}>
@@ -53,7 +55,7 @@ export function ConflictModal({
               ]}
               onPress={onKeepMine}
             >
-              <Text style={[styles.btnText, { color: theme.tx }]}>Залишити мої</Text>
+              <Text style={[styles.btnText, { color: theme.tx }]}>{t('planner.conflict.keepMine')}</Text>
             </Pressable>
 
             <Pressable
@@ -66,7 +68,7 @@ export function ConflictModal({
               ]}
               onPress={onTakeServer}
             >
-              <Text style={[styles.btnText, { color: '#fff' }]}>Взяти з сервера</Text>
+              <Text style={[styles.btnText, { color: '#fff' }]}>{t('planner.conflict.takeServer')}</Text>
             </Pressable>
           </View>
         </View>

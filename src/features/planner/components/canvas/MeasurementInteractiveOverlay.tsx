@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Circle, G, Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { getPolygonSignedArea } from '@smart-garden/validation';
+import { useI18n } from '@/src/i18n';
 
 export interface MeasurementPoint {
   xCm: number;
@@ -28,6 +29,9 @@ export const MeasurementInteractiveOverlay = React.memo(function MeasurementInte
   scale,
   isDark,
 }: MeasurementInteractiveOverlayProps) {
+  const { t } = useI18n();
+  const unitM = t('planner.unit.m');
+  const unitSqM = t('planner.unit.sqM');
   const isMeasureMode = activeTool === 'measure';
   const isAreaMode = activeTool === 'area';
 
@@ -58,13 +62,13 @@ export const MeasurementInteractiveOverlay = React.memo(function MeasurementInte
       segments.push({
         p1,
         p2,
-        distanceM: `${(distCm / 100).toFixed(2)} м`,
+        distanceM: `${(distCm / 100).toFixed(2)} ${unitM}`,
         midX: (p1.xCm + p2.xCm) / 2,
         midY: (p1.yCm + p2.yCm) / 2,
       });
     }
     return segments;
-  }, [isMeasureMode, points]);
+  }, [isMeasureMode, points, unitM]);
 
   // 2. Поточний довільний полігон площі (в режимі 'area')
   const { areaPointsString, areaM2, perimeterM, centroid } = useMemo(() => {
@@ -138,7 +142,7 @@ export const MeasurementInteractiveOverlay = React.memo(function MeasurementInte
                     fontWeight="bold"
                     textAnchor="middle"
                   >
-                    {`${len} м`}
+                    {`${len} ${unitM}`}
                   </SvgText>
                 </G>
               );
@@ -263,7 +267,7 @@ export const MeasurementInteractiveOverlay = React.memo(function MeasurementInte
                 fontWeight="bold"
                 textAnchor="middle"
               >
-                {`S = ${areaM2} м² • P = ${perimeterM} м`}
+                {`S = ${areaM2} ${unitSqM} • P = ${perimeterM} ${unitM}`}
               </SvgText>
             </G>
           )}

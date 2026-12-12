@@ -28,8 +28,11 @@ import {
 } from 'lucide-react-native';
 import { passwordSchema } from '@smart-garden/validation';
 import { PasswordStrengthMeter } from '@/src/components/auth';
+import { LanguageSegmentControl } from '@/src/components/LanguageSwitcher';
 import { useAuth } from '@/src/features/auth/auth-context';
 import { normalizeImageMimeType, readUriAsBlob } from '@/src/features/plants/lib/photo-upload';
+import { useSyncedLanguage } from '@/src/hooks/use-synced-language';
+import { localizeValidationMessage } from '@/src/i18n';
 import { api, resolveAssetUrl } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
@@ -37,6 +40,7 @@ import { useTheme } from '@/src/theme/theme-context';
 export default function ProfileScreen() {
   const { user, setUser, logout } = useAuth();
   const { theme } = useTheme();
+  const { language, changeLanguage, t } = useSyncedLanguage();
   const insets = useSafeAreaInsets();
 
   const [tab, setTab] = useState<'profile' | 'password'>('profile');
@@ -62,7 +66,7 @@ export default function ProfileScreen() {
     try {
       const blob = await readUriAsBlob(uri);
       if (blob.size > 5 * 1024 * 1024) {
-        throw new Error('Максимальний розмір аватара — 5 МБ');
+        throw new Error(t('profile.avatarMaxSize'));
       }
       const mimeType = normalizeImageMimeType(blob.type || assetMime, uri);
       const { uploadUrl, storageKey } = await api.createAvatarUploadUrl({
@@ -76,13 +80,13 @@ export default function ProfileScreen() {
         headers: { 'Content-Type': mimeType },
       });
       if (!putRes.ok) {
-        throw new Error('Не вдалося завантажити аватар у сховище');
+        throw new Error(t('profile.avatarUploadFailed'));
       }
       const updatedUser = await api.confirmAvatar(storageKey);
       setUser(updatedUser);
-      Alert.alert('Готово', 'Аватарку оновлено');
+      Alert.alert(t('common.done'), t('profile.avatarUpdated'));
     } catch (error) {
-      Alert.alert('Помилка', formatApiError(error, 'Не вдалося оновити аватарку'));
+      Alert.alert(t('common.error'), formatApiError(error, t('profile.avatarUpdateFailed')));
     } finally {
       setUploadingAvatar(false);
     }
@@ -92,7 +96,7 @@ export default function ProfileScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Доступ заборонено', 'Надайте доступ до галереї для вибору аватарки.');
+        Alert.alert(t('common.accessDenied'), t('profile.galleryPermission'));
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -105,7 +109,7 @@ export default function ProfileScreen() {
         await uploadPickedAsset(res.assets[0].uri, res.assets[0].mimeType);
       }
     } catch {
-      Alert.alert('Помилка', 'Не вдалося вибрати зображення');
+      Alert.alert(t('common.error'), t('profile.pickImageFailed'));
     }
   };
 
@@ -113,7 +117,7 @@ export default function ProfileScreen() {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Доступ заборонено', 'Надайте доступ до камери для створення фото.');
+        Alert.alert(t('common.accessDenied'), t('profile.cameraPermission'));
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
@@ -125,7 +129,7 @@ export default function ProfileScreen() {
         await uploadPickedAsset(res.assets[0].uri, res.assets[0].mimeType);
       }
     } catch {
-      Alert.alert('Помилка', 'Не вдалося зробити фото');
+      Alert.alert(t('common.error'), t('profile.takePhotoFailed'));
     }
   };
 
@@ -134,9 +138,9 @@ export default function ProfileScreen() {
     try {
       const updated = await api.deleteAvatar();
       setUser(updated);
-      Alert.alert('Готово', 'Аватарку видалено');
+      Alert.alert(t('common.done'), t('profile.avatarDeleted'));
     } catch (error) {
-      Alert.alert('Помилка', formatApiError(error, 'Не вдалося видалити аватарку'));
+      Alert.alert(t('common.error'), formatApiError(error, t('profile.avatarDeleteFailed')));
     } finally {
       setUploadingAvatar(false);
     }
@@ -145,16 +149,16 @@ export default function ProfileScreen() {
   const handleSaveProfile = async () => {
     const trimmed = name.trim();
     if (trimmed.length < 2) {
-      Alert.alert('Помилка', 'Ім’я має містити щонайменше 2 символи');
+      Alert.alert(t('common.error'), t('profile.nameMinError'));
       return;
     }
     setSavingProfile(true);
     try {
       const updated = await api.updateProfile({ name: trimmed });
       setUser(updated);
-      Alert.alert('Збережено', 'Профіль оновлено');
+      Alert.alert(t('common.saved'), t('profile.updated'));
     } catch (error) {
-      Alert.alert('Помилка', formatApiError(error, 'Не вдалося оновити профіль'));
+      Alert.alert(t('common.error'), formatApiError(error, t('profile.updateFailed')));
     } finally {
       setSavingProfile(false);
     }
@@ -169,7 +173,7 @@ export default function ProfileScreen() {
       setCodeSent(true);
       setCodeNotice(res.message);
     } catch (error) {
-      Alert.alert('Помилка', formatApiError(error, 'Не вдалося надіслати код на пошту'));
+      Alert.alert(t('common.error'), formatApiError(error, t('profile.sendCodeFailed')));
     } finally {
       setSendingCode(false);
     }
@@ -178,25 +182,31 @@ export default function ProfileScreen() {
   const handleConfirmPasswordChange = async () => {
     const cleanCode = emailCode.trim();
     if (cleanCode.length < 6) {
-      Alert.alert('Помилка', 'Введіть код підтвердження з пошти');
+      Alert.alert(t('common.error'), t('profile.codeRequired'));
       return;
     }
     const parsedPass = passwordSchema.safeParse(newPassword);
     if (!parsedPass.success) {
-      Alert.alert('Помилка', parsedPass.error.issues[0]?.message ?? 'Некоректний пароль');
+      Alert.alert(
+        t('common.error'),
+        localizeValidationMessage(
+          parsedPass.error.issues[0]?.message ?? t('profile.invalidPassword'),
+          'password',
+        ),
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Помилка', 'Паролі не збігаються');
+      Alert.alert(t('common.error'), t('profile.passwordsMismatch'));
       return;
     }
 
     setChangingPassword(true);
     try {
       const res = await api.resetPassword(cleanCode, newPassword);
-      Alert.alert('Успіх', res.message, [
+      Alert.alert(t('common.success'), res.message, [
         {
-          text: 'Увійти з новим паролем',
+          text: t('profile.loginWithNewPassword'),
           onPress: async () => {
             await logout();
             router.replace('/login');
@@ -204,7 +214,7 @@ export default function ProfileScreen() {
         },
       ]);
     } catch (error) {
-      Alert.alert('Помилка', formatApiError(error, 'Не вдалося змінити пароль'));
+      Alert.alert(t('common.error'), formatApiError(error, t('profile.changePasswordFailed')));
     } finally {
       setChangingPassword(false);
     }
@@ -228,7 +238,7 @@ export default function ProfileScreen() {
           >
             <ArrowLeft size={18} color={theme.tx} />
           </Pressable>
-          <Text style={[styles.screenTitle, { color: theme.tx }]}>Профіль та безпека</Text>
+          <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('profile.title')}</Text>
           <View style={{ width: 40 }} />
         </View>
 
@@ -240,7 +250,7 @@ export default function ProfileScreen() {
           >
             <User size={16} color={tab === 'profile' ? '#fff' : theme.mu} />
             <Text style={[styles.tabText, { color: tab === 'profile' ? '#fff' : theme.tx }]}>
-              Профіль і аватар
+              {t('profile.tabProfile')}
             </Text>
           </Pressable>
           <Pressable
@@ -249,7 +259,7 @@ export default function ProfileScreen() {
           >
             <KeyRound size={16} color={tab === 'password' ? '#fff' : theme.mu} />
             <Text style={[styles.tabText, { color: tab === 'password' ? '#fff' : theme.tx }]}>
-              Зміна пароля
+              {t('profile.tabPassword')}
             </Text>
           </Pressable>
         </View>
@@ -280,7 +290,7 @@ export default function ProfileScreen() {
                   style={[styles.smallBtn, { borderColor: theme.bd, backgroundColor: theme.bg }]}
                 >
                   <ImageIcon size={15} color={theme.ac} />
-                  <Text style={[styles.smallBtnText, { color: theme.tx }]}>Галерея</Text>
+                  <Text style={[styles.smallBtnText, { color: theme.tx }]}>{t('profile.gallery')}</Text>
                 </Pressable>
                 <Pressable
                   disabled={uploadingAvatar}
@@ -288,7 +298,7 @@ export default function ProfileScreen() {
                   style={[styles.smallBtn, { borderColor: theme.bd, backgroundColor: theme.bg }]}
                 >
                   <Camera size={15} color={theme.ac} />
-                  <Text style={[styles.smallBtnText, { color: theme.tx }]}>Камера</Text>
+                  <Text style={[styles.smallBtnText, { color: theme.tx }]}>{t('profile.camera')}</Text>
                 </Pressable>
                 {avatarUri ? (
                   <Pressable
@@ -303,11 +313,11 @@ export default function ProfileScreen() {
             </View>
 
             {/* Name */}
-            <Text style={[styles.label, { color: theme.tx }]}>Ім’я</Text>
+            <Text style={[styles.label, { color: theme.tx }]}>{t('profile.nameLabel')}</Text>
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder="Ваше ім’я"
+              placeholder={t('profile.namePlaceholder')}
               placeholderTextColor={theme.mu}
               keyboardType="default"
               autoCapitalize="words"
@@ -322,9 +332,19 @@ export default function ProfileScreen() {
               {user?.emailVerifiedAt ? (
                 <View style={styles.verifiedBadge}>
                   <ShieldCheck size={13} color="#1F6B3B" />
-                  <Text style={styles.verifiedText}>Підтверджено</Text>
+                  <Text style={styles.verifiedText}>{t('profile.verified')}</Text>
                 </View>
               ) : null}
+            </View>
+
+            {/* Language */}
+            <Text style={[styles.label, { color: theme.tx }]}>{t('common.language')}</Text>
+            <View style={styles.langSection}>
+              <LanguageSegmentControl
+                value={language}
+                onChange={changeLanguage}
+                testID="profile-language-control"
+              />
             </View>
 
             <Pressable
@@ -337,7 +357,7 @@ export default function ProfileScreen() {
               ) : (
                 <>
                   <Check size={18} color="#fff" />
-                  <Text style={styles.primaryBtnText}>Зберегти зміни</Text>
+                  <Text style={styles.primaryBtnText}>{t('profile.saveChanges')}</Text>
                 </>
               )}
             </Pressable>
@@ -345,10 +365,10 @@ export default function ProfileScreen() {
         ) : (
           <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <Text style={[styles.cardTitle, { color: theme.tx }]}>
-              Зміна пароля з підтвердженням пошти
+              {t('profile.passwordCardTitle')}
             </Text>
             <Text style={[styles.hintText, { color: theme.mu }]}>
-              Для безпеки ми надішлемо одноразовий код підтвердження на {user?.email}.
+              {t('profile.passwordCardHint', { email: user?.email ?? '' })}
             </Text>
 
             <Pressable
@@ -362,7 +382,7 @@ export default function ProfileScreen() {
                 <>
                   <Mail size={17} color={theme.ac} />
                   <Text style={[styles.secondaryBtnText, { color: theme.ac }]}>
-                    {codeSent ? 'Надіслати код повторно' : 'Надіслати код на пошту'}
+                    {codeSent ? t('profile.resendCode') : t('profile.sendCode')}
                   </Text>
                 </>
               )}
@@ -374,22 +394,22 @@ export default function ProfileScreen() {
               </View>
             ) : null}
 
-            <Text style={[styles.label, { color: theme.tx }]}>Код підтвердження з пошти</Text>
+            <Text style={[styles.label, { color: theme.tx }]}>{t('profile.codeLabel')}</Text>
             <TextInput
               value={emailCode}
               onChangeText={setEmailCode}
-              placeholder="Наприклад: 123456"
+              placeholder={t('profile.codePlaceholder')}
               placeholderTextColor={theme.mu}
               keyboardType="number-pad"
               autoCapitalize="none"
               style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             />
 
-            <Text style={[styles.label, { color: theme.tx }]}>Новий пароль</Text>
+            <Text style={[styles.label, { color: theme.tx }]}>{t('profile.newPasswordLabel')}</Text>
             <TextInput
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="Щонайменше 10 символів"
+              placeholder={t('profile.newPasswordPlaceholder')}
               placeholderTextColor={theme.mu}
               secureTextEntry
               autoCapitalize="none"
@@ -397,11 +417,13 @@ export default function ProfileScreen() {
             />
             <PasswordStrengthMeter password={newPassword} />
 
-            <Text style={[styles.label, { color: theme.tx, marginTop: 10 }]}>Повторіть новий пароль</Text>
+            <Text style={[styles.label, { color: theme.tx, marginTop: 10 }]}>
+              {t('profile.confirmPasswordLabel')}
+            </Text>
             <TextInput
               value={confirmPassword}
               onChangeText={setConfirmPassword}
-              placeholder="Повторіть пароль"
+              placeholder={t('profile.confirmPasswordPlaceholder')}
               placeholderTextColor={theme.mu}
               secureTextEntry
               autoCapitalize="none"
@@ -418,7 +440,7 @@ export default function ProfileScreen() {
               ) : (
                 <>
                   <KeyRound size={18} color="#fff" />
-                  <Text style={styles.primaryBtnText}>Підтвердити і змінити пароль</Text>
+                  <Text style={styles.primaryBtnText}>{t('profile.changePasswordSubmit')}</Text>
                 </>
               )}
             </Pressable>
@@ -511,6 +533,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 16,
     flexWrap: 'wrap',
+  },
+  langSection: {
+    marginBottom: 18,
   },
   emailText: { fontSize: 13, fontWeight: '500' },
   verifiedBadge: {

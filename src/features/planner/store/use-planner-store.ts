@@ -7,6 +7,8 @@ import type {
   PlanObjectType,
 } from '@smart-garden/types';
 import { PLAN_OBJECT_PRESETS } from '@smart-garden/types';
+import { translate } from '../../../i18n';
+import { getPlanObjectPresetLabel } from '../utils/planner-i18n';
 import {
   checkObjectsOverlap,
   computeLineBoundingBox,
@@ -219,11 +221,11 @@ function pushSnapshot(state: GardenPlannerState): { past: PlanSnapshot[]; future
 
 export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
   gardenId: '',
-  gardenName: 'Мій сад',
+  gardenName: translate('planner.store.defaultGarden'),
   plans: [],
   plan: {
     id: '',
-    name: 'Основний план',
+    name: translate('planner.store.defaultPlan'),
     widthCm: 2000,
     heightCm: 1500,
     boundary: null,
@@ -382,7 +384,7 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
 
     set({
       gardenId: planDetails.gardenId,
-      gardenName: gardenName || 'Мій сад',
+      gardenName: gardenName || translate('planner.store.defaultGarden'),
       plans: allPlans,
       plan: {
         id: planDetails.id,
@@ -623,7 +625,7 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
       clientId: newId,
       isNew: true,
       type,
-      label: preset.label,
+      label: getPlanObjectPresetLabel(type),
       xCm: bbox.xCm,
       yCm: bbox.yCm,
       widthCm: bbox.widthCm,
@@ -854,7 +856,7 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
   addObjectFromPreset: (type, posCm) => {
     const state = get();
     if (state.objectIds.length >= 500) {
-      set({ lastError: 'Досягнуто ліміт максимальної кількості обʼєктів на плані (500)' });
+      set({ lastError: translate('planner.store.limitReached') });
       return '';
     }
     const preset = PLAN_OBJECT_PRESETS[type] ?? PLAN_OBJECT_PRESETS.CUSTOM;
@@ -874,7 +876,7 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
       clientId: newId,
       isNew: true,
       type,
-      label: preset.label,
+      label: getPlanObjectPresetLabel(type),
       xCm,
       yCm,
       widthCm: preset.defaultWidthCm,
@@ -1053,7 +1055,7 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
           id: newId,
           clientId: newId,
           isNew: true,
-          label: `${obj.label} (копія)`,
+          label: `${obj.label} (${translate('planner.store.copySuffix')})`,
           xCm: obj.xCm + offset,
           yCm: obj.yCm + offset,
           zIndex: maxZ,
@@ -1102,7 +1104,7 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
           id: newId,
           clientId: newId,
           isNew: true,
-          label: `${obj.label} (копія)`,
+          label: `${obj.label} (${translate('planner.store.copySuffix')})`,
           xCm: Math.round(obj.xCm + dxCm),
           yCm: Math.round(obj.yCm + dyCm),
           zIndex: maxZ,
@@ -1325,7 +1327,7 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
       const pin: PinnedMeasurementPin = {
         id: `pin-${Date.now()}`,
         points: [...state.measurePoints],
-        label: label || 'Вимірювання',
+        label: label || translate('planner.store.defaultMeasurement'),
       };
       return {
         pinnedMeasurements: [...state.pinnedMeasurements, pin],

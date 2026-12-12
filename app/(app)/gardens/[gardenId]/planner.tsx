@@ -16,6 +16,7 @@ import { AlertTriangle, Compass, Plus, RefreshCw } from 'lucide-react-native';
 import type { GardenPlanDetailsDto, GardenPlanDto } from '@smart-garden/types';
 
 import { useTheme } from '@/src/theme/theme-context';
+import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '@/src/features/planner/store/use-planner-store';
 import {
   useGardenPlans,
@@ -61,6 +62,7 @@ export default function GardenPlannerScreen() {
     : params.planId;
 
   const { theme, toggleTheme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
@@ -182,24 +184,24 @@ export default function GardenPlannerScreen() {
     if (isDirty) {
       const confirmLeave = () => router.back();
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        if (window.confirm('У вас є незбережені зміни в плані. Ви дійсно хочете вийти?')) {
+        if (window.confirm(t('planner.screen.unsavedMsg'))) {
           confirmLeave();
         }
       } else {
         Alert.alert(
-          'Незбережені зміни',
-          'У вас є незбережені зміни в плані. Ви дійсно хочете вийти?',
+          t('planner.screen.unsavedTitle'),
+          t('planner.screen.unsavedMsg'),
           [
-            { text: 'Залишитися', style: 'cancel' },
-            { text: 'Зберегти і вийти', onPress: () => { void saveNow(); router.back(); } },
-            { text: 'Вийти без збереження', style: 'destructive', onPress: confirmLeave },
+            { text: t('planner.screen.stay'), style: 'cancel' },
+            { text: t('planner.screen.saveAndLeave'), onPress: () => { void saveNow(); router.back(); } },
+            { text: t('planner.screen.leaveWithoutSaving'), style: 'destructive', onPress: confirmLeave },
           ],
         );
       }
     } else {
       router.back();
     }
-  }, [isDirty, saveNow]);
+  }, [isDirty, saveNow, t]);
 
   const handleBackRef = useRef(handleBack);
   useEffect(() => {
@@ -268,7 +270,7 @@ export default function GardenPlannerScreen() {
     return (
       <View style={[styles.centerScreen, { backgroundColor: theme.bg }]}>
         <ActivityIndicator size="large" color={theme.ac} />
-        <Text style={[styles.loadingText, { color: theme.tx }]}>Завантаження плану садку...</Text>
+        <Text style={[styles.loadingText, { color: theme.tx }]}>{t('planner.screen.loading')}</Text>
       </View>
     );
   }
@@ -278,16 +280,16 @@ export default function GardenPlannerScreen() {
     return (
       <View style={[styles.centerScreen, { backgroundColor: theme.bg, padding: 24 }]}>
         <AlertTriangle size={48} color="#e74c3c" />
-        <Text style={[styles.errorTitle, { color: theme.tx }]}>Не вдалося завантажити плани</Text>
+        <Text style={[styles.errorTitle, { color: theme.tx }]}>{t('planner.screen.loadErrTitle')}</Text>
         <Text style={[styles.errorSubtitle, { color: theme.mu }]}>
-          Перевірте підключення до сервера або спробуйте знову
+          {t('planner.screen.loadErrSub')}
         </Text>
         <Pressable
           style={[styles.retryBtn, { backgroundColor: theme.ac }]}
           onPress={() => refetchPlans()}
         >
           <RefreshCw size={18} color="#fff" />
-          <Text style={styles.retryBtnText}>Повторити</Text>
+          <Text style={styles.retryBtnText}>{t('planner.screen.retry')}</Text>
         </Pressable>
       </View>
     );
@@ -298,16 +300,16 @@ export default function GardenPlannerScreen() {
     return (
       <View style={[styles.centerScreen, { backgroundColor: theme.bg, padding: 24 }]}>
         <Compass size={64} color={theme.ac} />
-        <Text style={[styles.emptyTitle, { color: theme.tx }]}>Створіть перший план</Text>
+        <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('planner.screen.emptyTitle')}</Text>
         <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-          У цьому саду ще немає жодного плану території. Створіть 2D-план, щоб розміщувати будівлі, зони, грядки та комунікації.
+          {t('planner.screen.emptySub')}
         </Text>
         <Pressable
           style={[styles.primaryActionBtn, { backgroundColor: theme.ac }]}
           onPress={() => {
             createPlanMutation.mutate(
               {
-                name: 'Основний план',
+                name: t('planner.store.defaultPlan'),
                 widthCm: 2000,
                 heightCm: 1500,
                 gridSizeCm: 50,
@@ -322,7 +324,7 @@ export default function GardenPlannerScreen() {
           }}
         >
           <Plus size={20} color="#fff" />
-          <Text style={styles.primaryActionBtnText}>Створити план території</Text>
+          <Text style={styles.primaryActionBtnText}>{t('planner.screen.createPlanBtn')}</Text>
         </Pressable>
       </View>
     );
@@ -333,16 +335,16 @@ export default function GardenPlannerScreen() {
     return (
       <View style={[styles.centerScreen, { backgroundColor: theme.bg, padding: 24 }]}>
         <AlertTriangle size={48} color="#e74c3c" />
-        <Text style={[styles.errorTitle, { color: theme.tx }]}>Помилка плану</Text>
+        <Text style={[styles.errorTitle, { color: theme.tx }]}>{t('planner.screen.planErrTitle')}</Text>
         <Text style={[styles.errorSubtitle, { color: theme.mu }]}>
-          Не вдалося завантажити вибраний план саду
+          {t('planner.screen.planErrSub')}
         </Text>
         <Pressable
           style={[styles.retryBtn, { backgroundColor: theme.ac }]}
           onPress={() => refetchPlanDetails()}
         >
           <RefreshCw size={18} color="#fff" />
-          <Text style={styles.retryBtnText}>Повторити</Text>
+          <Text style={styles.retryBtnText}>{t('planner.screen.retry')}</Text>
         </Pressable>
       </View>
     );
@@ -357,7 +359,7 @@ export default function GardenPlannerScreen() {
 
       {/* Top Toolbar */}
       <PlannerTopBar
-        planTitle={storePlanName || planDetails?.name || 'План саду'}
+        planTitle={storePlanName || planDetails?.name || t('planner.screen.fallbackPlanTitle')}
         saveStatus={autoSaveStatus}
         isDirty={isDirty}
         onBack={handleBack}
@@ -389,7 +391,7 @@ export default function GardenPlannerScreen() {
                 <View style={styles.centerAbsolute}>
                   <ActivityIndicator size="large" color={theme.ac} />
                   <Text style={[styles.loadingText, { color: theme.tx }]}>
-                    Завантаження 3D сцени...
+                    {t('planner.screen.loading3D')}
                   </Text>
                 </View>
               }

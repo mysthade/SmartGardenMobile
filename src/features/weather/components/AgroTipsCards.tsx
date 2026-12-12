@@ -10,6 +10,7 @@ import {
   CloudRain,
   ShieldAlert,
 } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { AgroTip } from '../types';
 
@@ -19,6 +20,7 @@ interface AgroTipsCardsProps {
 
 export const AgroTipsCards = memo(function AgroTipsCards({ tips }: AgroTipsCardsProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
 
   if (!tips || tips.length === 0) return null;
 
@@ -48,7 +50,7 @@ export const AgroTipsCards = memo(function AgroTipsCards({ tips }: AgroTipsCards
       <View style={styles.sectionHeader}>
         <Sparkles size={18} color={theme.ac} />
         <Text style={[styles.sectionTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-          Садівничі поради на сьогодні
+          {t('weather.tips.title')}
         </Text>
       </View>
 
@@ -87,7 +89,7 @@ export const AgroTipsCards = memo(function AgroTipsCards({ tips }: AgroTipsCards
                   <View style={[styles.badgeAlert, { backgroundColor: '#FADBD8' }]}>
                     <ShieldAlert size={12} color="#C0392B" />
                     <Text style={styles.badgeAlertText} maxFontSizeMultiplier={1.3}>
-                      Увага
+                      {t('weather.tips.attention')}
                     </Text>
                   </View>
                 )}

@@ -31,7 +31,23 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "plugins": ["expo-router", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Smart Garden needs access to your photos to attach plant and harvest pictures.",
+          "cameraPermission": "Smart Garden needs camera access to take plant and harvest photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Smart Garden uses your location to show accurate local garden weather."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }

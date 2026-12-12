@@ -84,7 +84,14 @@ export const envSchema = z
 export type AppEnv = z.infer<typeof envSchema>;
 
 export function validateEnv(config: Record<string, unknown>): AppEnv {
-  const parsed = envSchema.safeParse(config);
+  const normalized: Record<string, unknown> = {
+    ...config,
+    API_URL:
+      typeof config.API_URL === 'string' && config.API_URL.trim().length > 0
+        ? config.API_URL
+        : config.RENDER_EXTERNAL_URL,
+  };
+  const parsed = envSchema.safeParse(normalized);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)

@@ -10,7 +10,8 @@ import {
 import { Droplets, Move, Plus, Sprout, Trash2, Wheat, X } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { PlantDto, ZoneDto } from '@smart-garden/types';
-import { STATUS_MAP, ZONE_TYPE_LABEL } from '../../lib/gardens-helpers';
+import { useI18n } from '../../../../i18n';
+import { getPlantStatusInfo, getZoneTypeLabel } from '../../lib/gardens-helpers';
 
 type Theme = {
   name: string;
@@ -45,6 +46,7 @@ function ZoneDetailModalInner({
   onDeletePlant,
   onClose,
 }: ZoneDetailModalProps) {
+  const { t } = useI18n();
   const router = useRouter();
   if (!zone) return null;
 
@@ -62,13 +64,17 @@ function ZoneDetailModalInner({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Sprout size={20} color={theme.ac} />
                 <Text style={[styles.modalTitle, { color: theme.tx }]}>
-                  {zone.name ?? 'Зона'}
+                  {zone.name ?? t('gardens.modal.zoneDetail.fallbackTitle')}
                 </Text>
               </View>
               <Text style={[styles.muted, { color: theme.mu, marginTop: 2, fontSize: 12 }]}>
-                {zone.type ? `Тип: ${ZONE_TYPE_LABEL[zone.type] ?? zone.type}` : 'Грядка'}
-                {zone.area ? ` • Площа: ${zone.area} м²` : ''}
-                {zone.width && zone.height ? ` • ${zone.width} × ${zone.height} м` : ''}
+                {zone.type
+                  ? t('gardens.zone.metaType', { type: getZoneTypeLabel(zone.type) })
+                  : getZoneTypeLabel('BED')}
+                {zone.area ? t('gardens.modal.zoneDetail.area', { area: zone.area }) : ''}
+                {zone.width && zone.height
+                  ? ` • ${zone.width} × ${zone.height} ${t('units.m')}`
+                  : ''}
               </Text>
             </View>
             <Pressable hitSlop={10} onPress={onClose}>
@@ -93,7 +99,7 @@ function ZoneDetailModalInner({
               >
                 <Move size={16} color="#fff" />
                 <Text style={[styles.smallAddPlantText, { color: '#fff', fontWeight: '700' }]}>
-                  Редактор зони
+                  {t('gardens.modal.zoneDetail.editorBtn')}
                 </Text>
               </Pressable>
               <Pressable
@@ -111,7 +117,7 @@ function ZoneDetailModalInner({
               >
                 <Plus size={16} color="#fff" />
                 <Text style={[styles.smallAddPlantText, { color: '#fff', fontWeight: '700' }]}>
-                  Посадити нову рослину
+                  {t('gardens.modal.addPlant.title')}
                 </Text>
               </Pressable>
             </View>
@@ -119,7 +125,7 @@ function ZoneDetailModalInner({
             <Text
               style={[styles.fieldLabel, { color: theme.tx, fontWeight: '700', marginBottom: 8 }]}
             >
-              Рослини у цій зоні ({plants.length}):
+              {t('gardens.modal.zoneDetail.plantsTitle', { count: plants.length })}
             </Text>
 
             {plants.length === 0 ? (
@@ -131,12 +137,12 @@ function ZoneDetailModalInner({
               >
                 <Sprout size={32} color={theme.mu} />
                 <Text style={[styles.muted, { color: theme.mu, marginTop: 6 }]}>
-                  У цій зоні ще немає висаджених рослин
+                  {t('gardens.zone.noPlants')}
                 </Text>
               </View>
             ) : (
               plants.map((plant) => {
-                const st = STATUS_MAP[plant.status] ?? STATUS_MAP.GROWING;
+                const st = getPlantStatusInfo(plant.status);
                 return (
                   <View
                     key={plant.id}
@@ -155,7 +161,7 @@ function ZoneDetailModalInner({
                         onClose();
                         router.push(`/plants/${plant.id}` as Href);
                       }}
-                      accessibilityLabel={`Відкрити картку ${plant.name}`}
+                      accessibilityLabel={t('gardens.plant.openDetailA11y', { name: plant.name })}
                     >
                       <View style={styles.plantTitleWrap}>
                         <Text style={[styles.plantNameText, { color: theme.tx }]}>
@@ -163,7 +169,7 @@ function ZoneDetailModalInner({
                         </Text>
                         {plant.variety ? (
                           <Text style={[styles.plantVarietyText, { color: theme.mu }]}>
-                            Сорт: {plant.variety}
+                            {t('gardens.plant.variety', { variety: plant.variety })}
                           </Text>
                         ) : null}
                       </View>
@@ -176,7 +182,7 @@ function ZoneDetailModalInner({
 
                     <View style={styles.plantMetaRow}>
                       <Text style={[styles.plantQty, { color: theme.mu }]}>
-                        Кількість: {plant.quantity ?? 1} шт.
+                        {t('gardens.plant.qty', { qty: plant.quantity ?? 1 })}
                       </Text>
                     </View>
 
@@ -186,7 +192,9 @@ function ZoneDetailModalInner({
                         onPress={() => onHarvestPlant({ id: plant.id, name: plant.name })}
                       >
                         <Wheat size={14} color="#D35400" />
-                        <Text style={[styles.pActionText, { color: '#D35400' }]}>Урожай</Text>
+                        <Text style={[styles.pActionText, { color: '#D35400' }]}>
+                          {t('gardens.plant.harvest')}
+                        </Text>
                       </Pressable>
 
                       <Pressable
@@ -194,7 +202,9 @@ function ZoneDetailModalInner({
                         onPress={() => onCarePlant({ id: plant.id, name: plant.name })}
                       >
                         <Droplets size={14} color="#2980B9" />
-                        <Text style={[styles.pActionText, { color: '#2980B9' }]}>Догляд</Text>
+                        <Text style={[styles.pActionText, { color: '#2980B9' }]}>
+                          {t('gardens.plant.care')}
+                        </Text>
                       </Pressable>
 
                       <Pressable
@@ -202,7 +212,9 @@ function ZoneDetailModalInner({
                         onPress={() => onDeletePlant(plant.id, plant.name)}
                       >
                         <Trash2 size={14} color="#C0392B" />
-                        <Text style={[styles.pActionText, { color: '#C0392B' }]}>Видалити</Text>
+                        <Text style={[styles.pActionText, { color: '#C0392B' }]}>
+                          {t('common.delete')}
+                        </Text>
                       </Pressable>
                     </View>
                   </View>
@@ -223,7 +235,9 @@ function ZoneDetailModalInner({
             ]}
             onPress={onClose}
           >
-            <Text style={[styles.submitModalBtnText, { color: theme.tx }]}>Закрити</Text>
+            <Text style={[styles.submitModalBtnText, { color: theme.tx }]}>
+              {t('common.close')}
+            </Text>
           </Pressable>
         </View>
       </View>

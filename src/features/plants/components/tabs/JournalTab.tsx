@@ -18,6 +18,7 @@ import { BookOpen, Calendar, Check, Plus, Trash2, X } from 'lucide-react-native'
 import { createJournalEntrySchema } from '@smart-garden/validation';
 import type { JournalEntryDto, JournalEntryType } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { localizeValidationMessage, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
 
@@ -26,16 +27,17 @@ interface JournalTabProps {
   theme: ThemeTokens;
 }
 
-const JOURNAL_TYPE_LABELS: Record<JournalEntryType, string> = {
-  OBSERVATION: 'Спостереження',
-  GROWTH: 'Ріст',
-  FLOWERING: 'Цвітіння',
-  FRUITING: 'Плодоношення',
-  NOTE: 'Нотатка',
-  OTHER: 'Інше',
+const JOURNAL_TYPE_KEYS: Record<JournalEntryType, TranslationKey> = {
+  OBSERVATION: 'plant.journal.type.OBSERVATION',
+  GROWTH: 'plant.journal.type.GROWTH',
+  FLOWERING: 'plant.journal.type.FLOWERING',
+  FRUITING: 'plant.journal.type.FRUITING',
+  NOTE: 'plant.journal.type.NOTE',
+  OTHER: 'plant.journal.type.OTHER',
 };
 
 function JournalTabInner({ plantId, theme }: JournalTabProps) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -71,7 +73,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
       resetForm();
     },
     onError: (err) => {
-      setServerError(err instanceof ApiClientError ? err.message : 'Не вдалося створити запис');
+      setServerError(err instanceof ApiClientError ? err.message : t('plant.journal.createErr'));
     },
   });
 
@@ -83,7 +85,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
-      Alert.alert('Помилка', err instanceof ApiClientError ? err.message : 'Не вдалося видалити запис');
+      Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.journal.deleteErr'));
     },
   });
 
@@ -117,7 +119,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
       const errs: Record<string, string> = {};
       for (const issue of validation.error.issues) {
         const field = String(issue.path[0] ?? 'title');
-        errs[field] = issue.message;
+        errs[field] = localizeValidationMessage(issue.message);
       }
       setFormErrors(errs);
       return;
@@ -128,12 +130,12 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
 
   const confirmDelete = (entry: JournalEntryDto) => {
     Alert.alert(
-      'Видалити запис?',
-      `Ви впевнені, що хочете видалити «${entry.title}»?`,
+      t('plant.journal.deleteTitle'),
+      t('plant.journal.deleteMsg', { title: entry.title }),
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Видалити',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             void deleteMutation.mutateAsync(entry.id);
@@ -151,15 +153,17 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
       <View style={styles.topBar}>
         <View style={styles.topBarTextWrap}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.sectionTitle, { color: theme.tx }]}>
-            Щоденник спостережень
+            {t('plant.journal.sectionTitle')}
           </Text>
           <Text maxFontSizeMultiplier={1.3} style={[styles.sectionSubtitle, { color: theme.mu }]}>
-            {entries.length === 1 ? '1 запис' : `${entries.length} записів`}
+            {entries.length === 1
+              ? t('plant.journal.countOne')
+              : t('plant.journal.countMany', { count: entries.length })}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Новий запис"
+          accessibilityLabel={t('plant.journal.newEntryBtn')}
           onPress={() => {
             resetForm();
             setIsModalOpen(true);
@@ -167,7 +171,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
           style={[styles.addBtn, { backgroundColor: theme.ac }]}
         >
           <Plus size={16} color="#ffffff" />
-          <Text style={styles.addBtnText}>Новий запис</Text>
+          <Text style={styles.addBtnText}>{t('plant.journal.newEntryBtn')}</Text>
         </Pressable>
       </View>
 
@@ -181,14 +185,16 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
         {isLoading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={theme.ac} />
-            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>Завантаження нотаток...</Text>
+            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>
+              {t('plant.journal.loading')}
+            </Text>
           </View>
         ) : entries.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <BookOpen size={40} color={theme.mu} />
-            <Text style={[styles.emptyTitle, { color: theme.tx }]}>Щоденник порожній</Text>
+            <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('plant.journal.emptyTitle')}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-              Зафіксуйте перші паростки, початок цвітіння чи важливі спостереження.
+              {t('plant.journal.emptySubtitle')}
             </Text>
             <Pressable
               onPress={() => {
@@ -198,7 +204,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
               style={[styles.emptyActionBtn, { backgroundColor: theme.ac }]}
             >
               <Plus size={16} color="#ffffff" />
-              <Text style={styles.addBtnText}>Додати перший запис</Text>
+              <Text style={styles.addBtnText}>{t('plant.journal.emptyAction')}</Text>
             </Pressable>
           </View>
         ) : (
@@ -213,7 +219,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
                   <View style={styles.entryMetaRow}>
                     <View style={[styles.typeBadge, { backgroundColor: theme.ac3 }]}>
                       <Text style={[styles.typeBadgeText, { color: theme.ac }]}>
-                        {JOURNAL_TYPE_LABELS[entry.type] ?? entry.type}
+                        {JOURNAL_TYPE_KEYS[entry.type] ? t(JOURNAL_TYPE_KEYS[entry.type]) : entry.type}
                       </Text>
                     </View>
                     <Text style={[styles.entryDate, { color: theme.mu }]}>
@@ -225,7 +231,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
                   hitSlop={8}
                   onPress={() => confirmDelete(entry)}
                   style={[styles.deleteEntryBtn, { borderColor: theme.bd }]}
-                  accessibilityLabel={`Видалити запис ${entry.title}`}
+                  accessibilityLabel={t('plant.journal.deleteA11y', { title: entry.title })}
                 >
                   <Trash2 size={16} color={theme.danger} />
                 </Pressable>
@@ -244,7 +250,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.tx }]}>Новий запис у щоденник</Text>
+              <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.journal.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>
                 <X size={20} color={theme.mu} />
               </Pressable>
@@ -260,12 +266,12 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
               {/* Title */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: theme.tx }]}>
-                  Заголовок <Text style={{ color: theme.danger }}>*</Text>
+                  {t('plant.journal.titleLabel')} <Text style={{ color: theme.danger }}>*</Text>
                 </Text>
                 <TextInput
                   value={title}
                   onChangeText={setTitle}
-                  placeholder="Наприклад: Зʼявилися перші справжні листочки"
+                  placeholder={t('plant.journal.titlePlaceholder')}
                   placeholderTextColor={theme.mu}
                   style={[
                     styles.input,
@@ -279,9 +285,9 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
 
               {/* Type Chips */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Тип спостереження</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.journal.typeLabel')}</Text>
                 <View style={styles.chipsWrap}>
-                  {(Object.keys(JOURNAL_TYPE_LABELS) as JournalEntryType[]).map((tKey) => {
+                  {(Object.keys(JOURNAL_TYPE_KEYS) as JournalEntryType[]).map((tKey) => {
                     const isSelected = type === tKey;
                     return (
                       <Pressable
@@ -296,7 +302,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
                         ]}
                       >
                         <Text style={[styles.typeChipText, { color: isSelected ? '#ffffff' : theme.tx }]}>
-                          {JOURNAL_TYPE_LABELS[tKey]}
+                          {t(JOURNAL_TYPE_KEYS[tKey])}
                         </Text>
                       </Pressable>
                     );
@@ -306,7 +312,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
 
               {/* Date */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Дата та час</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.journal.dateLabel')}</Text>
                 <Pressable
                   onPress={() => setShowDatePicker(true)}
                   style={[styles.input, styles.dateRowBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
@@ -320,11 +326,11 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
 
               {/* Description */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Опис / подробиці</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.journal.descLabel')}</Text>
                 <TextInput
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="Додаткові деталі спостереження..."
+                  placeholder={t('plant.journal.descPlaceholder')}
                   placeholderTextColor={theme.mu}
                   multiline
                   numberOfLines={4}
@@ -348,7 +354,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
               ) : (
                 <>
                   <Check size={18} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>Зберегти запис</Text>
+                  <Text style={styles.submitBtnText}>{t('plant.journal.submit')}</Text>
                 </>
               )}
             </Pressable>

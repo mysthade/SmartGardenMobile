@@ -2,21 +2,24 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, ChevronUp, Eye, EyeOff, Layers } from 'lucide-react-native';
 import type { PlanObjectLayer } from '@smart-garden/types';
+import { useI18n } from '@/src/i18n';
+import { getPlannerLayerLabel } from '../../utils/planner-i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
 interface LegendOverlayProps {
   isDark: boolean;
 }
 
-const LAYER_CONFIG: Record<PlanObjectLayer, { label: string; color: string }> = {
-  BUILDINGS: { label: 'Будівлі', color: '#c0653a' },
-  UTILITIES: { label: 'Комунікації', color: '#0284c7' },
-  PLANTS: { label: 'Рослини', color: '#16a34a' },
-  PATHS: { label: 'Доріжки/Огорожі', color: '#78716c' },
-  OTHER: { label: 'Інше', color: '#71717a' },
+const LAYER_COLORS: Record<PlanObjectLayer, string> = {
+  BUILDINGS: '#c0653a',
+  UTILITIES: '#0284c7',
+  PLANTS: '#16a34a',
+  PATHS: '#78716c',
+  OTHER: '#71717a',
 };
 
 export const LegendOverlay = React.memo(function LegendOverlay({ isDark }: LegendOverlayProps) {
+  const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const objects = useGardenPlannerStore((s) => s.objects);
   const objectIds = useGardenPlannerStore((s) => s.objectIds);
@@ -58,11 +61,11 @@ export const LegendOverlay = React.memo(function LegendOverlay({ isDark }: Legen
         style={styles.header}
         onPress={() => setExpanded((v) => !v)}
         accessibilityRole="button"
-        accessibilityLabel={`Легенда шарів, всього ${totalCount} обʼєктів`}
+        accessibilityLabel={t('planner.legend.a11y', { count: totalCount })}
       >
         <Layers size={14} color={isDark ? '#94a3b8' : '#64748b'} />
         <Text style={[styles.title, { color: isDark ? '#e2e8f0' : '#1e293b' }]}>
-          Обʼєктів: {totalCount}
+          {t('planner.legend.count', { count: totalCount })}
         </Text>
         {expanded ? (
           <ChevronUp size={14} color={isDark ? '#94a3b8' : '#64748b'} />
@@ -73,9 +76,10 @@ export const LegendOverlay = React.memo(function LegendOverlay({ isDark }: Legen
 
       {expanded ? (
         <View style={styles.body}>
-          {(Object.keys(LAYER_CONFIG) as PlanObjectLayer[]).map((layer) => {
+          {(Object.keys(LAYER_COLORS) as PlanObjectLayer[]).map((layer) => {
             const count = layerCounts[layer] || 0;
-            const config = LAYER_CONFIG[layer];
+            const label = getPlannerLayerLabel(layer, 'short');
+            const color = LAYER_COLORS[layer];
             const isVisible = layersVisibility[layer];
 
             return (
@@ -84,11 +88,15 @@ export const LegendOverlay = React.memo(function LegendOverlay({ isDark }: Legen
                 style={[styles.row, !isVisible && { opacity: 0.45 }]}
                 onPress={() => toggleLayerVisibility(layer)}
                 accessibilityRole="button"
-                accessibilityLabel={`${config.label}: ${count} обʼєктів, ${isVisible ? 'видимий' : 'прихований'}`}
+                accessibilityLabel={t('planner.legend.rowA11y', {
+                  label,
+                  count,
+                  vis: isVisible ? t('planner.legend.visible') : t('planner.legend.hidden'),
+                })}
               >
-                <View style={[styles.dot, { backgroundColor: config.color }]} />
+                <View style={[styles.dot, { backgroundColor: color }]} />
                 <Text style={[styles.layerName, { color: isDark ? '#cbd5e1' : '#475569' }]}>
-                  {config.label}
+                  {label}
                 </Text>
                 <Text style={[styles.count, { color: isDark ? '#94a3b8' : '#64748b' }]}>
                   {count}

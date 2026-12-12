@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
 interface ScaleBarProps {
@@ -7,6 +8,7 @@ interface ScaleBarProps {
 }
 
 export const ScaleBar = React.memo(function ScaleBar({ isDark }: ScaleBarProps) {
+  const { t, language } = useI18n();
   const scale = useGardenPlannerStore((s) => s.view.scale);
 
   const { barWidthPx, label } = useMemo(() => {
@@ -27,10 +29,13 @@ export const ScaleBar = React.memo(function ScaleBar({ isDark }: ScaleBarProps) 
     }
 
     const width = chosenMeters * 100 * scale;
-    const text = chosenMeters < 1 ? `${chosenMeters * 100} см` : `${chosenMeters} м`;
+    const text =
+      chosenMeters < 1
+        ? `${chosenMeters * 100} ${t('planner.unit.cm')}`
+        : `${chosenMeters} ${t('planner.unit.m')}`;
 
     return { barWidthPx: width, label: text };
-  }, [scale]);
+  }, [scale, language, t]);
 
   return (
     <View

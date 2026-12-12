@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -9,7 +9,22 @@ import { OfflineScreen } from '@/src/components/OfflineScreen';
 import { AppLoadingSkeleton } from '@/src/components/skeleton';
 import { AuthProvider, useAuth } from '@/src/features/auth/auth-context';
 import { NetworkProvider, useNetwork } from '@/src/features/network/network-context';
+import { I18nProvider, useI18n } from '@/src/i18n';
 import { ThemeProvider } from '@/src/theme/theme-context';
+
+function LanguageProfileSync() {
+  const { user } = useAuth();
+  const { hasExplicitPreference, language, setLanguage } = useI18n();
+
+  useEffect(() => {
+    const preferred = user?.preferredLanguage;
+    if (!hasExplicitPreference && (preferred === 'uk' || preferred === 'en') && preferred !== language) {
+      setLanguage(preferred);
+    }
+  }, [hasExplicitPreference, language, setLanguage, user?.preferredLanguage]);
+
+  return null;
+}
 
 function OfflineGate({ children }: { children: ReactNode }) {
   const {
@@ -69,26 +84,29 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ThemeProvider>
-          <QueryClientProvider client={queryClient}>
-            <NetworkProvider>
-              <AuthProvider>
-                <OfflineGate>
-                  <Stack screenOptions={{ headerShown: false }}>
-                    <Stack.Screen name="index" />
-                    <Stack.Screen name="welcome" />
-                    <Stack.Screen name="login" />
-                    <Stack.Screen name="register" />
-                    <Stack.Screen name="offline" />
-                    <Stack.Screen name="(app)" />
-                  </Stack>
-                </OfflineGate>
-                {/* Статус-бар керують окремі екрани (Welcome/Login) через контекст теми */}
-                <StatusBar style="auto" />
-              </AuthProvider>
-            </NetworkProvider>
-          </QueryClientProvider>
-        </ThemeProvider>
+        <I18nProvider>
+          <ThemeProvider>
+            <QueryClientProvider client={queryClient}>
+              <NetworkProvider>
+                <AuthProvider>
+                  <LanguageProfileSync />
+                  <OfflineGate>
+                    <Stack screenOptions={{ headerShown: false }}>
+                      <Stack.Screen name="index" />
+                      <Stack.Screen name="welcome" />
+                      <Stack.Screen name="login" />
+                      <Stack.Screen name="register" />
+                      <Stack.Screen name="offline" />
+                      <Stack.Screen name="(app)" />
+                    </Stack>
+                  </OfflineGate>
+                  {/* Статус-бар керують окремі екрани (Welcome/Login) через контекст теми */}
+                  <StatusBar style="auto" />
+                </AuthProvider>
+              </NetworkProvider>
+            </QueryClientProvider>
+          </ThemeProvider>
+        </I18nProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

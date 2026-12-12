@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/src/lib/api';
 import { useAuth } from '@/src/features/auth/auth-context';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { type ThemeTokens } from '@/src/theme/tokens';
 import {
@@ -33,6 +34,7 @@ import {
 export default function DashboardScreen() {
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const summary = useDashboardSummary();
 
@@ -49,24 +51,24 @@ export default function DashboardScreen() {
   const data = summary.data;
   const summaryWaiting = isQueryWaiting(summary);
   const gardensWaiting = isQueryWaiting(gardens);
-  const firstName = user?.name?.split(/\s+/)[0] ?? 'садівнику';
+  const firstName = user?.name?.split(/\s+/)[0] ?? t('dashboard.defaultName');
   const { weather, settings, isOnline } = useWeather();
 
   const weatherTemp = weather
     ? formatTemperature(weather.current.temperature, settings.tempUnit)
     : isOnline
-      ? '—'
-      : 'Офлайн';
+      ? t('common.none')
+      : t('dashboard.weatherOffline');
   const weatherCondition = weather
     ? getWeatherCodeInfo(weather.current.weatherCode, weather.current.isDay).label
     : isOnline
-      ? 'Завантаження'
-      : 'Немає даних';
+      ? t('dashboard.weatherLoading')
+      : t('dashboard.weatherNoData');
   const weatherAdvice =
     weather?.agroTips?.[0]?.description ??
     (isOnline
-      ? 'Натисніть, щоб відкрити детальний прогноз погоди та агро-поради.'
-      : 'Прогноз погоди буде доступний після відновлення інтернету.');
+      ? t('dashboard.weatherDefaultAdvice')
+      : t('dashboard.weatherOfflineAdvice'));
 
   return (
     <ScrollView
@@ -87,9 +89,11 @@ export default function DashboardScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.greeting, { color: theme.tx }]}>Привіт, {firstName} 👋</Text>
+          <Text style={[styles.greeting, { color: theme.tx }]}>
+            {t('dashboard.greeting', { name: firstName })}
+          </Text>
           <Text style={[styles.subtitle, { color: theme.mu }]}>
-            Ваш сад — планування, догляд та облік врожаю
+            {t('dashboard.subtitle')}
           </Text>
         </View>
       </View>
@@ -105,13 +109,15 @@ export default function DashboardScreen() {
         ]}
         onPress={() => router.push('/weather')}
         accessibilityRole="button"
-        accessibilityLabel="Відкрити детальний прогноз погоди"
+        accessibilityLabel={t('dashboard.weatherAccessibility')}
       >
         <View style={styles.bannerHeader}>
           <View style={styles.bannerBadge}>
             <Sparkles size={14} color={theme.ac} />
             <Text style={[styles.badgeText, { color: theme.ac }]}>
-              {weather ? (weather.location.customLabel || weather.location.name) : 'Статус саду'}
+              {weather
+                ? (weather.location.customLabel || weather.location.name)
+                : t('dashboard.gardenStatus')}
             </Text>
           </View>
           <View style={styles.bannerRow}>
@@ -133,7 +139,9 @@ export default function DashboardScreen() {
           onPress={() => router.push('/tasks')}
         >
           <Droplets size={16} color={theme.ac} />
-          <Text style={[styles.actionChipText, { color: theme.tx }]}>Полив</Text>
+          <Text style={[styles.actionChipText, { color: theme.tx }]}>
+            {t('dashboard.quickWatering')}
+          </Text>
         </Pressable>
 
         <Pressable
@@ -141,7 +149,9 @@ export default function DashboardScreen() {
           onPress={() => router.push('/tasks')}
         >
           <Calendar size={16} color={theme.ac} />
-          <Text style={[styles.actionChipText, { color: theme.tx }]}>Завдання</Text>
+          <Text style={[styles.actionChipText, { color: theme.tx }]}>
+            {t('dashboard.quickTasks')}
+          </Text>
         </Pressable>
 
         <Pressable
@@ -149,19 +159,21 @@ export default function DashboardScreen() {
           onPress={() => router.push('/gardens')}
         >
           <PlusCircle size={16} color={theme.ac} />
-          <Text style={[styles.actionChipText, { color: theme.tx }]}>Нова рослина</Text>
+          <Text style={[styles.actionChipText, { color: theme.tx }]}>
+            {t('dashboard.quickNewPlant')}
+          </Text>
         </Pressable>
       </View>
 
       {/* Metrics 2x2 Grid */}
       <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.tx }]}>Показники саду</Text>
+        <Text style={[styles.sectionTitle, { color: theme.tx }]}>{t('dashboard.metricsTitle')}</Text>
       </View>
 
       <SkeletonPulseProvider animated={summaryWaiting}>
         <View style={styles.metricsGrid}>
           <MetricCard
-            label="Сади"
+            label={t('dashboard.metricGardens')}
             value={data?.gardensCount}
             loading={summaryWaiting}
             icon={<Trees size={20} color={theme.ac} />}
@@ -169,7 +181,7 @@ export default function DashboardScreen() {
             onPress={() => router.push('/gardens')}
           />
           <MetricCard
-            label="Зони"
+            label={t('dashboard.metricZones')}
             value={data?.zonesCount}
             loading={summaryWaiting}
             icon={<Map size={20} color={theme.ac} />}
@@ -177,7 +189,7 @@ export default function DashboardScreen() {
             onPress={() => router.push('/gardens')}
           />
           <MetricCard
-            label="Рослини"
+            label={t('dashboard.metricPlants')}
             value={data?.plantsCount}
             loading={summaryWaiting}
             icon={<Leaf size={20} color={theme.ac} />}
@@ -185,7 +197,7 @@ export default function DashboardScreen() {
             onPress={() => router.push('/gardens')}
           />
           <MetricCard
-            label="Задачі на сьогодні"
+            label={t('dashboard.metricTasksToday')}
             value={data?.tasksTodayCount}
             loading={summaryWaiting}
             icon={<ClipboardList size={20} color={theme.ac} />}
@@ -197,9 +209,9 @@ export default function DashboardScreen() {
 
       {/* Gardens Section */}
       <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.tx }]}>Мої сади</Text>
+        <Text style={[styles.sectionTitle, { color: theme.tx }]}>{t('dashboard.myGardens')}</Text>
         <Pressable onPress={() => router.push('/gardens')}>
-          <Text style={[styles.seeAll, { color: theme.ac }]}>Всі сади →</Text>
+          <Text style={[styles.seeAll, { color: theme.ac }]}>{t('dashboard.seeAllGardens')}</Text>
         </Pressable>
       </View>
 
@@ -208,7 +220,7 @@ export default function DashboardScreen() {
       ) : gardens.isError && !gardens.data ? (
         <QueryErrorCard
           error={gardens.error}
-          fallbackMessage="Не вдалося завантажити список садів"
+          fallbackMessage={t('dashboard.gardensLoadError')}
           onRetry={() => {
             void summary.refetch();
             void gardens.refetch();
@@ -217,7 +229,7 @@ export default function DashboardScreen() {
       ) : (gardens.data?.data.length ?? 0) === 0 ? (
         <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <Text style={[styles.muted, { color: theme.mu }]}>
-            Ще немає створених садів. Перейдіть у вкладку «Сади» для створення першого саду.
+            {t('dashboard.noGardens')}
           </Text>
         </View>
       ) : (

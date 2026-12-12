@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiClientError } from '@smart-garden/api-client';
 import type { PlantDto } from '@smart-garden/types';
 import { useTheme } from '@/src/theme/theme-context';
+import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { PlantHeader } from '@/src/features/plants/components/PlantHeader';
 import { PlantTabsBar } from '@/src/features/plants/components/PlantTabsBar';
@@ -33,6 +34,7 @@ export default function PlantDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<PlantTabKey>('overview');
@@ -84,7 +86,7 @@ export default function PlantDetailScreen() {
       }
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       await queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      Alert.alert('Збережено', 'Дані рослини успішно оновлено.');
+      Alert.alert(t('plant.screen.savedTitle'), t('plant.screen.savedMsg'));
     },
     onError: (err) => {
       if (err instanceof ApiClientError) {
@@ -92,7 +94,7 @@ export default function PlantDetailScreen() {
       } else if (err instanceof Error) {
         setServerError(err.message);
       } else {
-        setServerError('Не вдалося зберегти дані рослини.');
+        setServerError(t('plant.screen.saveErr'));
       }
     },
   });
@@ -110,19 +112,19 @@ export default function PlantDetailScreen() {
       router.back();
     },
     onError: (err) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Не вдалося видалити рослину';
-      Alert.alert('Помилка', msg);
+      const msg = err instanceof ApiClientError ? err.message : t('plant.screen.deleteErr');
+      Alert.alert(t('common.error'), msg);
     },
   });
 
   const confirmDelete = useCallback(() => {
     Alert.alert(
-      'Видалити рослину?',
-      `Ви впевнені, що хочете видалити «${plant?.name ?? 'рослину'}»? Цю дію не можна скасувати.`,
+      t('plant.screen.deleteTitle'),
+      t('plant.screen.deleteMsg', { name: plant?.name ?? t('plant.screen.fallbackPlant') }),
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Видалити',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             void deleteMutation.mutateAsync();
@@ -130,18 +132,18 @@ export default function PlantDetailScreen() {
         },
       ],
     );
-  }, [plant?.name, deleteMutation]);
+  }, [plant?.name, deleteMutation, t]);
 
   // Handle Safe Navigation Back with Dirty Check
   const handleBack = useCallback(() => {
     if (isOverviewDirty) {
       Alert.alert(
-        'Незбережені зміни',
-        'У вас є незбережені зміни в картці рослини. Ви дійсно бажаєте вийти?',
+        t('plant.screen.unsavedTitle'),
+        t('plant.screen.unsavedMsg'),
         [
-          { text: 'Залишитися', style: 'cancel' },
+          { text: t('plant.screen.stay'), style: 'cancel' },
           {
-            text: 'Вийти без збереження',
+            text: t('plant.screen.leaveWithoutSaving'),
             style: 'destructive',
             onPress: () => router.back(),
           },
@@ -150,7 +152,7 @@ export default function PlantDetailScreen() {
     } else {
       router.back();
     }
-  }, [isOverviewDirty, router]);
+  }, [isOverviewDirty, router, t]);
 
   // Hardware Back Handler on Android
   useEffect(() => {
@@ -170,7 +172,7 @@ export default function PlantDetailScreen() {
       <View style={[styles.loadingCenter, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
         <ActivityIndicator size="large" color={theme.ac} />
         <Text maxFontSizeMultiplier={1.3} style={[styles.loadingText, { color: theme.mu }]}>
-          Завантаження картки рослини...
+          {t('plant.screen.loading')}
         </Text>
       </View>
     );
@@ -180,19 +182,19 @@ export default function PlantDetailScreen() {
     return (
       <View style={[styles.errorCenter, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
         <Text maxFontSizeMultiplier={1.3} style={[styles.errorTitle, { color: theme.danger }]}>
-          Помилка завантаження
+          {t('plant.screen.loadErrTitle')}
         </Text>
         <Text maxFontSizeMultiplier={1.3} style={[styles.errorDesc, { color: theme.mu }]}>
-          {error instanceof Error ? error.message : 'Не вдалося завантажити картку рослини'}
+          {error instanceof Error ? error.message : t('plant.screen.loadErrFallback')}
         </Text>
         <Pressable
           onPress={() => void refetch()}
           style={[styles.retryBtn, { backgroundColor: theme.ac }]}
         >
-          <Text style={styles.retryBtnText}>Спробувати знову</Text>
+          <Text style={styles.retryBtnText}>{t('plant.screen.retry')}</Text>
         </Pressable>
         <Pressable onPress={() => router.back()} style={styles.cancelLink}>
-          <Text style={[styles.cancelLinkText, { color: theme.mu }]}>Повернутися назад</Text>
+          <Text style={[styles.cancelLinkText, { color: theme.mu }]}>{t('plant.screen.goBack')}</Text>
         </Pressable>
       </View>
     );

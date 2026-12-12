@@ -5,27 +5,47 @@ import type { AppEnv } from '../config/env.validation';
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
-  private readonly client: Redis;
+  private readonly memoryMode: boolean;
+  private readonly client: Redis | null;
 
   constructor(private readonly configService: ConfigService<AppEnv, true>) {
-    this.client = new Redis(this.configService.get('REDIS_URL', { infer: true }), {
-      maxRetriesPerRequest: 2,
-      enableReadyCheck: true,
-      lazyConnect: true,
-    });
+    const redisUrl = this.configService.get('REDIS_URL', { infer: true });
+    if (redisUrl === 'memory') {
+      this.memoryMode = true;
+      this.client = null;
+    } else {
+      this.memoryMode = false;
+      this.client = new Redis(redisUrl, {
+        maxRetriesPerRequest: 2,
+        enableReadyCheck: true,
+        lazyConnect: true,
+      });
+    }
   }
 
   async connect(): Promise<void> {
+    if (!this.client) {
+      return;
+    }
     if (this.client.status === 'wait') {
       await this.client.connect();
     }
   }
 
   getClient(): Redis {
+    if (!this.client) {
+      throw new Error('Redis client is disabled in memory mode');
+    }
     return this.client;
   }
 
   async isHealthy(): Promise<boolean> {
+    if (this.memoryMode) {
+      return true;
+    }
+    if (!this.client) {
+      return false;
+    }
     try {
       await this.connect();
       const result = await this.client.ping();
@@ -36,7 +56,7 @@ export class RedisService implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.client.status !== 'end') {
+    if (this.client && this.client.status !== 'end') {
       await this.client.quit();
     }
   }

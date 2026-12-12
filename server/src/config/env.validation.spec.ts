@@ -45,4 +45,15 @@ describe('validateEnv', () => {
       }),
     ).toThrow(/Invalid environment configuration/i);
   });
+
+  it('uses RENDER_EXTERNAL_URL when API_URL is omitted and accepts REDIS_URL=memory', () => {
+    const { API_URL: _omitted, ...withoutApiUrl } = baseEnv;
+    const env = validateEnv({
+      ...withoutApiUrl,
+      REDIS_URL: 'memory',
+      RENDER_EXTERNAL_URL: 'https://smart-garden-api.onrender.com',
+    });
+    expect(env.API_URL).toBe('https://smart-garden-api.onrender.com');
+    expect(env.REDIS_URL).toBe('memory');
+  });
 });

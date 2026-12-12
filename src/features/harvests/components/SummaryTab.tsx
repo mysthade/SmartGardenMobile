@@ -17,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import type { HarvestDto, PlantDto, ZoneDto } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import {
   buildMonthlySeries,
   calculateZoneYieldStats,
@@ -43,6 +44,7 @@ function SummaryTabInner({
   onFilterByZone,
   onFilterByCrop,
 }: SummaryTabProps) {
+  const { t, language } = useI18n();
   const availableYears = useMemo(() => getAvailableHarvestYears(harvests), [harvests]);
   const [selectedYear, setSelectedYear] = useState<number>(
     availableYears[0] ?? new Date().getFullYear(),
@@ -60,7 +62,7 @@ function SummaryTabInner({
 
   const monthlyData = useMemo(
     () => buildMonthlySeries(harvests, selectedYear),
-    [harvests, selectedYear],
+    [harvests, selectedYear, language],
   );
 
   // Overall average yield kg/m2 for garden
@@ -88,7 +90,7 @@ function SummaryTabInner({
                 },
               ]}
               accessibilityRole="button"
-              accessibilityLabel={`Сезон ${yr}`}
+              accessibilityLabel={t('harvests.summary.seasonA11y', { year: yr })}
             >
               <Calendar size={14} color={isSelected ? '#ffffff' : theme.mu} />
               <Text
@@ -97,7 +99,7 @@ function SummaryTabInner({
                   { color: isSelected ? '#ffffff' : theme.tx },
                 ]}
               >
-                Сезон {yr}
+                {t('harvests.summary.seasonLabel', { year: yr })}
               </Text>
             </Pressable>
           );
@@ -110,10 +112,13 @@ function SummaryTabInner({
         <View style={[styles.metricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.metricCardHeader}>
             <Scale size={18} color="#D35400" />
-            <Text style={[styles.metricCardLabel, { color: theme.mu }]}>Загальна маса</Text>
+            <Text style={[styles.metricCardLabel, { color: theme.mu }]}>
+              {t('harvests.summary.totalMass')}
+            </Text>
           </View>
           <Text style={[styles.metricCardValue, { color: theme.tx }]}>
-            {comparison.currentTotalMassKg} <Text style={{ fontSize: 16 }}>кг</Text>
+            {comparison.currentTotalMassKg}{' '}
+            <Text style={{ fontSize: 16 }}>{t('harvests.unitShort.KILOGRAM')}</Text>
           </Text>
 
           {/* Comparison Delta */}
@@ -129,8 +134,12 @@ function SummaryTabInner({
                 { color: comparison.massDiffKg >= 0 ? '#27AE60' : '#E74C3C' },
               ]}
             >
-              {comparison.massDiffKg >= 0 ? `+${comparison.massDiffKg}` : comparison.massDiffKg} кг
-              ({comparison.massDiffPercent >= 0 ? `+${comparison.massDiffPercent}` : comparison.massDiffPercent}%)
+              {comparison.massDiffKg >= 0 ? `+${comparison.massDiffKg}` : comparison.massDiffKg}{' '}
+              {t('harvests.unitShort.KILOGRAM')} (
+              {comparison.massDiffPercent >= 0
+                ? `+${comparison.massDiffPercent}`
+                : comparison.massDiffPercent}
+              %)
             </Text>
           </View>
         </View>
@@ -139,13 +148,16 @@ function SummaryTabInner({
         <View style={[styles.metricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.metricCardHeader}>
             <TrendingUp size={18} color={theme.ac} />
-            <Text style={[styles.metricCardLabel, { color: theme.mu }]}>Врожайність</Text>
+            <Text style={[styles.metricCardLabel, { color: theme.mu }]}>
+              {t('harvests.summary.yield')}
+            </Text>
           </View>
           <Text style={[styles.metricCardValue, { color: theme.tx }]}>
-            {gardenYieldKgPerM2} <Text style={{ fontSize: 16 }}>кг/м²</Text>
+            {gardenYieldKgPerM2}{' '}
+            <Text style={{ fontSize: 16 }}>{t('harvests.summary.kgPerM2')}</Text>
           </Text>
           <Text style={[styles.deltaText, { color: theme.mu }]}>
-            з {totalGardenArea} м² площі
+            {t('harvests.summary.fromArea', { area: totalGardenArea })}
           </Text>
         </View>
       </View>
@@ -153,22 +165,30 @@ function SummaryTabInner({
       {/* Secondary Metrics: Pieces & Liters */}
       <View style={styles.metricsGrid}>
         <View style={[styles.miniMetricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <Text style={[styles.miniMetricLabel, { color: theme.mu }]}>Штучний урожай</Text>
+          <Text style={[styles.miniMetricLabel, { color: theme.mu }]}>
+            {t('harvests.summary.piecesHarvest')}
+          </Text>
           <Text style={[styles.miniMetricValue, { color: theme.tx }]}>
-            {comparison.currentTotalPieces} шт
+            {comparison.currentTotalPieces} {t('harvests.unitShort.PIECE')}
           </Text>
           <Text style={[styles.miniDelta, { color: comparison.piecesDiff >= 0 ? '#27AE60' : '#E74C3C' }]}>
-            {comparison.piecesDiff >= 0 ? `+${comparison.piecesDiff}` : comparison.piecesDiff} шт vs {comparison.previousSeasonYear}
+            {comparison.piecesDiff >= 0 ? `+${comparison.piecesDiff}` : comparison.piecesDiff}{' '}
+            {t('harvests.unitShort.PIECE')}{' '}
+            {t('harvests.summary.vsPrev', { year: comparison.previousSeasonYear })}
           </Text>
         </View>
 
         <View style={[styles.miniMetricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <Text style={[styles.miniMetricLabel, { color: theme.mu }]}>Рідкий урожай</Text>
+          <Text style={[styles.miniMetricLabel, { color: theme.mu }]}>
+            {t('harvests.summary.litersHarvest')}
+          </Text>
           <Text style={[styles.miniMetricValue, { color: theme.tx }]}>
-            {comparison.currentTotalLiters} л
+            {comparison.currentTotalLiters} {t('harvests.unitShort.LITER')}
           </Text>
           <Text style={[styles.miniDelta, { color: comparison.litersDiff >= 0 ? '#27AE60' : '#E74C3C' }]}>
-            {comparison.litersDiff >= 0 ? `+${comparison.litersDiff}` : comparison.litersDiff} л vs {comparison.previousSeasonYear}
+            {comparison.litersDiff >= 0 ? `+${comparison.litersDiff}` : comparison.litersDiff}{' '}
+            {t('harvests.unitShort.LITER')}{' '}
+            {t('harvests.summary.vsPrev', { year: comparison.previousSeasonYear })}
           </Text>
         </View>
       </View>
@@ -182,13 +202,16 @@ function SummaryTabInner({
           <View style={[styles.highlightBox, { backgroundColor: theme.pn, borderColor: '#27AE60' }]}>
             <View style={styles.highlightHeader}>
               <Award size={16} color="#27AE60" />
-              <Text style={[styles.highlightTitle, { color: '#27AE60' }]}>Найкраща грядка</Text>
+              <Text style={[styles.highlightTitle, { color: '#27AE60' }]}>
+                {t('harvests.summary.bestZone')}
+              </Text>
             </View>
             <Text style={[styles.highlightName, { color: theme.tx }]} numberOfLines={1}>
               {comparison.bestZone.name}
             </Text>
             <Text style={[styles.highlightMeta, { color: theme.mu }]}>
-              {comparison.bestZone.yieldKgPerM2} кг/м² ({comparison.bestZone.totalKg} кг)
+              {comparison.bestZone.yieldKgPerM2} {t('harvests.summary.kgPerM2')} (
+              {comparison.bestZone.totalKg} {t('harvests.unitShort.KILOGRAM')})
             </Text>
           </View>
 
@@ -196,13 +219,16 @@ function SummaryTabInner({
             <View style={[styles.highlightBox, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <View style={styles.highlightHeader}>
                 <Layers size={16} color={theme.mu} />
-                <Text style={[styles.highlightTitle, { color: theme.mu }]}>Потребує уваги</Text>
+                <Text style={[styles.highlightTitle, { color: theme.mu }]}>
+                  {t('harvests.summary.needsAttention')}
+                </Text>
               </View>
               <Text style={[styles.highlightName, { color: theme.tx }]} numberOfLines={1}>
                 {comparison.worstZone.name}
               </Text>
               <Text style={[styles.highlightMeta, { color: theme.mu }]}>
-                {comparison.worstZone.yieldKgPerM2} кг/м² ({comparison.worstZone.totalKg} кг)
+                {comparison.worstZone.yieldKgPerM2} {t('harvests.summary.kgPerM2')} (
+                {comparison.worstZone.totalKg} {t('harvests.unitShort.KILOGRAM')})
               </Text>
             </View>
           ) : null}
@@ -212,7 +238,9 @@ function SummaryTabInner({
       {/* Top Crops Breakdown */}
       {comparison.topCrops.length > 0 ? (
         <View style={[styles.sectionCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <Text style={[styles.sectionTitle, { color: theme.tx }]}>Топ-культури сезону {selectedYear}</Text>
+          <Text style={[styles.sectionTitle, { color: theme.tx }]}>
+            {t('harvests.summary.topCrops', { year: selectedYear })}
+          </Text>
           <View style={styles.topCropsList}>
             {comparison.topCrops.map((c, idx) => (
               <Pressable
@@ -226,7 +254,9 @@ function SummaryTabInner({
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.topCropName, { color: theme.tx }]}>{c.name}</Text>
                   <Text style={[styles.topCropSub, { color: theme.mu }]}>
-                    {c.massKg ? `${c.massKg} кг` : `${c.quantity} ${getUnitShortLabel(c.unit)}`}
+                    {c.massKg
+                      ? `${c.massKg} ${t('harvests.unitShort.KILOGRAM')}`
+                      : `${c.quantity} ${getUnitShortLabel(c.unit)}`}
                   </Text>
                 </View>
                 <Text style={[styles.topCropQty, { color: theme.tx }]}>
@@ -240,7 +270,9 @@ function SummaryTabInner({
 
       {/* Zones Yield Table */}
       <View style={[styles.sectionCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-        <Text style={[styles.sectionTitle, { color: theme.tx }]}>Врожайність за зонами (кг/м²)</Text>
+        <Text style={[styles.sectionTitle, { color: theme.tx }]}>
+          {t('harvests.summary.zoneYieldTable')}
+        </Text>
         {zoneYields.map((zy) => (
           <Pressable
             key={zy.zoneId}
@@ -250,15 +282,15 @@ function SummaryTabInner({
             <View style={{ flex: 1 }}>
               <Text style={[styles.zoneYieldName, { color: theme.tx }]}>{zy.zoneName}</Text>
               <Text style={[styles.zoneYieldMeta, { color: theme.mu }]}>
-                Площа: {zy.areaM2} м² · Культур: {zy.cropsCount}
+                {t('harvests.summary.zoneMeta', { area: zy.areaM2, count: zy.cropsCount })}
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={[styles.zoneYieldVal, { color: theme.ac }]}>
-                {zy.yieldKgPerM2} кг/м²
+                {zy.yieldKgPerM2} {t('harvests.summary.kgPerM2')}
               </Text>
               <Text style={[styles.zoneYieldTotal, { color: theme.mu }]}>
-                {zy.totalMassKg} кг
+                {zy.totalMassKg} {t('harvests.unitShort.KILOGRAM')}
               </Text>
             </View>
           </Pressable>

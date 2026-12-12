@@ -18,6 +18,7 @@ import { AlertCircle, AlertTriangle, Calendar, Check, CheckCircle2, Plus, Trash2
 import { createProblemSchema } from '@smart-garden/validation';
 import type { PlantDto, ProblemDto, ProblemSeverity, ProblemStatus } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
 
@@ -26,21 +27,32 @@ interface ProblemsTabProps {
   theme: ThemeTokens;
 }
 
-const SEVERITY_CONFIG: Record<ProblemSeverity, { label: string; color: string; bg: string }> = {
-  LOW: { label: 'Низька', color: '#2563EB', bg: '#DBEAFE' },
-  MEDIUM: { label: 'Середня', color: '#D97706', bg: '#FEF3C7' },
-  HIGH: { label: 'Висока', color: '#EA580C', bg: '#FFEDD5' },
-  CRITICAL: { label: 'Критична', color: '#DC2626', bg: '#FEE2E2' },
+const SEVERITY_CONFIG: Record<ProblemSeverity, { key: TranslationKey; color: string; bg: string }> = {
+  LOW: { key: 'plant.problems.severity.LOW', color: '#2563EB', bg: '#DBEAFE' },
+  MEDIUM: { key: 'plant.problems.severity.MEDIUM', color: '#D97706', bg: '#FEF3C7' },
+  HIGH: { key: 'plant.problems.severity.HIGH', color: '#EA580C', bg: '#FFEDD5' },
+  CRITICAL: { key: 'plant.problems.severity.CRITICAL', color: '#DC2626', bg: '#FEE2E2' },
 };
 
-const STATUS_CONFIG: Record<ProblemStatus, { label: string; color: string }> = {
-  DETECTED: { label: 'Виявлено', color: '#DC2626' },
-  MONITORING: { label: 'Спостереження', color: '#D97706' },
-  TREATING: { label: 'Лікування', color: '#2563EB' },
-  RESOLVED: { label: 'Вирішено', color: '#16A34A' },
+const STATUS_CONFIG: Record<ProblemStatus, { key: TranslationKey; color: string }> = {
+  DETECTED: { key: 'plant.problems.status.DETECTED', color: '#DC2626' },
+  MONITORING: { key: 'plant.problems.status.MONITORING', color: '#D97706' },
+  TREATING: { key: 'plant.problems.status.TREATING', color: '#2563EB' },
+  RESOLVED: { key: 'plant.problems.status.RESOLVED', color: '#16A34A' },
 };
+
+function getSeverityMeta(sev: ProblemSeverity) {
+  const cfg = SEVERITY_CONFIG[sev] ?? SEVERITY_CONFIG.MEDIUM;
+  return { label: translate(cfg.key), color: cfg.color, bg: cfg.bg };
+}
+
+function getProblemStatusMeta(st: ProblemStatus) {
+  const cfg = STATUS_CONFIG[st] ?? STATUS_CONFIG.DETECTED;
+  return { label: translate(cfg.key), color: cfg.color };
+}
 
 function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
+  const { t } = useI18n();
   const plantId = plant.id;
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -80,14 +92,17 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       resetForm();
     },
     onError: (err) => {
-      setServerError(err instanceof ApiClientError ? err.message : 'Не вдалося створити проблему');
+      setServerError(err instanceof ApiClientError ? err.message : t('plant.problems.createErr'));
     },
   });
 
   // Resolve Problem Mutation
   const resolveMutation = useMutation({
     mutationFn: (problemId: string) =>
-      api.updateProblem(problemId, { status: 'RESOLVED', solution: 'Вирішено' }),
+      api.updateProblem(problemId, {
+        status: 'RESOLVED',
+        solution: translate('plant.problems.resolvedSolution'),
+      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['problems', plantId] });
       await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
@@ -95,7 +110,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
-      Alert.alert('Помилка', err instanceof ApiClientError ? err.message : 'Не вдалося оновити статус');
+      Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.problems.updateErr'));
     },
   });
 
@@ -109,7 +124,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
-      Alert.alert('Помилка', err instanceof ApiClientError ? err.message : 'Не вдалося видалити проблему');
+      Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.problems.deleteErr'));
     },
   });
 
@@ -123,7 +138,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       if (plant.zoneId) {
         await queryClient.invalidateQueries({ queryKey: ['bed-layout', plant.zoneId] });
       }
-      Alert.alert('Статус оновлено', 'Статус рослини змінено на «Є проблема».');
+      Alert.alert(t('plant.problems.statusUpdatedTitle'), t('plant.problems.statusUpdatedMsg'));
     },
   });
 
@@ -157,7 +172,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       const errs: Record<string, string> = {};
       for (const issue of validation.error.issues) {
         const field = String(issue.path[0] ?? 'title');
-        errs[field] = issue.message;
+        errs[field] = localizeValidationMessage(issue.message);
       }
       setFormErrors(errs);
       return;
@@ -168,12 +183,12 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
 
   const confirmDelete = (problem: ProblemDto) => {
     Alert.alert(
-      'Видалити запис про проблему?',
-      `Ви впевнені, що хочете видалити «${problem.title}»?`,
+      t('plant.problems.deleteTitle'),
+      t('plant.problems.deleteMsg', { title: problem.title }),
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Видалити',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             void deleteMutation.mutateAsync(problem.id);
@@ -195,10 +210,10 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
           <AlertTriangle size={20} color="#D97706" style={{ marginTop: 2 }} />
           <View style={styles.suggestionContent}>
             <Text style={[styles.suggestionTitle, { color: '#92400E' }]}>
-              Виявлено активні проблеми ({activeProblemsCount})
+              {t('plant.problems.activeTitle', { count: activeProblemsCount })}
             </Text>
             <Text style={[styles.suggestionDesc, { color: '#B45309' }]}>
-              Рекомендовано змінити загальний статус рослини на «Є проблема», щоб це відображалось на схемі та в списку.
+              {t('plant.problems.activeDesc')}
             </Text>
             <Pressable
               disabled={setPlantHasProblemMutation.isPending}
@@ -208,7 +223,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
               {setPlantHasProblemMutation.isPending ? (
                 <ActivityIndicator size="small" color="#ffffff" />
               ) : (
-                <Text style={styles.suggestActionText}>Встановити статус «Є проблема»</Text>
+                <Text style={styles.suggestActionText}>{t('plant.problems.setHasProblemBtn')}</Text>
               )}
             </Pressable>
           </View>
@@ -219,15 +234,17 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       <View style={styles.topBar}>
         <View style={styles.topBarTextWrap}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.sectionTitle, { color: theme.tx }]}>
-            Проблеми та шкідники
+            {t('plant.problems.sectionTitle')}
           </Text>
           <Text maxFontSizeMultiplier={1.3} style={[styles.sectionSubtitle, { color: theme.mu }]}>
-            {activeProblemsCount > 0 ? `${activeProblemsCount} активних` : 'Всі вирішено'}
+            {activeProblemsCount > 0
+              ? t('plant.problems.activeCount', { count: activeProblemsCount })
+              : t('plant.problems.allResolved')}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Зафіксувати проблему"
+          accessibilityLabel={t('plant.problems.addA11y')}
           onPress={() => {
             resetForm();
             setIsModalOpen(true);
@@ -235,7 +252,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
           style={[styles.addBtn, { backgroundColor: theme.danger }]}
         >
           <Plus size={16} color="#ffffff" />
-          <Text style={styles.addBtnText}>Додати</Text>
+          <Text style={styles.addBtnText}>{t('plant.problems.addBtn')}</Text>
         </Pressable>
       </View>
 
@@ -249,14 +266,16 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
         {isLoading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color={theme.danger} />
-            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>Завантаження проблем...</Text>
+            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>
+              {t('plant.problems.loading')}
+            </Text>
           </View>
         ) : problems.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <CheckCircle2 size={40} color={theme.ac} />
-            <Text style={[styles.emptyTitle, { color: theme.tx }]}>Проблем не виявлено</Text>
+            <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('plant.problems.emptyTitle')}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-              Рослина розвивається здорово. Якщо помітите хвороби або шкідників — додайте запис сюди.
+              {t('plant.problems.emptySubtitle')}
             </Text>
             <Pressable
               onPress={() => {
@@ -266,13 +285,13 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
               style={[styles.emptyActionBtn, { backgroundColor: theme.danger }]}
             >
               <Plus size={16} color="#ffffff" />
-              <Text style={styles.addBtnText}>Зафіксувати проблему</Text>
+              <Text style={styles.addBtnText}>{t('plant.problems.emptyAction')}</Text>
             </Pressable>
           </View>
         ) : (
           problems.map((item) => {
-            const sev = SEVERITY_CONFIG[item.severity] ?? SEVERITY_CONFIG.MEDIUM;
-            const st = STATUS_CONFIG[item.status] ?? STATUS_CONFIG.DETECTED;
+            const sev = getSeverityMeta(item.severity);
+            const st = getProblemStatusMeta(item.status);
             const isResolved = item.status === 'RESOLVED';
 
             return (
@@ -322,12 +341,14 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
                     style={[styles.resolveBtn, { backgroundColor: theme.ac3, borderColor: theme.ac }]}
                   >
                     <Check size={16} color={theme.ac} />
-                    <Text style={[styles.resolveBtnText, { color: theme.ac }]}>Позначити як вирішено</Text>
+                    <Text style={[styles.resolveBtnText, { color: theme.ac }]}>
+                      {t('plant.problems.resolveBtn')}
+                    </Text>
                   </Pressable>
                 ) : (
                   <View style={styles.resolvedInfoRow}>
                     <CheckCircle2 size={14} color="#16A34A" />
-                    <Text style={styles.resolvedInfoText}>Проблему усунено</Text>
+                    <Text style={styles.resolvedInfoText}>{t('plant.problems.resolvedBadge')}</Text>
                   </View>
                 )}
               </View>
@@ -341,7 +362,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.tx }]}>Зафіксувати проблему</Text>
+              <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.problems.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>
                 <X size={20} color={theme.mu} />
               </Pressable>
@@ -357,12 +378,12 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
               {/* Title */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: theme.tx }]}>
-                  Назва / симптом <Text style={{ color: theme.danger }}>*</Text>
+                  {t('plant.problems.titleLabel')} <Text style={{ color: theme.danger }}>*</Text>
                 </Text>
                 <TextInput
                   value={title}
                   onChangeText={setTitle}
-                  placeholder="Наприклад: Пожовтіння листя, попелиця"
+                  placeholder={t('plant.problems.titlePlaceholder')}
                   placeholderTextColor={theme.mu}
                   style={[
                     styles.input,
@@ -376,11 +397,13 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
 
               {/* Severity Chips */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Серйозність проблеми</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>
+                  {t('plant.problems.severityLabel')}
+                </Text>
                 <View style={styles.chipsWrap}>
                   {(Object.keys(SEVERITY_CONFIG) as ProblemSeverity[]).map((sKey) => {
                     const isSelected = severity === sKey;
-                    const meta = SEVERITY_CONFIG[sKey];
+                    const meta = getSeverityMeta(sKey);
                     return (
                       <Pressable
                         key={sKey}
@@ -404,7 +427,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
 
               {/* Date */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Дата виявлення</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.problems.dateLabel')}</Text>
                 <Pressable
                   onPress={() => setShowDatePicker(true)}
                   style={[styles.input, styles.dateRowBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
@@ -418,11 +441,11 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
 
               {/* Description */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Опис симптомів та можливі причини</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.problems.descLabel')}</Text>
                 <TextInput
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="Деталі ураження, локалізація..."
+                  placeholder={t('plant.problems.descPlaceholder')}
                   placeholderTextColor={theme.mu}
                   multiline
                   numberOfLines={4}
@@ -446,7 +469,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
               ) : (
                 <>
                   <AlertCircle size={18} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>Зберегти проблему</Text>
+                  <Text style={styles.submitBtnText}>{t('plant.problems.submit')}</Text>
                 </>
               )}
             </Pressable>

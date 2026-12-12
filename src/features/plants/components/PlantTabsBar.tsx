@@ -1,7 +1,8 @@
 import { memo, useRef, useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
-import { PLANT_TABS, type PlantTabKey } from '../lib/plant-helpers';
+import { useI18n } from '@/src/i18n';
+import { getPlantTabs, type PlantTabKey } from '../lib/plant-helpers';
 
 interface PlantTabsBarProps {
   activeTab: PlantTabKey;
@@ -16,6 +17,8 @@ function PlantTabsBarInner({
   counts = {},
   theme,
 }: PlantTabsBarProps) {
+  useI18n();
+  const tabs = getPlantTabs();
   const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
@@ -30,7 +33,7 @@ function PlantTabsBarInner({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {PLANT_TABS.map((tab) => {
+        {tabs.map((tab) => {
           const isActive = activeTab === tab.key;
           const count = counts[tab.key];
 

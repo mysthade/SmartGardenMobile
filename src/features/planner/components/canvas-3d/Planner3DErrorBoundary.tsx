@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AlertTriangle, RotateCcw } from 'lucide-react-native';
+import { translate } from '@/src/i18n';
 
 interface Props {
   children: ReactNode;
@@ -22,7 +23,7 @@ export class Planner3DErrorBoundary extends Component<Props, State> {
   static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
-      errorMessage: error.message || 'Помилка WebGL контексту',
+      errorMessage: error.message || translate('planner.err3d.fallback'),
     };
   }
 
@@ -47,10 +48,10 @@ export class Planner3DErrorBoundary extends Component<Props, State> {
         >
           <AlertTriangle size={48} color="#e74c3c" />
           <Text style={[styles.title, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
-            3D режим недоступний
+            {translate('planner.err3d.title')}
           </Text>
           <Text style={[styles.subtitle, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-            Виникла помилка графічного контексту WebGL. Рекомендуємо використовувати легкий 2.5D режим.
+            {translate('planner.err3d.sub')}
           </Text>
 
           <View style={styles.actionsRow}>
@@ -58,7 +59,7 @@ export class Planner3DErrorBoundary extends Component<Props, State> {
               style={[styles.primaryBtn, { backgroundColor: '#10b981' }]}
               onPress={this.props.onFallbackTo25D}
             >
-              <Text style={styles.btnText}>Перейти в 2.5D</Text>
+              <Text style={styles.btnText}>{translate('planner.err3d.to25D')}</Text>
             </Pressable>
 
             <Pressable
@@ -75,7 +76,7 @@ export class Planner3DErrorBoundary extends Component<Props, State> {
                   { color: isDark ? '#f8fafc' : '#0f172a' },
                 ]}
               >
-                Спробувати знову
+                {translate('planner.err3d.retry')}
               </Text>
             </Pressable>
           </View>

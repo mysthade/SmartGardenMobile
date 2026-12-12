@@ -15,9 +15,10 @@ import * as Haptics from 'expo-haptics';
 import { AlertCircle, Check, ChevronDown, Minus, Plus, Scale, Sparkles, X } from 'lucide-react-native';
 import type { HarvestUnit, PlantDto, ZoneDto } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import {
-  HARVEST_UNIT_OPTIONS,
   getDefaultInitialQuantity,
+  getHarvestUnitOptions,
   getRememberedUnit,
   getStepperStep,
   getUnitShortLabel,
@@ -48,6 +49,7 @@ function QuickHarvestSheetInner({
   onClose,
   onSaveHarvest,
 }: QuickHarvestSheetProps) {
+  const { t, locale } = useI18n();
   const [selectedZoneId, setSelectedZoneId] = useState<string>('');
   const [selectedPlants, setSelectedPlants] = useState<Record<string, { qty: number; unit: HarvestUnit }>>({});
   const [isZonePickerOpen, setIsZonePickerOpen] = useState(false);
@@ -230,6 +232,7 @@ function QuickHarvestSheetInner({
   const hasValidQuantity = Object.values(selectedPlants).some((p) => p.qty > 0);
 
   if (!open) return null;
+  const unitOptions = getHarvestUnitOptions();
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
@@ -247,9 +250,10 @@ function QuickHarvestSheetInner({
                 <Sparkles size={20} color={theme.ac} />
               </View>
               <View>
-                <Text style={[styles.title, { color: theme.tx }]}>Швидкий збір урожаю</Text>
+                <Text style={[styles.title, { color: theme.tx }]}>{t('harvests.quick.title')}</Text>
                 <Text style={[styles.subtitle, { color: theme.mu }]}>
-                  {new Date().toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })} · сьогодні
+                  {new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long' })}
+                  {t('harvests.quick.todaySuffix')}
                 </Text>
               </View>
             </View>
@@ -258,7 +262,7 @@ function QuickHarvestSheetInner({
               style={[styles.closeBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Закрити вікно збору"
+              accessibilityLabel={t('harvests.quick.closeA11y')}
             >
               <X size={18} color={theme.mu} />
             </Pressable>
@@ -267,15 +271,17 @@ function QuickHarvestSheetInner({
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
             {/* Zone Selector */}
             <View style={styles.section}>
-              <Text style={[styles.sectionLabel, { color: theme.mu }]}>Грядка / Зона</Text>
+              <Text style={[styles.sectionLabel, { color: theme.mu }]}>
+                {t('harvests.quick.zoneLabel')}
+              </Text>
               <Pressable
                 style={[styles.zonePickerBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
                 onPress={() => setIsZonePickerOpen((prev) => !prev)}
                 accessibilityRole="button"
-                accessibilityLabel="Змінити грядку"
+                accessibilityLabel={t('harvests.quick.changeZoneA11y')}
               >
                 <Text style={[styles.zonePickerText, { color: theme.tx }]}>
-                  {activeZone ? activeZone.name : 'Оберіть зону'}
+                  {activeZone ? activeZone.name : t('harvests.quick.pickZone')}
                 </Text>
                 <ChevronDown size={18} color={theme.mu} />
               </Pressable>
@@ -313,13 +319,13 @@ function QuickHarvestSheetInner({
             {/* Crop Chips Selection */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: theme.mu }]}>
-                Культури на цій грядці {zonePlants.length > 0 ? `(${zonePlants.length})` : ''}
+                {t('harvests.quick.cropsLabel')} {zonePlants.length > 0 ? `(${zonePlants.length})` : ''}
               </Text>
 
               {zonePlants.length === 0 ? (
                 <View style={[styles.emptyZoneNotice, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
                   <Text style={[styles.emptyZoneText, { color: theme.mu }]}>
-                    У цій зоні ще немає висаджених рослин. Створіть рослину в розділі «Сади».
+                    {t('harvests.quick.noPlants')}
                   </Text>
                 </View>
               ) : (
@@ -342,7 +348,7 @@ function QuickHarvestSheetInner({
                         ]}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: isSelected }}
-                        accessibilityLabel={`Культура ${plant.name}`}
+                        accessibilityLabel={t('harvests.quick.cropA11y', { name: plant.name })}
                       >
                         {hasProblem ? (
                           <AlertCircle size={14} color={isSelected ? '#fff' : '#E74C3C'} style={{ marginRight: 4 }} />
@@ -368,7 +374,7 @@ function QuickHarvestSheetInner({
                                 { color: isSelected ? theme.ac : '#ffffff' },
                               ]}
                             >
-                              Час
+                              {t('harvests.quick.readyBadge')}
                             </Text>
                           </View>
                         ) : null}
@@ -383,7 +389,7 @@ function QuickHarvestSheetInner({
             {selectedCount > 0 ? (
               <View style={styles.section}>
                 <Text style={[styles.sectionLabel, { color: theme.mu }]}>
-                  Кількість для запису ({selectedCount})
+                  {t('harvests.quick.qtyForRecord', { count: selectedCount })}
                 </Text>
 
                 {Object.entries(selectedPlants).map(([plantId, data]) => {
@@ -402,14 +408,14 @@ function QuickHarvestSheetInner({
                           </Text>
                           {plant.variety ? (
                             <Text style={[styles.stepperCropVariety, { color: theme.mu }]}>
-                              сорт: {plant.variety}
+                              {t('harvests.quick.variety', { variety: plant.variety })}
                             </Text>
                           ) : null}
                         </View>
 
                         {/* Unit selector pill */}
                         <View style={styles.unitPillsRow}>
-                          {HARVEST_UNIT_OPTIONS.map((u) => {
+                          {unitOptions.map((u) => {
                             const isCurrent = data.unit === u.value;
                             return (
                               <Pressable
@@ -423,7 +429,7 @@ function QuickHarvestSheetInner({
                                   },
                                 ]}
                                 accessibilityRole="button"
-                                accessibilityLabel={`Одиниця ${u.short}`}
+                                accessibilityLabel={t('harvests.quick.unitA11y', { unit: u.short })}
                               >
                                 <Text
                                   style={[
@@ -445,7 +451,7 @@ function QuickHarvestSheetInner({
                           style={[styles.stepperBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
                           onPress={() => updateQuantity(plantId, -1)}
                           accessibilityRole="button"
-                          accessibilityLabel={`Зменшити кількість для ${plant.name}`}
+                          accessibilityLabel={t('harvests.quick.decA11y', { name: plant.name })}
                           hitSlop={8}
                         >
                           <Minus size={20} color={theme.tx} />
@@ -457,7 +463,7 @@ function QuickHarvestSheetInner({
                             keyboardType="numeric"
                             value={String(data.qty)}
                             onChangeText={(t) => setManualQuantity(plantId, t)}
-                            accessibilityLabel={`Ввести кількість для ${plant.name}`}
+                            accessibilityLabel={t('harvests.quick.inputA11y', { name: plant.name })}
                             selectTextOnFocus
                           />
                           <Text style={[styles.stepperUnitSuffix, { color: theme.mu }]}>
@@ -469,7 +475,7 @@ function QuickHarvestSheetInner({
                           style={[styles.stepperBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
                           onPress={() => updateQuantity(plantId, 1)}
                           accessibilityRole="button"
-                          accessibilityLabel={`Збільшити кількість для ${plant.name}`}
+                          accessibilityLabel={t('harvests.quick.incA11y', { name: plant.name })}
                           hitSlop={8}
                         >
                           <Plus size={20} color={theme.tx} />
@@ -495,7 +501,7 @@ function QuickHarvestSheetInner({
               ]}
               onPress={handleSave}
               accessibilityRole="button"
-              accessibilityLabel="Зберегти збір урожаю"
+              accessibilityLabel={t('harvests.quick.saveA11y')}
             >
               {submitting || loading ? (
                 <ActivityIndicator color="#ffffff" size="small" />
@@ -504,8 +510,8 @@ function QuickHarvestSheetInner({
                   <Scale size={18} color="#ffffff" />
                   <Text style={styles.saveBtnText}>
                     {selectedCount > 1
-                      ? `Записати збір (${selectedCount} культури)`
-                      : 'Записати збір'}
+                      ? t('harvests.quick.saveMany', { count: selectedCount })
+                      : t('harvests.quick.saveOne')}
                   </Text>
                 </>
               )}

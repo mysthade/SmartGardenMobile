@@ -16,12 +16,13 @@ import { Calendar, Check, ChevronDown, Save, X } from 'lucide-react-native';
 import { updatePlantSchema } from '@smart-garden/validation';
 import type { PlantDto, PlantStatus } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { localizeValidationMessage, useI18n } from '@/src/i18n';
 import {
   formatDateToYMD,
   formatDateUkrainian,
+  getPlantStatusOptions,
   getStatusMeta,
   isOverviewDirty,
-  PLANT_STATUS_OPTIONS,
   type PlantFormFields,
 } from '../../lib/plant-helpers';
 
@@ -42,6 +43,7 @@ function OverviewTabInner({
   serverError,
   onDirtyChange,
 }: OverviewTabProps) {
+  const { t } = useI18n();
   const { width } = useWindowDimensions();
   const isWide = width >= 600;
 
@@ -105,7 +107,7 @@ function OverviewTabInner({
       const errs: Record<string, string> = {};
       for (const issue of validation.error.issues) {
         const field = String(issue.path[0] ?? 'form');
-        errs[field] = issue.message;
+        errs[field] = localizeValidationMessage(issue.message);
       }
       setClientErrors(errs);
       return;
@@ -115,6 +117,7 @@ function OverviewTabInner({
   };
 
   const statusMeta = getStatusMeta(status);
+  const statusOptions = getPlantStatusOptions();
 
   return (
     <ScrollView
@@ -137,12 +140,12 @@ function OverviewTabInner({
           {/* Name Field */}
           <View style={styles.fieldGroup}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
-              Назва рослини <Text style={{ color: theme.danger }}>*</Text>
+              {t('plant.overview.nameLabel')} <Text style={{ color: theme.danger }}>*</Text>
             </Text>
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder="Наприклад: Томат Чері"
+              placeholder={t('plant.overview.namePlaceholder')}
               placeholderTextColor={theme.mu}
               style={[
                 styles.input,
@@ -159,12 +162,12 @@ function OverviewTabInner({
           {/* Variety Field */}
           <View style={styles.fieldGroup}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
-              Сорт
+              {t('plant.overview.varietyLabel')}
             </Text>
             <TextInput
               value={variety}
               onChangeText={setVariety}
-              placeholder="Наприклад: Санька, Балконне диво"
+              placeholder={t('plant.overview.varietyPlaceholder')}
               placeholderTextColor={theme.mu}
               style={[
                 styles.input,
@@ -176,7 +179,7 @@ function OverviewTabInner({
           {/* Quantity Field */}
           <View style={styles.fieldGroup}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
-              Кількість (шт.) <Text style={{ color: theme.danger }}>*</Text>
+              {t('plant.overview.qtyLabel')} <Text style={{ color: theme.danger }}>*</Text>
             </Text>
             <View style={styles.qtyControlRow}>
               <Pressable
@@ -218,7 +221,7 @@ function OverviewTabInner({
           {/* Status Field */}
           <View style={styles.fieldGroup}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
-              Статус розвитку
+              {t('plant.overview.statusLabel')}
             </Text>
             <Pressable
               onPress={() => setShowStatusModal(true)}
@@ -239,7 +242,7 @@ function OverviewTabInner({
           {/* Planted Date Field */}
           <View style={styles.fieldGroup}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
-              Дата посадки
+              {t('plant.overview.plantedDateLabel')}
             </Text>
             <View style={styles.datePickerRow}>
               <Pressable
@@ -251,7 +254,7 @@ function OverviewTabInner({
               >
                 <Calendar size={18} color={theme.mu} />
                 <Text style={[styles.dateText, { color: plantedAt ? theme.tx : theme.mu }]}>
-                  {plantedAt ? formatDateUkrainian(plantedAt) : 'Оберіть дату'}
+                  {plantedAt ? formatDateUkrainian(plantedAt) : t('plant.overview.pickDate')}
                 </Text>
               </Pressable>
               {plantedAt ? (
@@ -269,11 +272,11 @@ function OverviewTabInner({
           {/* Culture Readonly */}
           <View style={styles.fieldGroup}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
-              Тип культури
+              {t('plant.overview.cultureLabel')}
             </Text>
             <View style={[styles.readonlyField, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
               <Text style={[styles.readonlyText, { color: theme.mu }]}>
-                {plant.plantType?.name ?? 'Не привʼязано'}
+                {plant.plantType?.name ?? t('plant.overview.cultureUnlinked')}
               </Text>
             </View>
           </View>
@@ -282,12 +285,12 @@ function OverviewTabInner({
         {/* Description Field (Full width) */}
         <View style={[styles.fieldGroup, { marginTop: 12 }]}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
-            Опис / примітки
+            {t('plant.overview.descLabel')}
           </Text>
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="Особливості росту, місце посадки, нотатки..."
+            placeholder={t('plant.overview.descPlaceholder')}
             placeholderTextColor={theme.mu}
             multiline
             numberOfLines={4}
@@ -303,7 +306,7 @@ function OverviewTabInner({
         {/* Save Button */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Зберегти картку"
+          accessibilityLabel={t('plant.overview.saveA11y')}
           disabled={!isDirty || isSaving}
           onPress={handleSave}
           style={[
@@ -323,7 +326,7 @@ function OverviewTabInner({
                   { color: isDirty ? '#ffffff' : theme.mu },
                 ]}
               >
-                {isDirty ? 'Зберегти зміни' : 'Змін немає'}
+                {isDirty ? t('plant.overview.saveChanges') : t('plant.overview.noChanges')}
               </Text>
             </>
           )}
@@ -345,14 +348,16 @@ function OverviewTabInner({
         <Pressable style={styles.modalOverlay} onPress={() => setShowStatusModal(false)}>
           <View style={[styles.statusModalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.statusModalHeader}>
-              <Text style={[styles.statusModalTitle, { color: theme.tx }]}>Оберіть статус рослини</Text>
+              <Text style={[styles.statusModalTitle, { color: theme.tx }]}>
+                {t('plant.overview.statusModalTitle')}
+              </Text>
               <Pressable hitSlop={10} onPress={() => setShowStatusModal(false)}>
                 <X size={20} color={theme.mu} />
               </Pressable>
             </View>
 
             <View style={styles.statusList}>
-              {PLANT_STATUS_OPTIONS.map((item) => {
+              {statusOptions.map((item) => {
                 const isSelected = status === item.value;
                 return (
                   <Pressable

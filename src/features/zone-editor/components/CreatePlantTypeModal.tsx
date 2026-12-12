@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react-native';
 import { createPlantTypeSchema } from '@smart-garden/validation';
 import { api, newIdempotencyKey } from '@/src/lib/api';
-import { PLANT_CATEGORY_LABEL } from '@/src/lib/zone-labels';
+import { PLANT_CATEGORY_LABEL, plantCategoryLabel } from '@/src/lib/zone-labels';
+import { localizeValidationMessage, useI18n } from '@/src/i18n';
 import type { CatalogTheme } from './PlantCatalogSheet';
 import { formatApiError } from '@/src/lib/api-errors';
 
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [category, setCategory] = useState('OTHER');
@@ -29,23 +31,23 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
       setError(null);
       onClose();
     },
-    onError: (err) => setError(formatApiError(err, 'Не вдалося створити тип')),
+    onError: (err) => setError(formatApiError(err, t('zoneEditor.createType.err'))),
   });
 
-  const categories = Object.entries(PLANT_CATEGORY_LABEL);
+  const categories = Object.keys(PLANT_CATEGORY_LABEL);
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.tx }]}>Власний тип рослини</Text>
+          <Text style={[styles.title, { color: theme.tx }]}>{t('zoneEditor.createType.title')}</Text>
           <Pressable hitSlop={10} onPress={onClose}>
             <X size={20} color={theme.mu} />
           </Pressable>
         </View>
 
-        <Text style={[styles.label, { color: theme.mu }]}>Назва *</Text>
+        <Text style={[styles.label, { color: theme.mu }]}>{t('zoneEditor.createType.nameLabel')}</Text>
         <TextInput
           style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
           value={name}
@@ -53,13 +55,15 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
             setName(v);
             setError(null);
           }}
-          placeholder="напр. Перець болгарський"
+          placeholder={t('zoneEditor.createType.namePlaceholder')}
           placeholderTextColor={theme.mu}
         />
 
-        <Text style={[styles.label, { color: theme.mu }]}>Категорія</Text>
+        <Text style={[styles.label, { color: theme.mu }]}>
+          {t('zoneEditor.createType.categoryLabel')}
+        </Text>
         <View style={styles.chips}>
-          {categories.map(([value, label]) => (
+          {categories.map((value) => (
             <Pressable
               key={value}
               onPress={() => setCategory(value)}
@@ -72,7 +76,7 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
               ]}
             >
               <Text style={[styles.chipText, { color: category === value ? '#fff' : theme.tx }]}>
-                {label}
+                {plantCategoryLabel(value)}
               </Text>
             </Pressable>
           ))}
@@ -85,7 +89,7 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
           onPress={() => {
             const parsed = createPlantTypeSchema.safeParse({ name: name.trim(), category });
             if (!parsed.success) {
-              setError(parsed.error.issues.map((i) => i.message).join('\n'));
+              setError(parsed.error.issues.map((i) => localizeValidationMessage(i.message)).join('\n'));
               return;
             }
             mutation.mutate();
@@ -95,7 +99,7 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
           {mutation.isPending ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.submitText}>Створити тип</Text>
+            <Text style={styles.submitText}>{t('zoneEditor.createType.submit')}</Text>
           )}
         </Pressable>
       </View>

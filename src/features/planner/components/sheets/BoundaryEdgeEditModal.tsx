@@ -22,6 +22,7 @@ import {
   hasPolygonSelfIntersections,
   moveEdgeEndpoint,
 } from '@smart-garden/validation';
+import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
 interface BoundaryEdgeEditModalProps {
@@ -37,6 +38,7 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
   onClose,
   isDark,
 }: BoundaryEdgeEditModalProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const plan = useGardenPlannerStore((s) => s.plan);
   const moveBoundaryVertex = useGardenPlannerStore((s) => s.moveBoundaryVertex);
@@ -79,11 +81,11 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
     const angNum = parseFloat(angleDeg.replace(',', '.'));
 
     if (isNaN(lenNum) || lenNum <= 0.2 || lenNum > 1000) {
-      setErrorMessage('Введіть коректну довжину ребра (від 0.20 до 1000 метрів)');
+      setErrorMessage(t('planner.edgeEdit.lengthErr'));
       return;
     }
     if (isNaN(angNum)) {
-      setErrorMessage('Введіть коректний кут у градусах');
+      setErrorMessage(t('planner.edgeEdit.angleErr'));
       return;
     }
 
@@ -93,7 +95,7 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
     // Test for self-intersections
     const candidateBoundary = boundary.map((p, idx) => (idx === p2Index ? newEndpoint : p));
     if (hasPolygonSelfIntersections(candidateBoundary)) {
-      setErrorMessage('Увага: така довжина або кут призводить до самоперетину контуру ділянки!');
+      setErrorMessage(t('planner.edgeEdit.selfIntersectErr'));
       return;
     }
 
@@ -108,7 +110,7 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
 
   const handleDeleteVertex = () => {
     if (n <= 3) {
-      Alert.alert('Помилка', 'Контур ділянки повинен мати щонайменше 3 вершини');
+      Alert.alert(t('common.error'), t('planner.edgeEdit.minVerticesErr'));
       return;
     }
     deleteBoundaryVertex(p2Index);
@@ -124,10 +126,10 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
           <View style={[styles.header, { borderBottomColor: border }]}>
             <View>
               <Text style={[styles.title, { color: text }]}>
-                Ребро #{validIndex + 1} (вершини {validIndex + 1} → {p2Index + 1})
+                {t('planner.edgeEdit.title', { edge: validIndex + 1, from: validIndex + 1, to: p2Index + 1 })}
               </Text>
               <Text style={[styles.subtitle, { color: muted }]}>
-                Точне налаштування довжини та кута нахилу сторони
+                {t('planner.edgeEdit.subtitle')}
               </Text>
             </View>
             <Pressable style={[styles.closeBtn, { backgroundColor: cardBg }]} onPress={onClose}>
@@ -138,7 +140,7 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             {/* Length field */}
             <View style={styles.inputSection}>
-              <Text style={[styles.label, { color: muted }]}>Точна довжина сторони (метри)</Text>
+              <Text style={[styles.label, { color: muted }]}>{t('planner.edgeEdit.lengthLabel')}</Text>
               <View style={[styles.inputBox, { backgroundColor: cardBg, borderColor: border }]}>
                 <TextInput
                   style={[styles.input, { color: text }]}
@@ -151,13 +153,13 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
                   placeholder="24.50"
                   placeholderTextColor={muted}
                 />
-                <Text style={[styles.inputUnit, { color: muted }]}>м</Text>
+                <Text style={[styles.inputUnit, { color: muted }]}>{t('planner.unit.m')}</Text>
               </View>
             </View>
 
             {/* Angle field */}
             <View style={styles.inputSection}>
-              <Text style={[styles.label, { color: muted }]}>Кут нахилу сторони (градуси)</Text>
+              <Text style={[styles.label, { color: muted }]}>{t('planner.edgeEdit.angleLabel')}</Text>
               <View style={[styles.inputBox, { backgroundColor: cardBg, borderColor: border }]}>
                 <TextInput
                   style={[styles.input, { color: text }]}
@@ -175,7 +177,7 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
             </View>
 
             {/* Quick Orthogonal Buttons */}
-            <Text style={[styles.sublabel, { color: muted }]}>Ортогональні кути (90°)</Text>
+            <Text style={[styles.sublabel, { color: muted }]}>{t('planner.edgeEdit.orthoLabel')}</Text>
             <View style={styles.orthoRow}>
               {[0, 90, 180, 270].map((deg) => (
                 <Pressable
@@ -212,7 +214,7 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
             {/* Actions */}
             <Pressable style={styles.applyBtn} onPress={handleApply}>
               <Check size={18} color="#ffffff" style={{ marginRight: 6 }} />
-              <Text style={styles.applyBtnText}>Застосувати розміри</Text>
+              <Text style={styles.applyBtnText}>{t('planner.edgeEdit.applyBtn')}</Text>
             </Pressable>
 
             {n > 3 && (
@@ -221,7 +223,9 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
                 onPress={handleDeleteVertex}
               >
                 <Trash2 size={16} color="#ef4444" style={{ marginRight: 6 }} />
-                <Text style={styles.deleteBtnText}>Видалити вершину #{p2Index + 1}</Text>
+                <Text style={styles.deleteBtnText}>
+                  {t('planner.edgeEdit.deleteVertexBtn', { idx: p2Index + 1 })}
+                </Text>
               </Pressable>
             )}
           </ScrollView>

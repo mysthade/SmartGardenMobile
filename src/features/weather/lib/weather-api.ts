@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translate } from '@/src/i18n';
 import type {
   WeatherData,
   ResolvedLocation,
@@ -109,14 +110,14 @@ export async function fetchOpenMeteoForecast(
     const res = await fetch(url, { signal: activeSignal });
 
     if (!res.ok) {
-      throw new Error(`Помилка сервера погоди (${res.status})`);
+      throw new Error(translate('weather.api.serverError', { status: res.status }));
     }
 
     const rawJson = await res.json();
     const parseResult = OpenMeteoForecastResponseSchema.safeParse(rawJson);
 
     if (!parseResult.success) {
-      throw new Error('Отримано некоректний формат метеоданих');
+      throw new Error(translate('weather.api.invalidFormat'));
     }
 
     const data = parseResult.data;

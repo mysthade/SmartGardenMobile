@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useI18n } from '../../../../i18n';
 
 type Theme = {
   pn: string;
@@ -47,6 +48,7 @@ function AddGardenModalInner({
   onSubmit,
   onClose,
 }: AddGardenModalProps) {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (
@@ -54,37 +56,45 @@ function AddGardenModalInner({
       <View style={styles.modalOverlay}>
         <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: theme.tx }]}>Створити новий сад</Text>
+            <Text style={[styles.modalTitle, { color: theme.tx }]}>
+              {t('gardens.modal.addGarden.title')}
+            </Text>
             <Pressable hitSlop={10} onPress={onClose}>
               <X size={20} color={theme.mu} />
             </Pressable>
           </View>
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Назва саду *</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.addGarden.nameLabel')}
+          </Text>
           <TextInput
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={name}
             onChangeText={onChangeName}
-            placeholder="напр. Дача у Вишгороді"
+            placeholder={t('gardens.modal.addGarden.namePlaceholder')}
             placeholderTextColor={theme.mu}
           />
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Локація / місто</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.addGarden.locationLabel')}
+          </Text>
           <TextInput
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={location}
             onChangeText={onChangeLocation}
-            placeholder="напр. Київська область"
+            placeholder={t('gardens.modal.addGarden.locationPlaceholder')}
             placeholderTextColor={theme.mu}
           />
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Загальна площа (м²)</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.addGarden.areaLabel')}
+          </Text>
           <TextInput
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={area}
             onChangeText={onChangeArea}
             keyboardType="numeric"
-            placeholder="напр. 600"
+            placeholder={t('gardens.modal.addGarden.areaPlaceholder')}
             placeholderTextColor={theme.mu}
           />
 
@@ -96,7 +106,7 @@ function AddGardenModalInner({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.submitModalBtnText}>Створити сад</Text>
+              <Text style={styles.submitModalBtnText}>{t('gardens.modal.addGarden.submit')}</Text>
             )}
           </Pressable>
         </View>

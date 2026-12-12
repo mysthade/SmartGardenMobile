@@ -11,12 +11,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
+import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { ArrowLeft, CheckCircle2, ShieldAlert } from 'lucide-react-native';
 
 export default function ProblemsScreen() {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
   const plantsQuery = useQuery({
@@ -46,7 +48,7 @@ export default function ProblemsScreen() {
         >
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>Проблеми та шкідники</Text>
+        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('problems.title')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -71,7 +73,7 @@ export default function ProblemsScreen() {
           ) : (plantsQuery.isError && !plantsQuery.data) || (problemsQuery.isError && !problemsQuery.data) ? (
             <QueryErrorCard
               error={problemsQuery.error ?? plantsQuery.error}
-              fallbackMessage="Не вдалося завантажити список проблем"
+              fallbackMessage={t('problems.loadError')}
               onRetry={() => {
                 void plantsQuery.refetch();
                 if (plantId) void problemsQuery.refetch();
@@ -81,10 +83,10 @@ export default function ProblemsScreen() {
             <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <CheckCircle2 size={40} color={theme.ac} />
               <Text style={[styles.emptyTitle, { color: theme.tx }]}>
-                Шкідників або хвороб не виявлено!
+                {t('problems.emptyTitle')}
               </Text>
               <Text style={[styles.muted, { color: theme.mu }]}>
-                Ваш сад у безпеці. Якщо помітите пожовтіння листя чи паразитів — зафіксуйте їх тут.
+                {t('problems.emptyHint')}
               </Text>
             </View>
           )
@@ -117,7 +119,7 @@ export default function ProblemsScreen() {
                       { color: isResolved ? theme.ac : '#D35400' },
                     ]}
                   >
-                    {isResolved ? 'Вирішено' : 'Активна'}
+                    {isResolved ? t('problems.statusResolved') : t('problems.statusActive')}
                   </Text>
                 </View>
               </View>

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react-native';
 import type { PlanObjectLayer } from '@smart-garden/types';
+import { useI18n, type TranslationKey } from '../../../../i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 import type { CanvasPlanObject } from '../../types';
 
@@ -35,13 +36,13 @@ interface ObjectListModalProps {
 
 type CategoryFilter = 'ALL' | PlanObjectLayer;
 
-const CATEGORIES: Array<{ key: CategoryFilter; label: string }> = [
-  { key: 'ALL', label: 'Усі' },
-  { key: 'BUILDINGS', label: 'Будівлі' },
-  { key: 'PLANTS', label: 'Рослини' },
-  { key: 'PATHS', label: 'Доріжки' },
-  { key: 'UTILITIES', label: 'Комунікації' },
-  { key: 'OTHER', label: 'Інше' },
+const CATEGORY_KEYS: Array<{ key: CategoryFilter; labelKey: TranslationKey }> = [
+  { key: 'ALL', labelKey: 'planner.objectList.catAll' },
+  { key: 'BUILDINGS', labelKey: 'planner.objectList.catBuildings' },
+  { key: 'PLANTS', labelKey: 'planner.objectList.catPlants' },
+  { key: 'PATHS', labelKey: 'planner.objectList.catPaths' },
+  { key: 'UTILITIES', labelKey: 'planner.objectList.catUtilities' },
+  { key: 'OTHER', labelKey: 'planner.objectList.catOther' },
 ];
 
 export const ObjectListModal = React.memo(function ObjectListModal({
@@ -51,6 +52,7 @@ export const ObjectListModal = React.memo(function ObjectListModal({
   onFitToScreen,
   isDark,
 }: ObjectListModalProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('ALL');
@@ -110,9 +112,11 @@ export const ObjectListModal = React.memo(function ObjectListModal({
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: border }]}>
             <View>
-              <Text style={[styles.title, { color: text }]}>Список обʼєктів</Text>
+              <Text style={[styles.title, { color: text }]}>{t('planner.objectList.title')}</Text>
               <Text style={[styles.subtitle, { color: muted }]}>
-                Всього на плані: {totalCount} {totalCount === 1 ? 'обʼєкт' : 'обʼєктів'}
+                {totalCount === 1
+                  ? t('planner.objectList.totalOne')
+                  : t('planner.objectList.totalMany', { count: totalCount })}
               </Text>
             </View>
             <View style={styles.headerRight}>
@@ -123,16 +127,16 @@ export const ObjectListModal = React.memo(function ObjectListModal({
                   onClose();
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Показати всі об'єкти"
+                accessibilityLabel={t('planner.objectList.fitA11y')}
               >
                 <Maximize2 size={15} color={muted} />
-                <Text style={[styles.fitBtnText, { color: text }]}>Показати все</Text>
+                <Text style={[styles.fitBtnText, { color: text }]}>{t('planner.objectList.fitBtn')}</Text>
               </Pressable>
               <Pressable
                 style={[styles.closeBtn, { backgroundColor: cardBg }]}
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel="Закрити"
+                accessibilityLabel={t('common.close')}
               >
                 <X size={18} color={text} />
               </Pressable>
@@ -145,7 +149,7 @@ export const ObjectListModal = React.memo(function ObjectListModal({
               <Search size={16} color={muted} style={{ marginRight: 8 }} />
               <TextInput
                 style={[styles.searchInput, { color: text }]}
-                placeholder="Пошук за назвою або типом..."
+                placeholder={t('planner.objectList.searchPlaceholder')}
                 placeholderTextColor={muted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -161,7 +165,7 @@ export const ObjectListModal = React.memo(function ObjectListModal({
             style={styles.categoryScroll}
             contentContainerStyle={styles.categoryContent}
           >
-            {CATEGORIES.map((cat) => {
+            {CATEGORY_KEYS.map((cat) => {
               const isSelected = activeCategory === cat.key;
               return (
                 <Pressable
@@ -185,7 +189,7 @@ export const ObjectListModal = React.memo(function ObjectListModal({
                       { color: isSelected ? '#ffffff' : text, fontWeight: isSelected ? '700' : '500' },
                     ]}
                   >
-                    {cat.label}
+                    {t(cat.labelKey)}
                   </Text>
                 </Pressable>
               );
@@ -196,7 +200,7 @@ export const ObjectListModal = React.memo(function ObjectListModal({
           <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: 20 }}>
             {filteredList.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Text style={[styles.emptyText, { color: muted }]}>Обʼєктів не знайдено</Text>
+                <Text style={[styles.emptyText, { color: muted }]}>{t('planner.objectList.empty')}</Text>
               </View>
             ) : (
               filteredList.map((obj) => {
@@ -239,7 +243,7 @@ export const ObjectListModal = React.memo(function ObjectListModal({
                         <View style={styles.warningBadge}>
                           <AlertTriangle size={13} color="#ef4444" />
                           <Text style={styles.warningText}>
-                            {obj.hasCollision ? 'Перетин' : 'За межами'}
+                            {obj.hasCollision ? t('planner.objectList.collision') : t('planner.objectList.outOfBounds')}
                           </Text>
                         </View>
                       )}
@@ -247,10 +251,16 @@ export const ObjectListModal = React.memo(function ObjectListModal({
 
                     <View style={styles.itemDetailsRow}>
                       <Text style={[styles.itemDetailText, { color: muted }]}>
-                        Розмір: {(obj.widthCm / 100).toFixed(2)} × {(obj.heightCm / 100).toFixed(2)} м
+                        {t('planner.objectList.size', {
+                          w: (obj.widthCm / 100).toFixed(2),
+                          h: (obj.heightCm / 100).toFixed(2),
+                        })}
                       </Text>
                       <Text style={[styles.itemDetailText, { color: muted }]}>
-                        X: {(obj.xCm / 100).toFixed(2)} м • Y: {(obj.yCm / 100).toFixed(2)} м
+                        {t('planner.objectList.coords', {
+                          x: (obj.xCm / 100).toFixed(2),
+                          y: (obj.yCm / 100).toFixed(2),
+                        })}
                       </Text>
                     </View>
                   </Pressable>

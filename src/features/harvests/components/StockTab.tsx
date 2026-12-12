@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { ArrowUpDown, Box, Minus, Search, ShieldCheck } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import { getUnitShortLabel } from '../lib/harvest-defaults';
 import type { CropStockBalance } from '../types';
 
@@ -21,6 +22,7 @@ interface StockTabProps {
 type SortMode = 'QUANTITY' | 'DATE' | 'NAME';
 
 function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
+  const { t, locale } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('QUANTITY');
 
@@ -56,7 +58,7 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Пошук у запасах..."
+            placeholder={t('harvests.stock.searchPlaceholder')}
             placeholderTextColor={theme.mu}
             style={[styles.searchInput, { color: theme.tx }]}
           />
@@ -72,11 +74,15 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
             });
           }}
           accessibilityRole="button"
-          accessibilityLabel="Змінити сортування"
+          accessibilityLabel={t('harvests.stock.sortA11y')}
         >
           <ArrowUpDown size={16} color={theme.ac} />
           <Text style={[styles.sortBtnText, { color: theme.tx }]}>
-            {sortMode === 'QUANTITY' ? 'За кількістю' : sortMode === 'DATE' ? 'За датою' : 'За назвою'}
+            {sortMode === 'QUANTITY'
+              ? t('harvests.stock.sortQuantity')
+              : sortMode === 'DATE'
+                ? t('harvests.stock.sortDate')
+                : t('harvests.stock.sortName')}
           </Text>
         </Pressable>
       </View>
@@ -85,7 +91,7 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
       <View style={[styles.noticeBadge, { backgroundColor: theme.name === 'dark' ? '#17251c' : '#eaf6ee', borderColor: theme.bd }]}>
         <ShieldCheck size={16} color={theme.ac} />
         <Text style={[styles.noticeText, { color: theme.tx }]}>
-          Облік запасів (зібрано − використано). Списання синхронізуються лише на цьому пристрої.
+          {t('harvests.stock.notice')}
         </Text>
       </View>
 
@@ -99,12 +105,12 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
           <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <Box size={40} color={theme.mu} />
             <Text style={[styles.emptyTitle, { color: theme.tx }]}>
-              {searchQuery ? 'За вашим запитом нічого не знайдено' : 'Запасів ще немає'}
+              {searchQuery ? t('harvests.stock.emptySearchTitle') : t('harvests.stock.emptyTitle')}
             </Text>
             <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
               {searchQuery
-                ? 'Спробуйте змінити пошукове слово'
-                : 'Запишіть перший урожай через «+ Збір», щоб сформувати склад.'}
+                ? t('harvests.stock.emptySearchSub')
+                : t('harvests.stock.emptySub')}
             </Text>
           </View>
         }
@@ -120,9 +126,13 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
                 <View style={styles.cardHeaderLeft}>
                   <Text style={[styles.cropName, { color: theme.tx }]}>{item.plantName}</Text>
                   <Text style={[styles.cropMeta, { color: theme.mu }]}>
-                    {item.zoneNames.length > 0 ? item.zoneNames.join(', ') : 'Усі грядки'}
+                    {item.zoneNames.length > 0
+                      ? item.zoneNames.join(', ')
+                      : t('harvests.stock.allZones')}
                     {item.lastHarvestDate
-                      ? ` · Збір: ${new Date(item.lastHarvestDate).toLocaleDateString('uk-UA')}`
+                      ? t('harvests.stock.harvestDatePrefix', {
+                          date: new Date(item.lastHarvestDate).toLocaleDateString(locale),
+                        })
                       : ''}
                   </Text>
                 </View>
@@ -139,17 +149,19 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
                   ]}
                   onPress={() => onOpenUsage(item)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Списати запас ${item.plantName}`}
+                  accessibilityLabel={t('harvests.stock.useA11y', { name: item.plantName })}
                 >
                   <Minus size={16} color="#ffffff" />
-                  <Text style={styles.quickUseBtnText}>Списати</Text>
+                  <Text style={styles.quickUseBtnText}>{t('harvests.stock.useBtn')}</Text>
                 </Pressable>
               </View>
 
               {/* Balances Row */}
               <View style={styles.metricsRow}>
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, { color: theme.mu }]}>Зібрано</Text>
+                  <Text style={[styles.metricLabel, { color: theme.mu }]}>
+                    {t('harvests.stock.harvested')}
+                  </Text>
                   <Text style={[styles.metricVal, { color: theme.tx }]}>
                     {item.totalHarvested} {unitShort}
                   </Text>
@@ -158,7 +170,9 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
                 <View style={styles.metricDivider} />
 
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, { color: theme.mu }]}>Використано</Text>
+                  <Text style={[styles.metricLabel, { color: theme.mu }]}>
+                    {t('harvests.stock.used')}
+                  </Text>
                   <Text style={[styles.metricVal, { color: '#E67E22' }]}>
                     {item.totalUsed} {unitShort}
                   </Text>
@@ -167,7 +181,9 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
                 <View style={styles.metricDivider} />
 
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, { color: theme.mu }]}>Залишилось</Text>
+                  <Text style={[styles.metricLabel, { color: theme.mu }]}>
+                    {t('harvests.stock.remaining')}
+                  </Text>
                   <Text style={[styles.metricVal, { color: item.remaining > 0 ? theme.ac : '#E74C3C' }]}>
                     {item.remaining} {unitShort}
                   </Text>
@@ -193,7 +209,7 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
                   />
                 </View>
                 <Text style={[styles.progressText, { color: theme.mu }]}>
-                  {percentRemaining}% запасу в наявності
+                  {t('harvests.stock.percentInStock', { percent: percentRemaining })}
                 </Text>
               </View>
             </View>

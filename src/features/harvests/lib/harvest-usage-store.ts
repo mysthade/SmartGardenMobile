@@ -1,8 +1,17 @@
 import * as SecureStore from 'expo-secure-store';
+import { translate, type TranslationKey } from '../../../i18n';
 import type { HarvestStockUsage, StockUsageReason, CropStockBalance } from '../types';
 import type { HarvestDto, PlantDto } from '@smart-garden/types';
 
 const STOCK_USAGE_STORAGE_KEY = 'sg_harvest_stock_usage_v1';
+
+const STOCK_USAGE_REASON_KEYS: Record<StockUsageReason, TranslationKey> = {
+  EATEN: 'harvests.stock.reason.EATEN',
+  PRESERVED: 'harvests.stock.reason.PRESERVED',
+  SOLD: 'harvests.stock.reason.SOLD',
+  GIVEN: 'harvests.stock.reason.GIVEN',
+  SPOILED: 'harvests.stock.reason.SPOILED',
+};
 
 export const STOCK_USAGE_REASONS: Array<{ value: StockUsageReason; label: string; icon: string; color: string }> = [
   { value: 'EATEN', label: "З'їли", icon: '🍽️', color: '#27AE60' },
@@ -12,9 +21,16 @@ export const STOCK_USAGE_REASONS: Array<{ value: StockUsageReason; label: string
   { value: 'SPOILED', label: 'Зіпсувалось', icon: '🗑️', color: '#E74C3C' },
 ];
 
+export function getStockUsageReasons() {
+  return STOCK_USAGE_REASONS.map((r) => ({
+    ...r,
+    label: translate(STOCK_USAGE_REASON_KEYS[r.value]),
+  }));
+}
+
 export function getUsageReasonLabel(reason: StockUsageReason): string {
-  const found = STOCK_USAGE_REASONS.find((r) => r.value === reason);
-  return found?.label ?? reason;
+  const key = STOCK_USAGE_REASON_KEYS[reason];
+  return key ? translate(key) : reason;
 }
 
 let memoryUsages: HarvestStockUsage[] = [];
@@ -79,7 +95,7 @@ export const harvestUsageStore = {
 
     for (const h of harvests) {
       const plant = plantMap.get(h.plantId);
-      const cropName = h.plantName ?? plant?.name ?? 'Невідома культура';
+      const cropName = h.plantName ?? plant?.name ?? translate('harvests.stock.unknownCrop');
       const unit = h.unit;
       const key = `${cropName.trim().toLowerCase()}__${unit}`;
       const qty = Number(h.quantity) || 0;

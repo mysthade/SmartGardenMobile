@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useI18n } from '../../../../i18n';
 
 type Theme = {
   pn: string;
@@ -46,6 +47,7 @@ function HarvestModalInner({
   onSubmit,
   onClose,
 }: HarvestModalProps) {
+  const { t } = useI18n();
   if (!plant) return null;
 
   return (
@@ -54,30 +56,34 @@ function HarvestModalInner({
         <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>
-              Зафіксувати урожай: {plant.name}
+              {t('gardens.modal.harvest.title', { name: plant.name })}
             </Text>
             <Pressable hitSlop={10} onPress={onClose}>
               <X size={20} color={theme.mu} />
             </Pressable>
           </View>
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Кількість *</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.harvest.qtyLabel')}
+          </Text>
           <TextInput
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={qty}
             onChangeText={onChangeQty}
             keyboardType="numeric"
-            placeholder="напр. 5"
+            placeholder={t('gardens.modal.harvest.qtyPlaceholder')}
             placeholderTextColor={theme.mu}
           />
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Одиниця виміру</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.harvest.unitLabel')}
+          </Text>
           <View style={styles.statusChipsRow}>
             {(
               [
-                { val: 'PIECE', label: 'Штук' },
-                { val: 'GRAM', label: 'Грам' },
-                { val: 'LITER', label: 'Літрів' },
+                { val: 'PIECE', label: t('gardens.modal.harvest.unitPiece') },
+                { val: 'GRAM', label: t('gardens.modal.harvest.unitGram') },
+                { val: 'LITER', label: t('gardens.modal.harvest.unitLiter') },
               ] as const
             ).map((u) => (
               <Pressable
@@ -104,12 +110,14 @@ function HarvestModalInner({
             ))}
           </View>
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Нотатка про якість</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.harvest.notesLabel')}
+          </Text>
           <TextInput
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={notes}
             onChangeText={onChangeNotes}
-            placeholder="Стиглі, солодкі плоди"
+            placeholder={t('gardens.modal.harvest.notesPlaceholder')}
             placeholderTextColor={theme.mu}
           />
 
@@ -124,7 +132,7 @@ function HarvestModalInner({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.submitModalBtnText}>Зберегти запис урожаю</Text>
+              <Text style={styles.submitModalBtnText}>{t('gardens.modal.harvest.submit')}</Text>
             )}
           </Pressable>
         </View>

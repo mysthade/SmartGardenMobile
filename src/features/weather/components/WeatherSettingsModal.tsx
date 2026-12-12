@@ -18,6 +18,7 @@ import {
   Droplets,
   Bell,
 } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { useWeatherStore } from '../lib/weather-store';
 import { resolveIpLocation } from '../lib/location';
@@ -30,6 +31,7 @@ interface WeatherSettingsModalProps {
 
 export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const { settings, updateSettings, setCurrentIpLocation } = useWeatherStore();
 
   const [isRefreshingIp, setIsRefreshingIp] = useState(false);
@@ -46,12 +48,14 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
       const loc = await resolveIpLocation(true);
       if (loc) {
         setCurrentIpLocation(loc);
-        setIpRefreshMsg(`Успішно: ${loc.name}, ${loc.country}`);
+        setIpRefreshMsg(
+          t('weather.settings.refreshIpOk', { name: loc.name, country: loc.country }),
+        );
       } else {
-        setIpRefreshMsg('Не вдалося визначити місце за IP');
+        setIpRefreshMsg(t('weather.settings.refreshIpFail'));
       }
     } catch {
-      setIpRefreshMsg('Помилка оновлення IP');
+      setIpRefreshMsg(t('weather.settings.refreshIpError'));
     } finally {
       setIsRefreshingIp(false);
     }
@@ -80,13 +84,13 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
           {/* Header */}
           <View style={styles.header}>
             <Text style={[styles.headerTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-              Налаштування погоди
+              {t('weather.settings.title')}
             </Text>
             <Pressable
               style={[styles.closeButton, { backgroundColor: theme.pn }]}
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Закрити"
+              accessibilityLabel={t('common.close')}
             >
               <X size={20} color={theme.tx} />
             </Pressable>
@@ -98,10 +102,10 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
                   <Text style={[styles.rowTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                    Визначати місце за IP
+                    {t('weather.settings.autoIpTitle')}
                   </Text>
                   <Text style={[styles.rowSubtitle, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                    Автоматично визначає населений пункт при запуску або зміні мережі
+                    {t('weather.settings.autoIpDesc')}
                   </Text>
                 </View>
                 <Switch
@@ -115,7 +119,7 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
               <View style={[styles.privacyBox, { backgroundColor: theme.name === 'dark' ? '#14251f' : '#eaf6ee' }]}>
                 <ShieldCheck size={16} color={theme.ac} />
                 <Text style={[styles.privacyText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                  Приватність: передається виключно IP-адреса запиту для прогнозу. Жодні ідентифікатори не зберігаються.
+                  {t('weather.settings.privacy')}
                 </Text>
               </View>
 
@@ -130,7 +134,7 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
                   <>
                     <RefreshCw size={14} color={theme.ac} />
                     <Text style={[styles.refreshIpText, { color: theme.ac }]} maxFontSizeMultiplier={1.3}>
-                      Оновити визначення за IP зараз
+                      {t('weather.settings.refreshIpBtn')}
                     </Text>
                   </>
                 )}
@@ -146,14 +150,16 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
             {/* Units Section */}
             <View style={[styles.sectionCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <Text style={[styles.sectionHeading, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                Одиниці вимірювання
+                {t('weather.settings.unitsTitle')}
               </Text>
 
               {/* Temperature */}
               <View style={styles.unitRow}>
                 <View style={styles.unitLabelCol}>
                   <Thermometer size={16} color={theme.ac} />
-                  <Text style={[styles.unitLabel, { color: theme.tx }]}>Температура:</Text>
+                  <Text style={[styles.unitLabel, { color: theme.tx }]}>
+                    {t('weather.settings.tempLabel')}
+                  </Text>
                 </View>
                 <View style={styles.segmentedWrap}>
                   <Pressable
@@ -195,12 +201,19 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
               <View style={styles.unitRow}>
                 <View style={styles.unitLabelCol}>
                   <Wind size={16} color={theme.ac} />
-                  <Text style={[styles.unitLabel, { color: theme.tx }]}>Вітер:</Text>
+                  <Text style={[styles.unitLabel, { color: theme.tx }]}>
+                    {t('weather.settings.windLabel')}
+                  </Text>
                 </View>
                 <View style={styles.segmentedWrap}>
                   {(['ms', 'kmh', 'mph'] as WindUnit[]).map((u) => {
                     const isSelected = settings.windUnit === u;
-                    const label = u === 'ms' ? 'м/с' : u === 'kmh' ? 'км/г' : 'mph';
+                    const label =
+                      u === 'ms'
+                        ? t('units.ms')
+                        : u === 'kmh'
+                          ? t('units.kmh')
+                          : t('units.mph');
                     return (
                       <Pressable
                         key={u}
@@ -225,7 +238,9 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
               <View style={styles.unitRow}>
                 <View style={styles.unitLabelCol}>
                   <Droplets size={16} color={theme.ac} />
-                  <Text style={[styles.unitLabel, { color: theme.tx }]}>Опади:</Text>
+                  <Text style={[styles.unitLabel, { color: theme.tx }]}>
+                    {t('weather.settings.precipLabel')}
+                  </Text>
                 </View>
                 <View style={styles.segmentedWrap}>
                   <Pressable
@@ -241,7 +256,7 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
                         { color: settings.precipUnit === 'mm' ? '#ffffff' : theme.tx },
                       ]}
                     >
-                      мм
+                      {t('units.mm')}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -257,7 +272,7 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
                         { color: settings.precipUnit === 'inch' ? '#ffffff' : theme.tx },
                       ]}
                     >
-                      дюйми
+                      {t('weather.settings.precipInch')}
                     </Text>
                   </Pressable>
                 </View>
@@ -269,10 +284,10 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
               <View style={styles.switchRow}>
                 <View style={{ flex: 1, paddingRight: 10 }}>
                   <Text style={[styles.rowTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                    Сповіщення про заморозки та негоду
+                    {t('weather.settings.alertsTitle')}
                   </Text>
                   <Text style={[styles.rowSubtitle, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                    Попереджати заздалегідь про зниження температури ≤ 0°C або шторми
+                    {t('weather.settings.alertsDesc')}
                   </Text>
                 </View>
                 <Switch
@@ -287,7 +302,7 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
                 <View style={[styles.quietHoursBox, { borderColor: theme.bd }]}>
                   <Bell size={14} color={theme.mu} />
                   <Text style={[styles.quietHoursText, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                    Тихі години: 22:00 – 07:00 (сповіщення надходять без звуку)
+                    {t('weather.settings.quietHours')}
                   </Text>
                 </View>
               )}

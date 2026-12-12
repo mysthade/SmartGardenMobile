@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
+import { useI18n } from '@/src/i18n';
 
 interface CadRulersSvgProps {
   width: number;
@@ -19,6 +20,8 @@ export const CadRulersSvg = React.memo(function CadRulersSvg({
   scale,
   isDark,
 }: CadRulersSvgProps) {
+  const { t } = useI18n();
+  const unitM = t('planner.unit.m');
   const rulerSize = 24;
 
   // Обчислюємо оптимальний крок міток у метрах відповідно до поточного масштабу
@@ -72,7 +75,7 @@ export const CadRulersSvg = React.memo(function CadRulersSvg({
               fontSize={8.5}
               fontWeight="bold"
             >
-              {`${roundedM}м`}
+              {`${roundedM}${unitM}`}
             </SvgText>
           </G>,
         );
@@ -127,7 +130,7 @@ export const CadRulersSvg = React.memo(function CadRulersSvg({
               fontSize={8.5}
               fontWeight="bold"
             >
-              {`${roundedM}м`}
+              {`${roundedM}${unitM}`}
             </SvgText>
           </G>,
         );
@@ -182,7 +185,7 @@ export const CadRulersSvg = React.memo(function CadRulersSvg({
           fontWeight="bold"
           textAnchor="middle"
         >
-          м
+          {unitM}
         </SvgText>
       </Svg>
     </View>

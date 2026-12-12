@@ -5,7 +5,8 @@ services:
     plan: free
     buildCommand: >-
       corepack enable &&
-      pnpm install --frozen-lockfile=false &&
+      corepack prepare pnpm@9.15.4 --activate &&
+      pnpm install --filter @smart-garden/api... --frozen-lockfile=false &&
       pnpm --filter @smart-garden/api exec prisma generate &&
       pnpm --filter @smart-garden/types build &&
       pnpm --filter @smart-garden/validation build &&
@@ -15,20 +16,20 @@ services:
       node server/dist/main.js
     healthCheckPath: /health/live
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       - key: API_PORT
-        value: 3001
+        value: "3001"
       - key: WEB_URL
         value: https://smartgarden.app
-      - key: API_URL
-        sync: false
       - key: ALLOWED_ORIGINS
-        value: http://localhost:8081,http://localhost:8090
+        value: http://localhost:8081,http://localhost:8090,https://smartgarden.app
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        sync: false
+        value: memory
       - key: ACCESS_TOKEN_SECRET
         generateValue: true
       - key: REFRESH_TOKEN_SECRET
@@ -40,17 +41,16 @@ services:
       - key: EMAIL_FROM
         value: "Smart Garden <noreply@smartgarden.app>"
       - key: SMTP_HOST
-        sync: false
+        value: localhost
       - key: SMTP_PORT
-        value: 587
+        value: "587"
       - key: SMTP_USER
-        sync: false
+        value: ""
       - key: SMTP_PASSWORD
-        sync: false
+        value: ""
       - key: SMTP_SECURE
-        value: false
+        value: "false"
       - key: SWAGGER_ENABLED
-        value: false
+        value: "false"
       - key: AUTO_VERIFY_EMAIL
-        value: false
-
+        value: "true"

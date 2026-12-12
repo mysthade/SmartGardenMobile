@@ -11,7 +11,8 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
-import { ZONE_TYPES } from '../../lib/gardens-helpers';
+import { useI18n } from '../../../../i18n';
+import { getZoneTypes } from '../../lib/gardens-helpers';
 
 type Theme = {
   pn: string;
@@ -56,32 +57,40 @@ function AddZoneModalInner({
   onSubmit,
   onClose,
 }: AddZoneModalProps) {
+  const { t } = useI18n();
   if (!open) return null;
+  const zoneTypes = getZoneTypes();
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: theme.tx }]}>Додати зону до саду</Text>
+            <Text style={[styles.modalTitle, { color: theme.tx }]}>
+              {t('gardens.modal.addZone.title')}
+            </Text>
             <Pressable hitSlop={10} onPress={onClose}>
               <X size={20} color={theme.mu} />
             </Pressable>
           </View>
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Назва зони *</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.addZone.nameLabel')}
+          </Text>
           <TextInput
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={name}
             onChangeText={onChangeName}
-            placeholder="напр. Теплиця з перцем"
+            placeholder={t('gardens.modal.addZone.namePlaceholder')}
             placeholderTextColor={theme.mu}
           />
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Тип зони</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.addZone.typeLabel')}
+          </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
             <View style={styles.typesRow}>
-              {ZONE_TYPES.map((zt) => {
+              {zoneTypes.map((zt) => {
                 const isSel = type === zt.value;
                 return (
                   <Pressable
@@ -106,7 +115,9 @@ function AddZoneModalInner({
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.fieldLabel, { color: theme.mu }]}>Ширина (м)</Text>
+              <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+                {t('gardens.modal.addZone.widthLabel')}
+              </Text>
               <TextInput
                 style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
                 value={width}
@@ -117,7 +128,9 @@ function AddZoneModalInner({
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.fieldLabel, { color: theme.mu }]}>Довжина (м)</Text>
+              <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+                {t('gardens.modal.addZone.lengthLabel')}
+              </Text>
               <TextInput
                 style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
                 value={height}
@@ -141,7 +154,7 @@ function AddZoneModalInner({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.submitModalBtnText}>Створити зону</Text>
+              <Text style={styles.submitModalBtnText}>{t('gardens.modal.addZone.submit')}</Text>
             )}
           </Pressable>
         </View>

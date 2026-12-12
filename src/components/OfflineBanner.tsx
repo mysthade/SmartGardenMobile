@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WifiOff } from 'lucide-react-native';
 import { useNetwork } from '@/src/features/network/network-context';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 
 /**
@@ -10,6 +11,7 @@ import { useTheme } from '@/src/theme/theme-context';
 export function OfflineBanner() {
   const { isOffline, isChecking, retryConnection, setAllowOfflineBrowsing } = useNetwork();
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
   if (!isOffline) return null;
@@ -28,7 +30,7 @@ export function OfflineBanner() {
       <View style={styles.left}>
         <WifiOff size={14} color={theme.danger} />
         <Text style={[styles.text, { color: theme.tx }]} numberOfLines={1}>
-          Офлайн-режим • дані з кешу
+          {t('offline.bannerText')}
         </Text>
       </View>
       <View style={styles.actions}>
@@ -39,7 +41,7 @@ export function OfflineBanner() {
           style={[styles.btn, { borderColor: theme.danger }]}
         >
           <Text style={[styles.btnText, { color: theme.danger }]}>
-            {isChecking ? 'Перевірка…' : 'Оновити'}
+            {isChecking ? t('offline.bannerChecking') : t('common.refresh')}
           </Text>
         </Pressable>
         <Pressable
@@ -47,7 +49,7 @@ export function OfflineBanner() {
           hitSlop={8}
           style={styles.closeBtn}
         >
-          <Text style={[styles.closeText, { color: theme.mu }]}>Екран</Text>
+          <Text style={[styles.closeText, { color: theme.mu }]}>{t('offline.bannerScreen')}</Text>
         </Pressable>
       </View>
     </View>

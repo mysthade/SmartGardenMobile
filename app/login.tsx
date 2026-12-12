@@ -12,6 +12,7 @@ import {
 } from '@/src/components/auth';
 import { SubmitButton } from '@/src/components/auth/submit-button';
 import { useAuth } from '@/src/features/auth/auth-context';
+import { localizeValidationMessage, useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
@@ -21,6 +22,7 @@ type FieldErrors = Partial<Record<'email' | 'password', string>>;
 export default function LoginScreen() {
   const { login } = useAuth();
   const { theme } = useTheme();
+  const { t } = useI18n();
   const passwordRef = useRef<TextInput>(null);
 
   const [email, setEmail] = useState('');
@@ -50,7 +52,7 @@ export default function LoginScreen() {
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
         if (key === 'email' || key === 'password') {
-          fieldErrors[key] = issue.message;
+          fieldErrors[key] = localizeValidationMessage(issue.message, key);
         }
       }
       setErrors(fieldErrors);
@@ -62,7 +64,7 @@ export default function LoginScreen() {
       await login(parsed.data.email, parsed.data.password);
       router.replace('/dashboard');
     } catch (error) {
-      setFormError(formatApiError(error, 'Не вдалося увійти'));
+      setFormError(formatApiError(error, t('auth.login.failed')));
     } finally {
       setSubmitting(false);
     }
@@ -70,13 +72,13 @@ export default function LoginScreen() {
 
   return (
     <AuthScreenLayout onBack={() => router.replace('/welcome')} testID="login-screen">
-      <AuthSheetHeader title="Вітаємо знову 👋" subtitle="Увійдіть тим самим акаунтом, що й на сайті" />
+      <AuthSheetHeader title={t('auth.login.title')} subtitle={t('auth.login.subtitle')} />
 
       <AuthField
-        label="Email"
+        label={t('auth.login.emailLabel')}
         value={email}
         onChangeText={setEmail}
-        placeholder="you@example.com"
+        placeholder={t('auth.login.emailPlaceholder')}
         leadingIcon="✉️"
         error={errors.email}
         focused={focusedField === 'email'}
@@ -93,10 +95,10 @@ export default function LoginScreen() {
 
       <AuthField
         ref={passwordRef}
-        label="Пароль"
+        label={t('auth.login.passwordLabel')}
         value={password}
         onChangeText={setPassword}
-        placeholder="••••••••"
+        placeholder={t('auth.login.passwordPlaceholder')}
         leadingIcon="🔒"
         error={errors.password}
         focused={focusedField === 'password'}
@@ -128,7 +130,7 @@ export default function LoginScreen() {
           style={styles.forgotWrap}
         >
           <Text style={[styles.forgot, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
-            Підтвердити email кодом
+            {t('auth.login.verifyEmailLink')}
           </Text>
         </Pressable>
       ) : null}
@@ -144,20 +146,20 @@ export default function LoginScreen() {
         style={styles.forgotWrap}
       >
         <Text style={[styles.forgot, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
-          Забули пароль?
+          {t('auth.login.forgotPasswordLink')}
         </Text>
       </Pressable>
 
       <SubmitButton
-        title="Увійти"
+        title={t('auth.login.submit')}
         onPress={() => void onSubmit()}
         loading={submitting}
         testID="login-submit"
       />
 
       <AuthSwitchRow
-        prefix="Немає акаунту?"
-        action="Зареєструватися"
+        prefix={t('auth.login.noAccount')}
+        action={t('auth.login.registerAction')}
         onPress={() => router.push('/register')}
       />
 
@@ -171,12 +173,14 @@ export default function LoginScreen() {
           <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>
-                {recoveryMode === 'forgot' ? 'Відновлення пароля' : 'Підтвердження email'}
+                {recoveryMode === 'forgot'
+                  ? t('auth.recovery.forgotTitle')
+                  : t('auth.recovery.verifyTitle')}
               </Text>
               <TextInput
                 value={recoveryEmail}
                 onChangeText={setRecoveryEmail}
-                placeholder="Email"
+                placeholder={t('auth.recovery.emailPlaceholder')}
                 placeholderTextColor={theme.mu}
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -187,7 +191,7 @@ export default function LoginScreen() {
                 onPress={async () => {
                   const target = recoveryEmail.trim().toLowerCase();
                   if (!target) {
-                    Alert.alert('Помилка', 'Введіть email');
+                    Alert.alert(t('common.error'), t('auth.recovery.enterEmail'));
                     return;
                   }
                   setRecoveryBusy(true);
@@ -198,7 +202,7 @@ export default function LoginScreen() {
                         : await api.resendVerification(target);
                     setRecoveryMsg(res.message);
                   } catch (err) {
-                    Alert.alert('Помилка', formatApiError(err, 'Не вдалося надіслати код'));
+                    Alert.alert(t('common.error'), formatApiError(err, t('auth.recovery.sendCodeFailed')));
                   } finally {
                     setRecoveryBusy(false);
                   }
@@ -206,7 +210,7 @@ export default function LoginScreen() {
                 style={[styles.modalOutlineBtn, { borderColor: theme.ac }]}
               >
                 <Text style={[styles.modalOutlineText, { color: theme.ac }]}>
-                  Надіслати код на пошту
+                  {t('auth.recovery.sendCode')}
                 </Text>
               </Pressable>
 
@@ -217,7 +221,7 @@ export default function LoginScreen() {
               <TextInput
                 value={recoveryCode}
                 onChangeText={setRecoveryCode}
-                placeholder="Код підтвердження (6 цифр)"
+                placeholder={t('auth.recovery.codePlaceholder')}
                 placeholderTextColor={theme.mu}
                 autoCapitalize="none"
                 style={[styles.modalInput, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
@@ -227,7 +231,7 @@ export default function LoginScreen() {
                 <TextInput
                   value={recoveryNewPass}
                   onChangeText={setRecoveryNewPass}
-                  placeholder="Новий пароль (мін. 10 символів)"
+                  placeholder={t('auth.recovery.newPassPlaceholder')}
                   placeholderTextColor={theme.mu}
                   secureTextEntry
                   autoCapitalize="none"
@@ -240,20 +244,26 @@ export default function LoginScreen() {
                   onPress={() => setRecoveryMode(null)}
                   style={[styles.modalCancelBtn, { borderColor: theme.bd }]}
                 >
-                  <Text style={{ color: theme.mu, fontWeight: '600' }}>Скасувати</Text>
+                  <Text style={{ color: theme.mu, fontWeight: '600' }}>{t('common.cancel')}</Text>
                 </Pressable>
                 <Pressable
                   disabled={recoveryBusy}
                   onPress={async () => {
                     const code = recoveryCode.trim();
                     if (code.length < 6) {
-                      Alert.alert('Помилка', 'Введіть 6-значний код із пошти');
+                      Alert.alert(t('common.error'), t('auth.recovery.enterCode'));
                       return;
                     }
                     if (recoveryMode === 'forgot') {
                       const p = passwordSchema.safeParse(recoveryNewPass);
                       if (!p.success) {
-                        Alert.alert('Помилка', p.error.issues[0]?.message ?? 'Некоректний пароль');
+                        Alert.alert(
+                          t('common.error'),
+                          localizeValidationMessage(
+                            p.error.issues[0]?.message ?? t('auth.recovery.invalidPassword'),
+                            'password',
+                          ),
+                        );
                         return;
                       }
                     }
@@ -261,22 +271,22 @@ export default function LoginScreen() {
                     try {
                       if (recoveryMode === 'forgot') {
                         await api.resetPassword(code, recoveryNewPass);
-                        Alert.alert('Успіх', 'Пароль оновлено. Тепер можна увійти.');
+                        Alert.alert(t('common.success'), t('auth.recovery.passwordUpdated'));
                       } else {
                         await api.verifyEmail(code);
-                        Alert.alert('Успіх', 'Email підтверджено! Тепер можна увійти.');
+                        Alert.alert(t('common.success'), t('auth.recovery.emailVerified'));
                         setFormError(null);
                       }
                       setRecoveryMode(null);
                     } catch (err) {
-                      Alert.alert('Помилка', formatApiError(err, 'Невірний або прострочений код'));
+                      Alert.alert(t('common.error'), formatApiError(err, t('auth.recovery.invalidCode')));
                     } finally {
                       setRecoveryBusy(false);
                     }
                   }}
                   style={[styles.modalSaveBtn, { backgroundColor: theme.ac }]}
                 >
-                  <Text style={{ color: '#fff', fontWeight: '700' }}>Підтвердити</Text>
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>{t('common.confirm')}</Text>
                 </Pressable>
               </View>
             </View>

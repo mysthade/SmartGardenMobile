@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -13,6 +13,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { router } from 'expo-router';
+import { AuthSettingsModal } from '@/src/components/LanguageSwitcher';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { AuthBackground, AuthSheet, AuthTopBar } from './auth-chrome';
 import { AuthFormTopBar } from './auth-rows';
@@ -50,16 +52,19 @@ export function AuthScreenLayout({
   testID,
 }: AuthScreenLayoutProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Адаптивність: низькі екрани або ландшафтний режим
   const isLandscape = windowWidth > windowHeight;
   const isCompact = windowHeight < 680 || isLandscape;
 
   const handleBack = onBack ?? (() => router.replace('/welcome'));
+  const handleSettings = onSettings ?? (() => setSettingsOpen(true));
 
   const defaultTopBar = (
-    <AuthFormTopBar onBack={handleBack} onSettings={onSettings} />
+    <AuthFormTopBar onBack={handleBack} onSettings={handleSettings} />
   );
 
   const defaultHero = (
@@ -69,7 +74,7 @@ export function AuthScreenLayout({
         style={[styles.logo, { color: theme.ac2 }, isCompact && styles.logoCompact]}
         maxFontSizeMultiplier={1.3}
       >
-        Smart Garden
+        {t('common.appName')}
       </Text>
     </View>
   );
@@ -98,6 +103,7 @@ export function AuthScreenLayout({
           </ScrollView>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
+      <AuthSettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </AuthBackground>
   );
 }

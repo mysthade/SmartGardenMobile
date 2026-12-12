@@ -19,3 +19,5 @@ export const WifiOff = createIconMock('WifiOff');
 export const RotateCw = createIconMock('RotateCw');
 export const Sprout = createIconMock('Sprout');
 export const AlertTriangle = createIconMock('AlertTriangle');
+export const Globe = createIconMock('Globe');
+export const Languages = createIconMock('Languages');

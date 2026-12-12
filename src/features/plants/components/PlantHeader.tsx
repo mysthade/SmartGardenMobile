@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeft, Trash2 } from 'lucide-react-native';
 import type { PlantDto } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import { getStatusMeta } from '../lib/plant-helpers';
 
 interface PlantHeaderProps {
@@ -20,6 +21,7 @@ function PlantHeaderInner({
   onDelete,
   isDeleting,
 }: PlantHeaderProps) {
+  const { t } = useI18n();
   const statusMeta = plant ? getStatusMeta(plant.status) : null;
 
   return (
@@ -27,7 +29,7 @@ function PlantHeaderInner({
       <View style={styles.topRow}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Назад"
+          accessibilityLabel={t('common.back')}
           hitSlop={12}
           onPress={onBack}
           style={[styles.backBtn, { borderColor: theme.bd }]}
@@ -42,7 +44,7 @@ function PlantHeaderInner({
             maxFontSizeMultiplier={1.3}
             style={[styles.titleText, { color: theme.tx }]}
           >
-            {plant?.name ?? 'Рослина'}
+            {plant?.name ?? t('plant.header.fallbackName')}
           </Text>
           {plant?.variety ? (
             <Text
@@ -51,7 +53,7 @@ function PlantHeaderInner({
               maxFontSizeMultiplier={1.3}
               style={[styles.subtitleText, { color: theme.mu }]}
             >
-              Сорт: {plant.variety}
+              {t('plant.header.variety', { variety: plant.variety })}
             </Text>
           ) : null}
         </View>
@@ -72,7 +74,7 @@ function PlantHeaderInner({
           {onDelete ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Видалити рослину"
+              accessibilityLabel={t('plant.header.deleteA11y')}
               hitSlop={10}
               onPress={onDelete}
               disabled={isDeleting}

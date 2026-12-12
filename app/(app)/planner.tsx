@@ -8,10 +8,12 @@ import { ArrowLeft, ChevronRight, Compass, MapPin } from 'lucide-react-native';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 
 export default function PlannerGatewayScreen() {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
   const gardensQuery = useQuery({
@@ -37,14 +39,14 @@ export default function PlannerGatewayScreen() {
       {/* Top Bar */}
       <View style={[styles.topBar, { backgroundColor: theme.pn, borderBottomColor: theme.bd }]}>
         <Pressable
-          accessibilityLabel="Назад"
+          accessibilityLabel={t('common.back')}
           accessibilityRole="button"
           style={[styles.backBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
           onPress={() => router.back()}
         >
           <ArrowLeft size={20} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>Планувальник території</Text>
+        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('planner.gateway.title')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -57,22 +59,22 @@ export default function PlannerGatewayScreen() {
         <View style={[styles.centerContainer, { padding: 24 }]}>
           <QueryErrorCard
             error={gardensQuery.error}
-            fallbackMessage="Не вдалося завантажити список садів"
+            fallbackMessage={t('planner.gateway.loadErr')}
             onRetry={() => void gardensQuery.refetch()}
           />
         </View>
       ) : gardens.length === 0 ? (
         <View style={[styles.centerContainer, { padding: 24 }]}>
           <Compass size={60} color={theme.ac} />
-          <Text style={[styles.emptyTitle, { color: theme.tx }]}>Садів ще не створено</Text>
+          <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('planner.gateway.emptyTitle')}</Text>
           <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-            Щоб використовувати 2D-планувальник території, спочатку створіть сад у розділі «Сади».
+            {t('planner.gateway.emptyDesc')}
           </Text>
           <Pressable
             style={[styles.btnAction, { backgroundColor: theme.ac }]}
             onPress={() => router.push('/(tabs)/gardens' as never)}
           >
-            <Text style={styles.btnActionText}>Перейти до створення саду</Text>
+            <Text style={styles.btnActionText}>{t('planner.gateway.goToGardens')}</Text>
           </Pressable>
         </View>
       ) : (
@@ -82,9 +84,9 @@ export default function PlannerGatewayScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.headerNotice}>
-            <Text style={[styles.noticeTitle, { color: theme.tx }]}>Виберіть сад для планування</Text>
+            <Text style={[styles.noticeTitle, { color: theme.tx }]}>{t('planner.gateway.pickTitle')}</Text>
             <Text style={[styles.noticeSubtitle, { color: theme.mu }]}>
-              Планувальник дозволяє малювати схеми території, грядки, будівлі та комунікації окремо для кожного саду.
+              {t('planner.gateway.pickDesc')}
             </Text>
           </View>
 
@@ -93,7 +95,7 @@ export default function PlannerGatewayScreen() {
               <Pressable
                 key={g.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Відкрити планувальник для саду ${g.name}`}
+                accessibilityLabel={t('planner.gateway.openGardenA11y', { name: g.name })}
                 style={({ pressed }) => [
                   styles.gardenCard,
                   {
@@ -119,7 +121,7 @@ export default function PlannerGatewayScreen() {
                     </View>
                   ) : (
                     <Text style={[styles.gardenLocation, { color: theme.mu }]}>
-                      Ділянка саду
+                      {t('planner.gateway.gardenPlot')}
                     </Text>
                   )}
                 </View>

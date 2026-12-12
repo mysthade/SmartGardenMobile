@@ -19,6 +19,7 @@ import type { AttachmentDto } from '@smart-garden/types';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey, ApiClientError, resolveAssetUrl } from '@/src/lib/api';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import { normalizeImageMimeType, readUriAsBlob } from '../../lib/photo-upload';
 
 interface PhotosTabProps {
@@ -29,6 +30,7 @@ interface PhotosTabProps {
 const MAX_PHOTOS_PER_PLANT = 2;
 
 function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
 
   const {
@@ -59,7 +61,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
       const size = blob.size;
       const maxSize = 10 * 1024 * 1024;
       if (size > maxSize) {
-        throw new Error('Файл занадто великий (максимум 10 МБ)');
+        throw new Error(t('plant.photos.tooLarge'));
       }
       const mimeType = normalizeImageMimeType(blob.type || assetMimeType, uri);
       const ext = mimeType === 'image/png' ? '.png' : mimeType === 'image/webp' ? '.webp' : '.jpg';
@@ -77,7 +79,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
         headers: { 'Content-Type': mimeType },
       });
       if (!putResponse.ok) {
-        throw new Error('Не вдалося завантажити файл у сховище');
+        throw new Error(t('plant.photos.uploadStorageErr'));
       }
 
       await api.confirmAttachment(attachment.id);
@@ -93,8 +95,8 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
     },
     onError: (err) => {
       setUploading(false);
-      const msg = err instanceof ApiClientError ? err.message : err instanceof Error ? err.message : 'Не вдалося завантажити фото';
-      Alert.alert('Помилка', msg);
+      const msg = err instanceof ApiClientError ? err.message : err instanceof Error ? err.message : t('plant.photos.uploadErr');
+      Alert.alert(t('common.error'), msg);
     },
   });
 
@@ -106,8 +108,8 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
       await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
     },
     onError: (err) => {
-      const msg = err instanceof ApiClientError ? err.message : 'Не вдалося видалити фото';
-      Alert.alert('Помилка', msg);
+      const msg = err instanceof ApiClientError ? err.message : t('plant.photos.deleteErr');
+      Alert.alert(t('common.error'), msg);
     },
   });
 
@@ -115,7 +117,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Доступ заборонено', 'Будь ласка, надайте доступ до камери для створення знімка.');
+        Alert.alert(t('plant.photos.permissionTitle'), t('plant.photos.cameraPermMsg'));
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -129,7 +131,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
         setLocalPhotoMime(result.assets[0].mimeType ?? null);
       }
     } catch {
-      Alert.alert('Помилка', 'Не вдалося зробити фото');
+      Alert.alert(t('common.error'), t('plant.photos.cameraErr'));
     }
   };
 
@@ -137,7 +139,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('Доступ заборонено', 'Будь ласка, надайте доступ до фото для вибрания зображення.');
+        Alert.alert(t('plant.photos.permissionTitle'), t('plant.photos.galleryPermMsg'));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -152,7 +154,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
         setLocalPhotoMime(result.assets[0].mimeType ?? null);
       }
     } catch {
-      Alert.alert('Помилка', 'Не вдалося вибрати фото');
+      Alert.alert(t('common.error'), t('plant.photos.galleryErr'));
     }
   };
 
@@ -170,11 +172,11 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
 
   const handleDeletePhoto = (attachmentId: string) => {
     Alert.alert(
-      'Видалити фото?',
-      'Цю фотографію буде безповоротно видалено.',
+      t('plant.photos.deleteTitle'),
+      t('plant.photos.deleteMsg'),
       [
-        { text: 'Скасувати', style: 'cancel' },
-        { text: 'Видалити', style: 'destructive', onPress: () => void deleteMutation.mutate(attachmentId) },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.delete'), style: 'destructive', onPress: () => void deleteMutation.mutate(attachmentId) },
       ]
     );
   };
@@ -183,7 +185,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
     return (
       <View style={[styles.loadingCenter, { backgroundColor: theme.bg }]}>
         <ActivityIndicator size="large" color={theme.ac} />
-        <Text style={[styles.loadingText, { color: theme.mu }]}>Завантаження фотографій...</Text>
+        <Text style={[styles.loadingText, { color: theme.mu }]}>{t('plant.photos.loading')}</Text>
       </View>
     );
   }
@@ -193,7 +195,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
       <View style={[styles.container, { backgroundColor: theme.bg, paddingHorizontal: 16 }]}>
         <QueryErrorCard
           error={error}
-          fallbackMessage="Не вдалося завантажити фотографії"
+          fallbackMessage={t('plant.photos.loadErr')}
           onRetry={() => void refetch()}
         />
       </View>
@@ -204,21 +206,24 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       <View style={styles.headerRow}>
         <Text style={[styles.headerTitle, { color: theme.tx }]}>
-          Фотографії {attachments.length > 0 ? `(${attachments.length} з ${MAX_PHOTOS_PER_PLANT})` : ''}
+          {t('plant.photos.headerTitle')}
+          {attachments.length > 0
+            ? t('plant.photos.headerCount', { count: attachments.length, max: MAX_PHOTOS_PER_PLANT })
+            : ''}
         </Text>
       </View>
 
       {!isLoading && attachments.length === 0 ? (
         <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <Camera size={44} color={theme.mu} />
-          <Text style={[styles.emptyTitle, { color: theme.tx }]}>Фотографій ще немає</Text>
+          <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('plant.photos.emptyTitle')}</Text>
           <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-            Додайте знімки рослини, щоб відстежувати її зростання. Максимум {MAX_PHOTOS_PER_PLANT} фото на рослину.
+            {t('plant.photos.emptySubtitle', { max: MAX_PHOTOS_PER_PLANT })}
           </Text>
           {canAdd ? (
             <Pressable onPress={() => setIsAddModalOpen(true)} style={styles.emptyActionBtn}>
               <Plus size={16} color="#ffffff" />
-              <Text style={styles.emptyActionText}>Додати фото</Text>
+              <Text style={styles.emptyActionText}>{t('plant.photos.addBtn')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -251,7 +256,11 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
                   <Trash2 size={18} color="#ffffff" />
                 </Pressable>
                 <Text style={[styles.photoStatus, { color: theme.mu }]}>
-                  {attachment.status === 'CONFIRMED' ? 'Завантажено' : attachment.status === 'PENDING' ? 'Завантажується...' : 'Помилка'}
+                  {attachment.status === 'CONFIRMED'
+                    ? t('plant.photos.statusConfirmed')
+                    : attachment.status === 'PENDING'
+                      ? t('plant.photos.statusPending')
+                      : t('plant.photos.statusError')}
                 </Text>
               </View>
               );
@@ -260,12 +269,12 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
           {canAdd ? (
             <Pressable onPress={() => setIsAddModalOpen(true)} style={styles.addBarBtn}>
               <Plus size={16} color={theme.ac} />
-              <Text style={[styles.addBarText, { color: theme.ac }]}>Додати ще одне фото</Text>
+              <Text style={[styles.addBarText, { color: theme.ac }]}>{t('plant.photos.addAnother')}</Text>
             </Pressable>
           ) : (
             <View style={styles.limitBar}>
               <Text style={[styles.limitText, { color: theme.mu }]}>
-                Досягнуто ліміту — максимум {MAX_PHOTOS_PER_PLANT} фото на одну рослину.
+                {t('plant.photos.limitReached', { max: MAX_PHOTOS_PER_PLANT })}
               </Text>
             </View>
           )}
@@ -281,7 +290,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.tx }]}>Додати фотографію</Text>
+              <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.photos.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={handleCancelPick}>
                 <X size={20} color={theme.mu} />
               </Pressable>
@@ -298,11 +307,16 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
                   </Pressable>
                 </View>
                 <Text style={[styles.pickSourceLabel, { color: theme.mu }]}>
-                  Джерело: {source === 'camera' ? 'Камера' : 'Галерея'}
+                  {t('plant.photos.sourceLabel', {
+                    source:
+                      source === 'camera'
+                        ? t('plant.photos.sourceCamera')
+                        : t('plant.photos.sourceGallery'),
+                  })}
                 </Text>
                 <View style={styles.modalFooter}>
                   <Pressable onPress={handleCancelPick} style={styles.modalCancelBtn}>
-                    <Text style={[styles.modalCancelText, { color: theme.mu }]}>Скасувати</Text>
+                    <Text style={[styles.modalCancelText, { color: theme.mu }]}>{t('common.cancel')}</Text>
                   </Pressable>
                   <Pressable
                     disabled={uploading || uploadMutation.isPending}
@@ -314,7 +328,7 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
                     ) : (
                       <>
                         <Check size={16} color="#ffffff" />
-                        <Text style={styles.modalSaveText}>Завантажити</Text>
+                        <Text style={styles.modalSaveText}>{t('plant.photos.uploadBtn')}</Text>
                       </>
                     )}
                   </Pressable>
@@ -322,19 +336,19 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
               </>
             ) : (
               <>
-                <Text style={[styles.pickTitle, { color: theme.tx }]}>Оберіть джерело знімка</Text>
+                <Text style={[styles.pickTitle, { color: theme.tx }]}>{t('plant.photos.pickSourceTitle')}</Text>
                 <View style={styles.sourceRow}>
                   <Pressable onPress={handleOpenCamera} style={styles.sourceBtn}>
                     <Camera size={24} color={theme.ac} />
-                    <Text style={[styles.sourceText, { color: theme.tx }]}>Камера</Text>
+                    <Text style={[styles.sourceText, { color: theme.tx }]}>{t('plant.photos.sourceCamera')}</Text>
                   </Pressable>
                   <Pressable onPress={handleOpenGallery} style={styles.sourceBtn}>
                     <ImageIcon size={24} color={theme.ac} />
-                    <Text style={[styles.sourceText, { color: theme.tx }]}>Галерея</Text>
+                    <Text style={[styles.sourceText, { color: theme.tx }]}>{t('plant.photos.sourceGallery')}</Text>
                   </Pressable>
                 </View>
                 <Text style={[styles.sourceHint, { color: theme.mu }]}>
-                  Фото буде прикріплено до цієї рослини. Ліміт: {MAX_PHOTOS_PER_PLANT} знімки.
+                  {t('plant.photos.pickSourceHint', { max: MAX_PHOTOS_PER_PLANT })}
                 </Text>
               </>
             )}

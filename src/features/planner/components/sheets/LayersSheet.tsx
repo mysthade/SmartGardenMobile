@@ -2,6 +2,8 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Eye, EyeOff, Lock, Unlock, X } from 'lucide-react-native';
 import type { PlanObjectLayer } from '@smart-garden/types';
+import { useI18n } from '@/src/i18n';
+import { getPlannerLayerLabel } from '../../utils/planner-i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
 interface LayersSheetProps {
@@ -10,15 +12,16 @@ interface LayersSheetProps {
   isDark: boolean;
 }
 
-const LAYERS_LIST: { id: PlanObjectLayer; label: string; color: string }[] = [
-  { id: 'BUILDINGS', label: 'Будівлі та споруди', color: '#c0653a' },
-  { id: 'UTILITIES', label: 'Комунікації та вода', color: '#0284c7' },
-  { id: 'PLANTS', label: 'Рослини та грядки', color: '#16a34a' },
-  { id: 'PATHS', label: 'Доріжки та огорожі', color: '#78716c' },
-  { id: 'OTHER', label: 'Інші елементи', color: '#71717a' },
+const LAYERS_LIST: { id: PlanObjectLayer; color: string }[] = [
+  { id: 'BUILDINGS', color: '#c0653a' },
+  { id: 'UTILITIES', color: '#0284c7' },
+  { id: 'PLANTS', color: '#16a34a' },
+  { id: 'PATHS', color: '#78716c' },
+  { id: 'OTHER', color: '#71717a' },
 ];
 
 export function LayersSheet({ visible, onClose, isDark }: LayersSheetProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const layersVisibility = useGardenPlannerStore((s) => s.layersVisibility);
   const layersLocked = useGardenPlannerStore((s) => s.layersLocked);
@@ -37,7 +40,7 @@ export function LayersSheet({ visible, onClose, isDark }: LayersSheetProps) {
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           <View style={[styles.header, { borderBottomColor: border }]}>
-            <Text style={[styles.title, { color: text }]}>Керування шарами</Text>
+            <Text style={[styles.title, { color: text }]}>{t('planner.layers.title')}</Text>
             <Pressable
               style={[styles.closeBtn, { backgroundColor: cardBg }]}
               onPress={onClose}
@@ -61,13 +64,17 @@ export function LayersSheet({ visible, onClose, isDark }: LayersSheetProps) {
                   ]}
                 >
                   <View style={[styles.colorDot, { backgroundColor: layer.color }]} />
-                  <Text style={[styles.layerName, { color: text }]}>{layer.label}</Text>
+                  <Text style={[styles.layerName, { color: text }]}>
+                    {getPlannerLayerLabel(layer.id, 'full')}
+                  </Text>
 
                   <View style={styles.actions}>
                     <Pressable
                       style={[styles.iconBtn, { backgroundColor: bg }]}
                       onPress={() => toggleLayerVisibility(layer.id)}
-                      accessibilityLabel={isVisible ? 'Приховати шар' : 'Показати шар'}
+                      accessibilityLabel={
+                        isVisible ? t('planner.layers.hideA11y') : t('planner.layers.showA11y')
+                      }
                     >
                       {isVisible ? (
                         <Eye size={18} color="#2f8f57" />
@@ -78,7 +85,9 @@ export function LayersSheet({ visible, onClose, isDark }: LayersSheetProps) {
                     <Pressable
                       style={[styles.iconBtn, { backgroundColor: bg }]}
                       onPress={() => toggleLayerLock(layer.id)}
-                      accessibilityLabel={isLocked ? 'Розблокувати шар' : 'Заблокувати шар'}
+                      accessibilityLabel={
+                        isLocked ? t('planner.layers.unlockA11y') : t('planner.layers.lockA11y')
+                      }
                     >
                       {isLocked ? (
                         <Lock size={18} color="#ef4444" />

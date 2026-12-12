@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { useI18n, type TranslationKey } from '../../../../i18n';
 
 type Theme = {
   pn: string;
@@ -31,11 +32,11 @@ type CareModalProps = {
   onClose: () => void;
 };
 
-const CARE_TYPES = [
-  { val: 'WATERING', label: 'Полив 💧' },
-  { val: 'FERTILIZING', label: 'Добрива 🧪' },
-  { val: 'WEEDING', label: 'Прополка 🌿' },
-  { val: 'PRUNING', label: 'Обрізка ✂️' },
+const CARE_TYPES: { val: string; key: TranslationKey }[] = [
+  { val: 'WATERING', key: 'gardens.modal.care.watering' },
+  { val: 'FERTILIZING', key: 'gardens.modal.care.fertilizing' },
+  { val: 'WEEDING', key: 'gardens.modal.care.weeding' },
+  { val: 'PRUNING', key: 'gardens.modal.care.pruning' },
 ];
 
 function CareModalInner({
@@ -49,6 +50,7 @@ function CareModalInner({
   onSubmit,
   onClose,
 }: CareModalProps) {
+  const { t } = useI18n();
   if (!plant) return null;
 
   return (
@@ -57,14 +59,16 @@ function CareModalInner({
         <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>
-              Зафіксувати догляд: {plant.name}
+              {t('gardens.modal.care.title', { name: plant.name })}
             </Text>
             <Pressable hitSlop={10} onPress={onClose}>
               <X size={20} color={theme.mu} />
             </Pressable>
           </View>
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Тип операції</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.care.typeLabel')}
+          </Text>
           <View style={styles.statusChipsRow}>
             {CARE_TYPES.map((c) => (
               <Pressable
@@ -85,18 +89,20 @@ function CareModalInner({
                     fontWeight: '600',
                   }}
                 >
-                  {c.label}
+                  {t(c.key)}
                 </Text>
               </Pressable>
             ))}
           </View>
 
-          <Text style={[styles.fieldLabel, { color: theme.mu }]}>Коментар</Text>
+          <Text style={[styles.fieldLabel, { color: theme.mu }]}>
+            {t('gardens.modal.care.notesLabel')}
+          </Text>
           <TextInput
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={notes}
             onChangeText={onChangeNotes}
-            placeholder="Полив теплою водою під корінь"
+            placeholder={t('gardens.modal.care.notesPlaceholder')}
             placeholderTextColor={theme.mu}
           />
 
@@ -108,7 +114,7 @@ function CareModalInner({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.submitModalBtnText}>Зафіксувати догляд</Text>
+              <Text style={styles.submitModalBtnText}>{t('gardens.modal.care.submit')}</Text>
             )}
           </Pressable>
         </View>

@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Box, Plus, Scale, TrendingUp, Undo2 } from 'lucide-react-native';
 import { api } from '@/src/lib/api';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { QuickHarvestSheet } from '@/src/features/harvests/components/QuickHarvestSheet';
 import { HarvestDetailsModal } from '@/src/features/harvests/components/HarvestDetailsModal';
@@ -33,6 +34,7 @@ import type {
 
 export default function HarvestsScreen() {
   const { theme } = useTheme();
+  const { t, language } = useI18n();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
@@ -135,7 +137,7 @@ export default function HarvestsScreen() {
       const zn = pl ? zoneMap.get(pl.zoneId) : undefined;
       list.push({
         ...h,
-        plantName: h.plantName ?? pl?.name ?? 'Урожай',
+        plantName: h.plantName ?? pl?.name ?? t('harvests.fallbackName'),
         zoneId: pl?.zoneId,
         zoneName: zn?.name,
         hasPhoto: false, // attachments can be verified
@@ -159,7 +161,7 @@ export default function HarvestsScreen() {
   // Reminders ready to harvest
   const reminders = useMemo(
     () => findReadyToHarvestPlants(plants, zones, rawHarvests),
-    [plants, zones, rawHarvests],
+    [plants, zones, rawHarvests, language],
   );
 
   // Invalidate queries after harvest change
@@ -225,7 +227,9 @@ export default function HarvestsScreen() {
       }, 5000);
 
       const countText =
-        drafts.length > 1 ? `Збір збережено (${drafts.length} культури)` : `Збір ${drafts[0]?.plantName} записано`;
+        drafts.length > 1
+          ? t('harvests.batchSavedMany', { count: drafts.length })
+          : t('harvests.batchSavedOne', { name: drafts[0]?.plantName ?? t('harvests.fallbackName') });
 
       setUndoToast({
         message: countText,
@@ -234,7 +238,7 @@ export default function HarvestsScreen() {
       });
     },
     onError: (err) => {
-      Alert.alert('Помилка', err instanceof Error ? err.message : 'Не вдалося створити збір');
+      Alert.alert(t('common.error'), err instanceof Error ? err.message : t('harvests.createErr'));
     },
   });
 
@@ -243,7 +247,7 @@ export default function HarvestsScreen() {
       if (harvestId.startsWith('offline_')) {
         const key = harvestId.replace('offline_', '');
         await harvestOfflineStore.removeRecord(key);
-        return { message: 'Видалено з локальної черги' };
+        return { message: t('harvests.deletedLocalQueue') };
       }
       return api.deleteHarvest(harvestId);
     },
@@ -321,21 +325,21 @@ export default function HarvestsScreen() {
           style={[styles.backBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Назад"
+          accessibilityLabel={t('common.back')}
         >
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
 
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>Облік урожаю</Text>
+        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('harvests.title')}</Text>
 
         <Pressable
           style={[styles.quickAddTopBtn, { backgroundColor: theme.ac }]}
           onPress={() => handleOpenQuickHarvest()}
           accessibilityRole="button"
-          accessibilityLabel="Додати новий збір"
+          accessibilityLabel={t('harvests.quickAddA11y')}
         >
           <Plus size={16} color="#ffffff" />
-          <Text style={styles.quickAddTopBtnText}>Збір</Text>
+          <Text style={styles.quickAddTopBtnText}>{t('harvests.quickAddBtn')}</Text>
         </Pressable>
       </View>
 
@@ -343,9 +347,9 @@ export default function HarvestsScreen() {
       <View style={[styles.segmentContainer, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
         {(
           [
-            { key: 'harvests', label: 'Збори', icon: Scale },
-            { key: 'stock', label: 'Запаси', icon: Box },
-            { key: 'summary', label: 'Підсумки', icon: TrendingUp },
+            { key: 'harvests', label: t('harvests.tab.harvests'), icon: Scale },
+            { key: 'stock', label: t('harvests.tab.stock'), icon: Box },
+            { key: 'summary', label: t('harvests.tab.summary'), icon: TrendingUp },
           ] as const
         ).map((seg) => {
           const isSelected = activeSegment === seg.key;
@@ -360,7 +364,7 @@ export default function HarvestsScreen() {
               onPress={() => setActiveSegment(seg.key)}
               accessibilityRole="tab"
               accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`Вкладка ${seg.label}`}
+              accessibilityLabel={t('harvests.tabA11y', { label: seg.label })}
             >
               <Icon size={15} color={isSelected ? '#ffffff' : theme.mu} />
               <Text
@@ -425,10 +429,10 @@ export default function HarvestsScreen() {
           style={[styles.fabBtn, { backgroundColor: theme.ac }]}
           onPress={() => handleOpenQuickHarvest()}
           accessibilityRole="button"
-          accessibilityLabel="Швидко записати збір урожаю"
+          accessibilityLabel={t('harvests.fabA11y')}
         >
           <Plus size={20} color="#ffffff" />
-          <Text style={styles.fabText}>+ Збір</Text>
+          <Text style={styles.fabText}>{t('harvests.fabBtn')}</Text>
         </Pressable>
       </View>
 
@@ -448,12 +452,12 @@ export default function HarvestsScreen() {
                 setUndoToast(null);
               }}
             >
-              <Text style={styles.toastDetailText}>Деталі</Text>
+              <Text style={styles.toastDetailText}>{t('harvests.toastDetails')}</Text>
             </Pressable>
 
             <Pressable style={styles.toastUndoBtn} onPress={handleUndo}>
               <Undo2 size={14} color="#ffffff" />
-              <Text style={styles.toastUndoText}>Скасувати</Text>
+              <Text style={styles.toastUndoText}>{t('harvests.toastUndo')}</Text>
             </Pressable>
           </View>
         </View>

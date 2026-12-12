@@ -18,6 +18,7 @@ import { Calendar, Check, Plus, Trash2, Wheat, X } from 'lucide-react-native';
 import { createHarvestSchema } from '@smart-garden/validation';
 import type { HarvestDto, HarvestQuality, HarvestUnit } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
 
@@ -26,21 +27,31 @@ interface HarvestsTabProps {
   theme: ThemeTokens;
 }
 
-const UNIT_LABELS: Record<HarvestUnit, string> = {
-  GRAM: 'г',
-  KILOGRAM: 'кг',
-  PIECE: 'шт',
-  LITER: 'л',
+const UNIT_KEYS: Record<HarvestUnit, TranslationKey> = {
+  GRAM: 'plant.harvests.unit.GRAM',
+  KILOGRAM: 'plant.harvests.unit.KILOGRAM',
+  PIECE: 'plant.harvests.unit.PIECE',
+  LITER: 'plant.harvests.unit.LITER',
 };
 
-const QUALITY_LABELS: Record<HarvestQuality, { label: string; color: string; bg: string }> = {
-  EXCELLENT: { label: 'Відмінна', color: '#15803D', bg: '#DCFCE7' },
-  GOOD: { label: 'Добра', color: '#2563EB', bg: '#DBEAFE' },
-  AVERAGE: { label: 'Середня', color: '#D97706', bg: '#FEF3C7' },
-  POOR: { label: 'Низька', color: '#DC2626', bg: '#FEE2E2' },
+const QUALITY_CONFIG: Record<HarvestQuality, { key: TranslationKey; color: string; bg: string }> = {
+  EXCELLENT: { key: 'plant.harvests.quality.EXCELLENT', color: '#15803D', bg: '#DCFCE7' },
+  GOOD: { key: 'plant.harvests.quality.GOOD', color: '#2563EB', bg: '#DBEAFE' },
+  AVERAGE: { key: 'plant.harvests.quality.AVERAGE', color: '#D97706', bg: '#FEF3C7' },
+  POOR: { key: 'plant.harvests.quality.POOR', color: '#DC2626', bg: '#FEE2E2' },
 };
+
+function getQualityMeta(q: HarvestQuality) {
+  const cfg = QUALITY_CONFIG[q] ?? QUALITY_CONFIG.GOOD;
+  return {
+    label: translate(cfg.key),
+    color: cfg.color,
+    bg: cfg.bg,
+  };
+}
 
 function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
+  const { t, language } = useI18n();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -78,7 +89,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
       resetForm();
     },
     onError: (err) => {
-      setServerError(err instanceof ApiClientError ? err.message : 'Не вдалося додати запис урожаю');
+      setServerError(err instanceof ApiClientError ? err.message : t('plant.harvests.addErr'));
     },
   });
 
@@ -91,7 +102,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
-      Alert.alert('Помилка', err instanceof ApiClientError ? err.message : 'Не вдалося видалити запис');
+      Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.harvests.deleteErr'));
     },
   });
 
@@ -127,7 +138,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
       const errs: Record<string, string> = {};
       for (const issue of validation.error.issues) {
         const field = String(issue.path[0] ?? 'quantity');
-        errs[field] = issue.message;
+        errs[field] = localizeValidationMessage(issue.message);
       }
       setFormErrors(errs);
       return;
@@ -138,12 +149,15 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
 
   const confirmDelete = (harvest: HarvestDto) => {
     Alert.alert(
-      'Видалити урожай?',
-      `Ви впевнені, що хочете видалити запис на ${harvest.quantity} ${UNIT_LABELS[harvest.unit]}?`,
+      t('plant.harvests.deleteTitle'),
+      t('plant.harvests.deleteMsg', {
+        qty: harvest.quantity,
+        unit: t(UNIT_KEYS[harvest.unit]),
+      }),
       [
-        { text: 'Скасувати', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Видалити',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
             void deleteMutation.mutateAsync(harvest.id);
@@ -170,12 +184,12 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
     }
 
     const parts: string[] = [];
-    if (totalKg > 0) parts.push(`${totalKg.toFixed(1)} кг`);
-    if (totalPieces > 0) parts.push(`${totalPieces} шт`);
-    if (totalLiters > 0) parts.push(`${totalLiters.toFixed(1)} л`);
+    if (totalKg > 0) parts.push(`${totalKg.toFixed(1)} ${translate(UNIT_KEYS.KILOGRAM, undefined, language)}`);
+    if (totalPieces > 0) parts.push(`${totalPieces} ${translate(UNIT_KEYS.PIECE, undefined, language)}`);
+    if (totalLiters > 0) parts.push(`${totalLiters.toFixed(1)} ${translate(UNIT_KEYS.LITER, undefined, language)}`);
 
-    return parts.length > 0 ? parts.join(' • ') : '0 кг';
-  }, [harvests]);
+    return parts.length > 0 ? parts.join(' • ') : `0 ${translate(UNIT_KEYS.KILOGRAM, undefined, language)}`;
+  }, [harvests, language]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
@@ -186,7 +200,9 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
             <Wheat size={22} color="#D97706" />
           </View>
           <View>
-            <Text style={[styles.summaryLabel, { color: theme.mu }]}>Підсумок за сезон:</Text>
+            <Text style={[styles.summaryLabel, { color: theme.mu }]}>
+              {t('plant.harvests.seasonSummaryLabel')}
+            </Text>
             <Text style={[styles.summaryValue, { color: theme.tx }]}>{seasonSummary}</Text>
           </View>
         </View>
@@ -199,7 +215,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
           style={[styles.addBtn, { backgroundColor: '#D97706' }]}
         >
           <Plus size={16} color="#ffffff" />
-          <Text style={styles.addBtnText}>Додати</Text>
+          <Text style={styles.addBtnText}>{t('plant.harvests.addBtn')}</Text>
         </Pressable>
       </View>
 
@@ -213,14 +229,16 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
         {isLoading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator size="large" color="#D97706" />
-            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>Завантаження урожаїв...</Text>
+            <Text style={[styles.mutedText, { color: theme.mu, marginTop: 12 }]}>
+              {t('plant.harvests.loading')}
+            </Text>
           </View>
         ) : harvests.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <Wheat size={40} color={theme.mu} />
-            <Text style={[styles.emptyTitle, { color: theme.tx }]}>Урожай ще не зібрано</Text>
+            <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('plant.harvests.emptyTitle')}</Text>
             <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
-              Зафіксуйте перший зібраний урожай, вказавши вагу, кількість та оцінку якості.
+              {t('plant.harvests.emptySubtitle')}
             </Text>
             <Pressable
               onPress={() => {
@@ -230,12 +248,12 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
               style={[styles.emptyActionBtn, { backgroundColor: '#D97706' }]}
             >
               <Plus size={16} color="#ffffff" />
-              <Text style={styles.addBtnText}>Зафіксувати урожай</Text>
+              <Text style={styles.addBtnText}>{t('plant.harvests.emptyAction')}</Text>
             </Pressable>
           </View>
         ) : (
           harvests.map((item) => {
-            const qMeta = QUALITY_LABELS[item.quality] ?? QUALITY_LABELS.GOOD;
+            const qMeta = getQualityMeta(item.quality);
             return (
               <View
                 key={item.id}
@@ -243,7 +261,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
                 <View style={styles.harvestTopRow}>
                   <View>
                     <Text style={[styles.harvestQuantity, { color: theme.tx }]}>
-                      {item.quantity} {UNIT_LABELS[item.unit]}
+                      {item.quantity} {t(UNIT_KEYS[item.unit])}
                     </Text>
                     <Text style={[styles.harvestDate, { color: theme.mu }]}>
                       {formatDateUkrainian(item.harvestedAt)}
@@ -278,7 +296,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.tx }]}>Зафіксувати урожай</Text>
+              <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.harvests.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>
                 <X size={20} color={theme.mu} />
               </Pressable>
@@ -294,7 +312,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
               {/* Quantity and Unit */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: theme.tx }]}>
-                  Кількість <Text style={{ color: theme.danger }}>*</Text>
+                  {t('plant.harvests.qtyLabel')} <Text style={{ color: theme.danger }}>*</Text>
                 </Text>
                 <View style={styles.qtyUnitRow}>
                   <TextInput
@@ -311,7 +329,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
                   />
                   {/* Units Chips */}
                   <View style={styles.unitChips}>
-                    {(Object.keys(UNIT_LABELS) as HarvestUnit[]).map((uKey) => {
+                    {(Object.keys(UNIT_KEYS) as HarvestUnit[]).map((uKey) => {
                       const isSelected = unit === uKey;
                       return (
                         <Pressable
@@ -326,7 +344,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
                           ]}
                         >
                           <Text style={[styles.unitChipText, { color: isSelected ? '#ffffff' : theme.tx }]}>
-                            {UNIT_LABELS[uKey]}
+                            {t(UNIT_KEYS[uKey])}
                           </Text>
                         </Pressable>
                       );
@@ -340,11 +358,13 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
 
               {/* Quality Chips */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Якість урожаю</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>
+                  {t('plant.harvests.qualityLabel')}
+                </Text>
                 <View style={styles.chipsWrap}>
-                  {(Object.keys(QUALITY_LABELS) as HarvestQuality[]).map((qKey) => {
+                  {(Object.keys(QUALITY_CONFIG) as HarvestQuality[]).map((qKey) => {
                     const isSelected = quality === qKey;
-                    const meta = QUALITY_LABELS[qKey];
+                    const meta = getQualityMeta(qKey);
                     return (
                       <Pressable
                         key={qKey}
@@ -368,7 +388,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
 
               {/* Date */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Дата збору</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.harvests.dateLabel')}</Text>
                 <Pressable
                   onPress={() => setShowDatePicker(true)}
                   style={[styles.input, styles.dateRowBtn, { backgroundColor: theme.bg, borderColor: theme.bd }]}
@@ -382,11 +402,11 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
 
               {/* Notes */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: theme.tx }]}>Примітки</Text>
+                <Text style={[styles.fieldLabel, { color: theme.tx }]}>{t('plant.harvests.notesLabel')}</Text>
                 <TextInput
                   value={notes}
                   onChangeText={setNotes}
-                  placeholder="Смак, кондиція, сорт..."
+                  placeholder={t('plant.harvests.notesPlaceholder')}
                   placeholderTextColor={theme.mu}
                   multiline
                   numberOfLines={3}
@@ -410,7 +430,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
               ) : (
                 <>
                   <Check size={18} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>Зберегти урожай</Text>
+                  <Text style={styles.submitBtnText}>{t('plant.harvests.submit')}</Text>
                 </>
               )}
             </Pressable>

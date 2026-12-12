@@ -15,6 +15,7 @@ import {
   Gauge,
   Sprout,
 } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { WeatherData, WeatherSettings } from '../types';
 import { getWeatherCodeInfo } from '../lib/weather-codes';
@@ -31,6 +32,8 @@ interface CurrentWeatherCardProps {
 
 export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, settings }: CurrentWeatherCardProps) {
   const { theme } = useTheme();
+  const { t, language } = useI18n();
+  void language;
   const current = weather.current;
   const today = weather.daily[0];
 
@@ -96,7 +99,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
             {codeInfo.label}
           </Text>
           <Text style={[styles.feelsLike, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-            Відчувається як {feelsLike}
+            {t('weather.current.feelsLike', { temp: feelsLike })}
           </Text>
         </View>
 
@@ -112,7 +115,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
             {current.relativeHumidity}%
           </Text>
           <Text style={[styles.statLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-            Вологість
+            {t('weather.current.humidity')}
           </Text>
         </View>
 
@@ -122,7 +125,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
             {formatWindSpeed(current.windSpeed, settings.windUnit)}
           </Text>
           <Text style={[styles.statLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-            Вітер
+            {t('weather.current.wind')}
           </Text>
         </View>
 
@@ -132,7 +135,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
             {minTemp}…{maxTemp}
           </Text>
           <Text style={[styles.statLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-            Мін / Макс
+            {t('weather.current.minMax')}
           </Text>
         </View>
       </View>
@@ -142,7 +145,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
         <View style={styles.subStatItem}>
           <Gauge size={14} color={theme.mu} />
           <Text style={[styles.subStatText, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-            Тиск: {Math.round(current.surfacePressure)} гПа
+            {t('weather.current.pressure', { val: Math.round(current.surfacePressure) })}
           </Text>
         </View>
 
@@ -150,7 +153,9 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
           <View style={styles.subStatItem}>
             <Droplets size={14} color="#2980B9" />
             <Text style={[styles.subStatText, { color: '#2980B9' }]} maxFontSizeMultiplier={1.3}>
-              Опади: {formatPrecipitation(current.precipitation, settings.precipUnit)}
+              {t('weather.current.precip', {
+                val: formatPrecipitation(current.precipitation, settings.precipUnit),
+              })}
             </Text>
           </View>
         )}
@@ -170,14 +175,14 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
           <View style={styles.soilHeader}>
             <Sprout size={14} color={theme.ac} />
             <Text style={[styles.soilTitle, { color: theme.ac }]} maxFontSizeMultiplier={1.3}>
-              Ґрунтові показники саду
+              {t('weather.current.soilTitle')}
             </Text>
           </View>
           <View style={styles.soilGrid}>
             {typeof currentHourly?.soilTemperature0cm === 'number' && (
               <View style={styles.soilGridItem}>
                 <Text style={[styles.soilItemLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                  Темп. поверхні ґрунту:
+                  {t('weather.current.soilTemp')}
                 </Text>
                 <Text style={[styles.soilItemValue, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
                   {formatTemperature(currentHourly.soilTemperature0cm, settings.tempUnit)}
@@ -187,7 +192,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
             {typeof currentHourly?.soilMoisture0to1cm === 'number' && (
               <View style={styles.soilGridItem}>
                 <Text style={[styles.soilItemLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                  Вологість шару 0–1 см:
+                  {t('weather.current.soilMoisture')}
                 </Text>
                 <Text style={[styles.soilItemValue, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
                   {Math.round(currentHourly.soilMoisture0to1cm * 100)}%

@@ -12,7 +12,8 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search, X } from 'lucide-react-native';
 import { api } from '@/src/lib/api';
-import { CATEGORY_EMOJI, PLANT_CATEGORY_LABEL } from '@/src/lib/zone-labels';
+import { CATEGORY_EMOJI, plantCategoryLabel } from '@/src/lib/zone-labels';
+import { useI18n } from '@/src/i18n';
 import { useZoneEditorStore } from '../store';
 
 export type CatalogTheme = {
@@ -26,16 +27,6 @@ export type CatalogTheme = {
 };
 
 const FILTERS = ['ALL', 'VEGETABLE', 'TREE', 'FLOWER', 'SHRUB', 'BERRY', 'HERB', 'OTHER'] as const;
-const FL: Record<string, string> = {
-  ALL: 'Усі',
-  VEGETABLE: 'Овочі',
-  TREE: 'Дерева',
-  FLOWER: 'Квіти',
-  SHRUB: 'Кущі',
-  BERRY: 'Ягоди',
-  HERB: 'Зелень',
-  OTHER: 'Інше',
-};
 
 type Props = {
   open: boolean;
@@ -54,6 +45,7 @@ export function PlantCatalogSheet({
   centerMeters,
   asSidePanel = false,
 }: Props) {
+  const { t } = useI18n();
   const catalog = useZoneEditorStore((s) => s.catalog);
   const setCatalog = useZoneEditorStore((s) => s.setCatalog);
   const add = useZoneEditorStore((s) => s.addPlantFromType);
@@ -115,7 +107,7 @@ export function PlantCatalogSheet({
     >
       <View style={styles.header}>
         <Text maxFontSizeMultiplier={1.3} style={[styles.title, { color: theme.tx }]}>
-          Каталог рослин
+          {t('zoneEditor.catalog.title')}
         </Text>
         <Pressable hitSlop={12} onPress={onClose} style={styles.closeBtn}>
           <X size={20} color={theme.mu} />
@@ -126,7 +118,7 @@ export function PlantCatalogSheet({
         <Search size={16} color={theme.mu} />
         <TextInput
           style={[styles.searchInput, { color: theme.tx }]}
-          placeholder="Пошук за назвою"
+          placeholder={t('zoneEditor.catalog.searchPlaceholder')}
           placeholderTextColor={theme.mu}
           value={localQ}
           onChangeText={setLocalQ}
@@ -151,12 +143,14 @@ export function PlantCatalogSheet({
               maxFontSizeMultiplier={1.3}
               style={[styles.tabText, { color: catalog.tab === tab ? '#fff' : theme.tx }]}
             >
-              {tab === 'catalog' ? 'Базові' : 'Мої'}
+              {tab === 'catalog'
+                ? t('zoneEditor.catalog.tabCatalog')
+                : t('zoneEditor.catalog.tabMine')}
             </Text>
           </Pressable>
         ))}
         <Text maxFontSizeMultiplier={1.3} style={[styles.count, { color: theme.mu }]}>
-          Типів: {total}
+          {t('zoneEditor.catalog.typesCount', { count: total })}
         </Text>
       </View>
 
@@ -181,7 +175,7 @@ export function PlantCatalogSheet({
               maxFontSizeMultiplier={1.3}
               style={[styles.chipText, { color: catalog.category === item ? '#fff' : theme.tx }]}
             >
-              {FL[item]}
+              {item === 'ALL' ? t('zoneEditor.catalog.filterAll') : plantCategoryLabel(item)}
             </Text>
           </Pressable>
         )}
@@ -200,7 +194,7 @@ export function PlantCatalogSheet({
         style={[styles.createBtn, { borderColor: theme.bd, backgroundColor: theme.bg }]}
       >
         <Text maxFontSizeMultiplier={1.3} style={[styles.createText, { color: theme.ac }]}>
-          Створити власний тип
+          {t('zoneEditor.catalog.createCustomBtn')}
         </Text>
       </Pressable>
     </View>
@@ -234,6 +228,7 @@ function CatalogBody({
   onAdd: (t: { id: string; name: string; category: string }) => void;
   theme: { bd: string; bg: string; tx: string; mu: string; ac: string };
 }) {
+  const { t } = useI18n();
   if (loading) {
     return (
       <View style={styles.center}>
@@ -245,7 +240,7 @@ function CatalogBody({
     return (
       <View style={styles.center}>
         <Text maxFontSizeMultiplier={1.3} style={[styles.muted, { color: theme.mu }]}>
-          Не вдалося завантажити каталог
+          {t('zoneEditor.catalog.loadErr')}
         </Text>
       </View>
     );
@@ -253,7 +248,7 @@ function CatalogBody({
   return (
     <FlatList
       data={shown}
-      keyExtractor={(t) => t.id}
+      keyExtractor={(item) => item.id}
       showsVerticalScrollIndicator={false}
       removeClippedSubviews={true}
       initialNumToRender={12}
@@ -273,11 +268,11 @@ function CatalogBody({
               {item.name}
             </Text>
             <Text maxFontSizeMultiplier={1.3} style={[styles.rowCat, { color: theme.mu }]}>
-              {PLANT_CATEGORY_LABEL[item.category] ?? item.category}
+              {plantCategoryLabel(item.category)}
             </Text>
           </View>
           <Pressable
-            accessibilityLabel={`Додати ${item.name}`}
+            accessibilityLabel={t('zoneEditor.catalog.addA11y', { name: item.name })}
             onPress={() => onAdd(item)}
             style={[styles.addBtn, { backgroundColor: theme.ac }]}
             hitSlop={6}

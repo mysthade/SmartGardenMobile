@@ -2,19 +2,20 @@ import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, FileText, Sprout, Trash2, X } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { translate, useI18n, type TranslationKey } from '@/src/i18n';
 import type { CatalogTheme } from './PlantCatalogSheet';
 import type { CanvasPlant } from '../store';
 import { useZoneEditorStore } from '../store';
 
-const STATUS_LABEL: Record<string, string> = {
-  PLANNED: 'Заплановано',
-  PLANTED: 'Посаджено',
-  GROWING: 'Росте',
-  FLOWERING: 'Цвіте',
-  FRUITING: 'Плодоносить',
-  HARVESTING: 'Збір урожаю',
-  FINISHED: 'Завершено',
-  HAS_PROBLEM: 'Є проблема',
+const STATUS_KEY_MAP: Record<string, TranslationKey> = {
+  PLANNED: 'plantStatus.PLANNED',
+  PLANTED: 'plantStatus.PLANTED',
+  GROWING: 'plantStatus.GROWING',
+  FLOWERING: 'plantStatus.FLOWERING',
+  FRUITING: 'plantStatus.FRUITING',
+  HARVESTING: 'plantStatus.HARVESTING',
+  FINISHED: 'plantStatus.FINISHED',
+  HAS_PROBLEM: 'plantStatus.HAS_PROBLEM',
 };
 
 type Props = {
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export function PlantDetailSheet({ plant, onClose, theme }: Props) {
+  const { t, locale } = useI18n();
   const router = useRouter();
   const deleteSelected = useZoneEditorStore((s) => s.deleteSelected);
   const commitPlantPosition = useZoneEditorStore((s) => s.commitPlantPosition);
@@ -50,7 +52,7 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
               maxFontSizeMultiplier={1.3}
               style={[styles.title, { color: theme.tx }]}
             >
-              {plant?.name ?? 'Рослина'}
+              {plant?.name ?? t('zoneEditor.detail.fallbackName')}
             </Text>
           </View>
           <Pressable hitSlop={12} onPress={onClose} style={styles.closeBtn}>
@@ -59,33 +61,42 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
         </View>
 
         {!plant ? (
-          <Text style={[styles.hint, { color: theme.mu }]}>Оберіть рослину на схемі</Text>
+          <Text style={[styles.hint, { color: theme.mu }]}>{t('zoneEditor.detail.pickHint')}</Text>
         ) : (
           <>
             <View style={styles.meta}>
-              <Meta label="Тип" value={plant.plantType?.name ?? '—'} theme={theme} />
               <Meta
-                label="Статус"
-                value={STATUS_LABEL[plant.status] ?? plant.status}
+                label={t('zoneEditor.detail.typeLabel')}
+                value={plant.plantType?.name ?? '—'}
                 theme={theme}
               />
               <Meta
-                label="Позиція (X × Y)"
+                label={t('zoneEditor.detail.statusLabel')}
+                value={STATUS_KEY_MAP[plant.status] ? translate(STATUS_KEY_MAP[plant.status]) : plant.status}
+                theme={theme}
+              />
+              <Meta
+                label={t('zoneEditor.detail.posLabel')}
                 value={
                   Number.isFinite(plant.positionX) && Number.isFinite(plant.positionY)
-                    ? `${plant.positionX.toFixed(2)} м × ${plant.positionY.toFixed(2)} м`
-                    : 'Не вказано'
+                    ? t('zoneEditor.detail.posValue', {
+                        x: plant.positionX.toFixed(2),
+                        y: plant.positionY.toFixed(2),
+                      })
+                    : t('zoneEditor.detail.posUnset')
                 }
                 theme={theme}
               />
               <Meta
-                label="Діаметр"
-                value={`${(Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4).toFixed(2)} м`}
+                label={t('zoneEditor.detail.diameterLabel')}
+                value={t('zoneEditor.detail.diameterValue', {
+                  size: (Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4).toFixed(2),
+                })}
                 theme={theme}
               />
               <Meta
-                label="Посаджено"
-                value={plant.plantedAt ? new Date(plant.plantedAt).toLocaleDateString('uk-UA') : '—'}
+                label={t('zoneEditor.detail.plantedLabel')}
+                value={plant.plantedAt ? new Date(plant.plantedAt).toLocaleDateString(locale) : '—'}
                 theme={theme}
               />
             </View>
@@ -93,11 +104,11 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
             {/* Блок точного зсуву стрілками ← ↑ ↓ → (крок сітки) */}
             <View style={[styles.nudgeBox, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
               <Text maxFontSizeMultiplier={1.3} style={[styles.nudgeLabel, { color: theme.mu }]}>
-                Точний зсув (крок {gridStepM} м):
+                {t('zoneEditor.detail.nudgeLabel', { step: gridStepM })}
               </Text>
               <View style={styles.dpad}>
                 <Pressable
-                  accessibilityLabel="Зсунути вгору"
+                  accessibilityLabel={t('zoneEditor.detail.nudgeUpA11y')}
                   onPress={() => handleNudge(0, -gridStepM)}
                   style={[styles.nudgeBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
                   hitSlop={8}
@@ -106,7 +117,7 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
                 </Pressable>
                 <View style={styles.dpadRow}>
                   <Pressable
-                    accessibilityLabel="Зсунути вліво"
+                    accessibilityLabel={t('zoneEditor.detail.nudgeLeftA11y')}
                     onPress={() => handleNudge(-gridStepM, 0)}
                     style={[styles.nudgeBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
                     hitSlop={8}
@@ -114,7 +125,7 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
                     <ArrowLeft size={20} color={theme.tx} />
                   </Pressable>
                   <Pressable
-                    accessibilityLabel="Зсунути вниз"
+                    accessibilityLabel={t('zoneEditor.detail.nudgeDownA11y')}
                     onPress={() => handleNudge(0, gridStepM)}
                     style={[styles.nudgeBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
                     hitSlop={8}
@@ -122,7 +133,7 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
                     <ArrowDown size={20} color={theme.tx} />
                   </Pressable>
                   <Pressable
-                    accessibilityLabel="Зсунути вправо"
+                    accessibilityLabel={t('zoneEditor.detail.nudgeRightA11y')}
                     onPress={() => handleNudge(gridStepM, 0)}
                     style={[styles.nudgeBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
                     hitSlop={8}
@@ -143,29 +154,33 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
               >
                 <FileText size={16} color="#ffffff" />
                 <Text maxFontSizeMultiplier={1.3} style={[styles.btnText, { color: '#ffffff' }]}>
-                  Відкрити картку
+                  {t('zoneEditor.detail.openCardBtn')}
                 </Text>
               </Pressable>
 
               <Pressable
                 onPress={() => {
-                  Alert.alert('Видалити рослину?', `«${plant.name}» буде прибрано зі схеми.`, [
-                    { text: 'Скасувати', style: 'cancel' },
-                    {
-                      text: 'Видалити',
-                      style: 'destructive',
-                      onPress: () => {
-                        deleteSelected();
-                        onClose();
+                  Alert.alert(
+                    t('zoneEditor.detail.deleteTitle'),
+                    t('zoneEditor.detail.deleteMsg', { name: plant.name }),
+                    [
+                      { text: t('common.cancel'), style: 'cancel' },
+                      {
+                        text: t('common.delete'),
+                        style: 'destructive',
+                        onPress: () => {
+                          deleteSelected();
+                          onClose();
+                        },
                       },
-                    },
-                  ]);
+                    ],
+                  );
                 }}
                 style={[styles.btn, { borderColor: theme.danger }]}
               >
                 <Trash2 size={16} color={theme.danger} />
                 <Text maxFontSizeMultiplier={1.3} style={[styles.btnText, { color: theme.danger }]}>
-                  Видалити
+                  {t('common.delete')}
                 </Text>
               </Pressable>
             </View>

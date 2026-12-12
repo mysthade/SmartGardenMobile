@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Square, X } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
 interface RectanglePlotWizardModalProps {
@@ -20,11 +21,11 @@ interface RectanglePlotWizardModalProps {
 }
 
 const PRESETS = [
-  { label: '3 сотки (15 × 20 м)', wM: 15, hM: 20 },
-  { label: '6 соток (20 × 30 м)', wM: 20, hM: 30 },
-  { label: '10 соток (25 × 40 м)', wM: 25, hM: 40 },
-  { label: '15 соток (30 × 50 м)', wM: 30, hM: 50 },
-  { label: '20 соток (40 × 50 м)', wM: 40, hM: 50 },
+  { sotki: 3, wM: 15, hM: 20 },
+  { sotki: 6, wM: 20, hM: 30 },
+  { sotki: 10, wM: 25, hM: 40 },
+  { sotki: 15, wM: 30, hM: 50 },
+  { sotki: 20, wM: 40, hM: 50 },
 ];
 
 export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardModal({
@@ -33,6 +34,7 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
   onApplied,
   isDark,
 }: RectanglePlotWizardModalProps) {
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const planWidthCm = useGardenPlannerStore((s) => s.plan.widthCm);
   const planHeightCm = useGardenPlannerStore((s) => s.plan.heightCm);
@@ -60,11 +62,11 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
     const hNum = parseFloat(heightM.replace(',', '.'));
 
     if (isNaN(wNum) || wNum < 2 || wNum > 500) {
-      setError('Ширина має бути в діапазоні від 2 до 500 метрів');
+      setError(t('planner.rectWizard.widthErr'));
       return;
     }
     if (isNaN(hNum) || hNum < 2 || hNum > 500) {
-      setError('Довжина має бути в діапазоні від 2 до 500 метрів');
+      setError(t('planner.rectWizard.heightErr'));
       return;
     }
 
@@ -88,9 +90,9 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: border }]}>
             <View>
-              <Text style={[styles.title, { color: text }]}>Прямокутна ділянка (Ш × Д)</Text>
+              <Text style={[styles.title, { color: text }]}>{t('planner.rectWizard.title')}</Text>
               <Text style={[styles.subtitle, { color: muted }]}>
-                Майстер створення ділянки за точними розмірами
+                {t('planner.rectWizard.subtitle')}
               </Text>
             </View>
             <Pressable style={[styles.closeBtn, { backgroundColor: cardBg }]} onPress={onClose}>
@@ -100,26 +102,39 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             {/* Quick Presets */}
-            <Text style={[styles.sectionTitle, { color: muted }]}>Популярні площі ділянок</Text>
+            <Text style={[styles.sectionTitle, { color: muted }]}>
+              {t('planner.rectWizard.popularTitle')}
+            </Text>
             <View style={styles.presetsGrid}>
-              {PRESETS.map((p) => (
-                <Pressable
-                  key={p.label}
-                  style={[styles.presetCard, { backgroundColor: cardBg, borderColor: border }]}
-                  onPress={() => handleApplyPreset(p.wM, p.hM)}
-                >
-                  <Square size={16} color="#0ea5e9" style={{ marginRight: 6 }} />
-                  <Text style={[styles.presetText, { color: text }]}>{p.label}</Text>
-                </Pressable>
-              ))}
+              {PRESETS.map((p) => {
+                const presetLabel = t('planner.rectWizard.presetLabel', {
+                  sotki: p.sotki,
+                  w: p.wM,
+                  h: p.hM,
+                });
+                return (
+                  <Pressable
+                    key={p.sotki}
+                    style={[styles.presetCard, { backgroundColor: cardBg, borderColor: border }]}
+                    onPress={() => handleApplyPreset(p.wM, p.hM)}
+                  >
+                    <Square size={16} color="#0ea5e9" style={{ marginRight: 6 }} />
+                    <Text style={[styles.presetText, { color: text }]}>{presetLabel}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             {/* Custom Inputs */}
-            <Text style={[styles.sectionTitle, { color: muted, marginTop: 16 }]}>Власні точні розміри (метри)</Text>
+            <Text style={[styles.sectionTitle, { color: muted, marginTop: 16 }]}>
+              {t('planner.rectWizard.customTitle')}
+            </Text>
 
             <View style={styles.inputsRow}>
               <View style={styles.inputWrap}>
-                <Text style={[styles.inputLabel, { color: muted }]}>Ширина (X)</Text>
+                <Text style={[styles.inputLabel, { color: muted }]}>
+                  {t('planner.rectWizard.widthLabel')}
+                </Text>
                 <View style={[styles.inputContainer, { backgroundColor: cardBg, borderColor: border }]}>
                   <TextInput
                     style={[styles.input, { color: text }]}
@@ -132,12 +147,14 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
                     placeholder="20.0"
                     placeholderTextColor={muted}
                   />
-                  <Text style={[styles.inputUnit, { color: muted }]}>м</Text>
+                  <Text style={[styles.inputUnit, { color: muted }]}>{t('planner.unit.m')}</Text>
                 </View>
               </View>
 
               <View style={styles.inputWrap}>
-                <Text style={[styles.inputLabel, { color: muted }]}>Довжина (Y)</Text>
+                <Text style={[styles.inputLabel, { color: muted }]}>
+                  {t('planner.rectWizard.heightLabel')}
+                </Text>
                 <View style={[styles.inputContainer, { backgroundColor: cardBg, borderColor: border }]}>
                   <TextInput
                     style={[styles.input, { color: text }]}
@@ -150,7 +167,7 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
                     placeholder="30.0"
                     placeholderTextColor={muted}
                   />
-                  <Text style={[styles.inputUnit, { color: muted }]}>м</Text>
+                  <Text style={[styles.inputUnit, { color: muted }]}>{t('planner.unit.m')}</Text>
                 </View>
               </View>
             </View>
@@ -158,7 +175,11 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
             {/* Live calculation info */}
             <View style={[styles.infoBanner, { backgroundColor: cardBg, borderColor: border }]}>
               <Text style={[styles.infoText, { color: text }]}>
-                Розрахункова площа: <Text style={{ fontWeight: '700', color: '#10b981' }}>{currentAreaM2.toFixed(1)} м²</Text> ({currentSotki} соток)
+                {t('planner.rectWizard.calcArea')}
+                <Text style={{ fontWeight: '700', color: '#10b981' }}>
+                  {currentAreaM2.toFixed(1)} {t('planner.unit.sqM')}
+                </Text>{' '}
+                {t('planner.areaSummary.sotki', { val: currentSotki })}
               </Text>
             </View>
 
@@ -167,7 +188,7 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
             {/* Action buttons */}
             <Pressable style={styles.submitBtn} onPress={handleApply}>
               <Check size={18} color="#ffffff" style={{ marginRight: 6 }} />
-              <Text style={styles.submitBtnText}>Встановити розміри ділянки</Text>
+              <Text style={styles.submitBtnText}>{t('planner.rectWizard.submit')}</Text>
             </Pressable>
           </ScrollView>
         </View>

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AlertTriangle, RotateCw, WifiOff } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { formatApiError, isNetworkError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
 
@@ -17,12 +18,14 @@ interface QueryErrorCardProps {
 export function QueryErrorCard({
   error,
   title,
-  fallbackMessage = 'Не вдалося завантажити дані',
+  fallbackMessage,
   onRetry,
 }: QueryErrorCardProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const network = isNetworkError(error);
-  const message = formatApiError(error, fallbackMessage);
+  const resolvedFallback = fallbackMessage ?? t('errors.loadFailed');
+  const message = formatApiError(error, resolvedFallback);
 
   return (
     <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
@@ -34,7 +37,7 @@ export function QueryErrorCard({
         )}
       </View>
       <Text style={[styles.title, { color: theme.tx, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={1.3}>
-        {title ?? (network ? 'Немає зʼєднання з сервером' : 'Помилка завантаження')}
+        {title ?? (network ? t('errors.noServerConnection') : t('errors.loadingErrorTitle'))}
       </Text>
       <Text style={[styles.message, { color: theme.mu, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={1.3}>
         {message}
@@ -42,13 +45,13 @@ export function QueryErrorCard({
       {onRetry ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Повторити завантаження"
+          accessibilityLabel={t('errors.retryAccessibility')}
           onPress={onRetry}
           style={[styles.retryBtn, { backgroundColor: theme.ac }]}
         >
           <RotateCw size={15} color="#ffffff" />
           <Text style={[styles.retryText, { fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={1.3}>
-            Повторити
+            {t('common.retry')}
           </Text>
         </Pressable>
       ) : null}

@@ -23,6 +23,7 @@ import {
 import { api } from '@/src/lib/api';
 import type { ZoneDto } from '@smart-garden/types';
 import { formatApiError } from '@/src/lib/api-errors';
+import { translate, useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import {
   STATUS_MAP,
@@ -48,14 +49,15 @@ function confirmAction(title: string, message: string, onConfirm: () => void) {
     }
   } else {
     Alert.alert(title, message, [
-      { text: 'Скасувати', style: 'cancel' },
-      { text: 'Видалити', style: 'destructive', onPress: onConfirm },
+      { text: translate('common.cancel'), style: 'cancel' },
+      { text: translate('common.delete'), style: 'destructive', onPress: onConfirm },
     ]);
   }
 }
 
 export default function GardensScreen() {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
@@ -151,7 +153,7 @@ export default function GardensScreen() {
       setGardenArea('');
     },
     onError: (err) => {
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося створити сад'));
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.createGardenErr')));
     },
   });
 
@@ -162,14 +164,14 @@ export default function GardensScreen() {
       setSelectedGardenId(null);
     },
     onError: (err) => {
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося видалити сад'));
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.deleteGardenErr')));
     },
   });
 
   const createZoneMutation = useMutation({
     mutationFn: () => {
       if (!activeGardenId) {
-        throw new Error('Спочатку виберіть або створіть сад');
+        throw new Error(t('gardens.screen.selectGardenFirst'));
       }
       return api.createZone(activeGardenId, {
         name: zoneName.trim(),
@@ -187,7 +189,7 @@ export default function GardensScreen() {
       setZoneHeight('');
     },
     onError: (error) => {
-      setZoneError(formatApiError(error, 'Не вдалося створити зону'));
+      setZoneError(formatApiError(error, t('gardens.screen.createZoneErr')));
     },
   });
 
@@ -209,7 +211,7 @@ export default function GardensScreen() {
       if (context?.previousZones) {
         queryClient.setQueryData(['zones', activeGardenId], context.previousZones);
       }
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося видалити зону'));
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.deleteZoneErr')));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['zones', activeGardenId] });
@@ -240,7 +242,7 @@ export default function GardensScreen() {
       setPlantQuantity('1');
     },
     onError: (err) => {
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося посадити рослину'));
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.createPlantErr')));
     },
   });
 
@@ -262,7 +264,7 @@ export default function GardensScreen() {
       if (context?.previousPlants) {
         queryClient.setQueryData(['plants', 'all'], context.previousPlants);
       }
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося видалити рослину'));
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.deletePlantErr')));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['plants'] });
@@ -291,7 +293,7 @@ export default function GardensScreen() {
       setHarvestNotes('');
     },
     onError: (err) => {
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося зафіксувати урожай'));
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.createHarvestErr')));
     },
   });
 
@@ -312,7 +314,7 @@ export default function GardensScreen() {
       setCareNotes('');
     },
     onError: (err) => {
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося зафіксувати догляд'));
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.createCareErr')));
     },
   });
 
@@ -335,11 +337,13 @@ export default function GardensScreen() {
 
   const handleDeleteGarden = useCallback(
     (id: string, name: string) => {
-      confirmAction('Видалити сад?', `Видалити сад "${name}"?`, () =>
-        deleteGardenMutation.mutate(id),
+      confirmAction(
+        t('gardens.screen.deleteGardenTitle'),
+        t('gardens.screen.deleteGardenMsg', { name }),
+        () => deleteGardenMutation.mutate(id),
       );
     },
-    [deleteGardenMutation],
+    [deleteGardenMutation, t],
   );
 
   const prefetchZoneLayout = useCallback(
@@ -364,12 +368,12 @@ export default function GardensScreen() {
   const handleDeleteZone = useCallback(
     (zoneId: string, zoneNameVal: string) => {
       confirmAction(
-        'Видалити зону?',
-        `Видалити зону "${zoneNameVal}" разом із рослинами?`,
+        t('gardens.screen.deleteZoneTitle'),
+        t('gardens.screen.deleteZoneMsg', { name: zoneNameVal }),
         () => deleteZoneMutation.mutate(zoneId),
       );
     },
-    [deleteZoneMutation],
+    [deleteZoneMutation, t],
   );
 
   const handleToggleHighlightPlant = useCallback((plantId: string) => {
@@ -386,11 +390,13 @@ export default function GardensScreen() {
 
   const handleDeletePlant = useCallback(
     (plantId: string, plantNameVal: string) => {
-      confirmAction('Видалити рослину?', `Прибрати "${plantNameVal}" із грядки?`, () =>
-        deletePlantMutation.mutate(plantId),
+      confirmAction(
+        t('gardens.screen.deletePlantTitle'),
+        t('gardens.screen.deletePlantMsg', { name: plantNameVal }),
+        () => deletePlantMutation.mutate(plantId),
       );
     },
-    [deletePlantMutation],
+    [deletePlantMutation, t],
   );
 
   const renderZoneItem = useCallback(
@@ -444,9 +450,9 @@ export default function GardensScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.title, { color: theme.tx }]}>Мої сади та зони</Text>
+          <Text style={[styles.title, { color: theme.tx }]}>{t('gardens.screen.title')}</Text>
           <Text style={[styles.subtitle, { color: theme.mu }]}>
-            Керуйте ділянками, грядками та висадженими культурами
+            {t('gardens.screen.subtitle')}
           </Text>
         </View>
         <Pressable
@@ -454,7 +460,7 @@ export default function GardensScreen() {
           onPress={() => setAddGardenOpen(true)}
         >
           <Plus size={16} color="#fff" />
-          <Text style={styles.addGardenBtnText}>Сад</Text>
+          <Text style={styles.addGardenBtnText}>{t('gardens.screen.addGarden')}</Text>
         </Pressable>
       </View>
 
@@ -475,23 +481,27 @@ export default function GardensScreen() {
       <View style={styles.zonesHeader}>
         <View style={styles.zonesTitleRow}>
           <Layers size={18} color={theme.ac} />
-          <Text style={[styles.zonesTitle, { color: theme.tx }]}>Зони саду ({zones.length})</Text>
+          <Text style={[styles.zonesTitle, { color: theme.tx }]}>
+            {t('gardens.screen.zonesCount', { count: zones.length })}
+          </Text>
         </View>
         {activeGardenId ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Відкрити планувальник території"
+              accessibilityLabel={t('gardens.screen.plannerA11y')}
               style={[styles.addZoneBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
               onPress={() => router.push(`/gardens/${activeGardenId}/planner` as never)}
             >
               <Map size={14} color={theme.ac} />
-              <Text style={[styles.addZoneBtnText, { color: theme.ac }]}>Планувальник</Text>
+              <Text style={[styles.addZoneBtnText, { color: theme.ac }]}>
+                {t('gardens.screen.plannerBtn')}
+              </Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Додати нову зону"
+              accessibilityLabel={t('gardens.screen.addZoneA11y')}
               style={[styles.addZoneBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
               onPress={() => {
                 setZoneError(null);
@@ -499,7 +509,9 @@ export default function GardensScreen() {
               }}
             >
               <Plus size={14} color={theme.ac} />
-              <Text style={[styles.addZoneBtnText, { color: theme.ac }]}>Зона</Text>
+              <Text style={[styles.addZoneBtnText, { color: theme.ac }]}>
+                {t('gardens.screen.addZoneBtn')}
+              </Text>
             </Pressable>
           </View>
         ) : null}
@@ -533,7 +545,7 @@ export default function GardensScreen() {
           ) : (gardensQuery.isError && !gardensQuery.data) || (zonesQuery.isError && !zonesQuery.data) ? (
             <QueryErrorCard
               error={zonesQuery.error ?? gardensQuery.error}
-              fallbackMessage="Не вдалося завантажити сади та зони"
+              fallbackMessage={t('gardens.screen.loadError')}
               onRetry={() => {
                 void gardensQuery.refetch();
                 if (activeGardenId) void zonesQuery.refetch();
@@ -544,10 +556,10 @@ export default function GardensScreen() {
             <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <Map size={40} color={theme.mu} />
               <Text style={[styles.emptyTitle, { color: theme.tx, fontSize: theme.fontSize.lg }]}>
-                Немає зон у цьому саді
+                {t('gardens.screen.emptyZonesTitle')}
               </Text>
               <Text style={[styles.muted, { color: theme.mu, fontSize: theme.fontSize.sm }]}>
-                Створіть грядку, теплицю або клумбу, щоб висаджувати рослини.
+                {t('gardens.screen.emptyZonesHint')}
               </Text>
               <Pressable
                 style={[styles.createFirstBtn, { backgroundColor: theme.ac }]}
@@ -558,7 +570,7 @@ export default function GardensScreen() {
               >
                 <Plus size={16} color="#fff" />
                 <Text style={[styles.createFirstBtnText, { fontSize: theme.fontSize.md }]}>
-                  Створити першу зону
+                  {t('gardens.screen.createFirstZone')}
                 </Text>
               </Pressable>
             </View>

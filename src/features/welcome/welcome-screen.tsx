@@ -3,26 +3,29 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthBackground, PrimaryButton } from '@/src/components/auth/auth-chrome';
 import { BackButton, ThemeToggleButton } from '@/src/components/auth/icon-buttons';
+import { LanguageTogglePill } from '@/src/components/LanguageSwitcher';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { sheetShadow } from '@/src/components/auth/shadows';
 import { GardenHero } from './garden-hero';
 import { welcomeStyles as s } from './welcome-styles';
 
-const FEATURES: Array<{ icon: string; label: string }> = [
-  { icon: '🗺️', label: '3D-планувальник' },
-  { icon: '🌦️', label: 'Прогноз погоди' },
-  { icon: '🥕', label: '94 культури' },
-];
-
 export default function WelcomeScreen() {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
   const heroWidth = Math.min(windowWidth * 0.82, 340);
   const heroHeight = (heroWidth * 190) / 300;
   const heroScale = windowHeight < 700 ? 0.82 : 1;
+
+  const features: Array<{ icon: string; label: string }> = [
+    { icon: '🗺️', label: t('welcome.featurePlanner') },
+    { icon: '🌦️', label: t('welcome.featureWeather') },
+    { icon: '🥕', label: t('welcome.featureCrops') },
+  ];
 
   return (
     <AuthBackground>
@@ -37,18 +40,21 @@ export default function WelcomeScreen() {
         <View style={s.topZone}>
           <View style={styles.topRow}>
             <View style={styles.spacer} />
-            <ThemeToggleButton />
+            <View style={styles.topActions}>
+              <LanguageTogglePill />
+              <ThemeToggleButton />
+            </View>
           </View>
 
-          <Text style={[s.logo, { color: theme.ac2 }]}>🌱 Smart Garden</Text>
+          <Text style={[s.logo, { color: theme.ac2 }]}>🌱 {t('common.appName')}</Text>
 
           <View style={{ transform: [{ scale: heroScale }] }}>
             <GardenHero theme={theme} width={heroWidth} height={heroHeight} />
           </View>
 
           <View style={s.chips}>
-            <HintChip theme={theme} text="📅 Задачі на сьогодні" />
-            <HintChip theme={theme} text="📸 Фото-щоденник" />
+            <HintChip theme={theme} text={t('welcome.chipTasks')} />
+            <HintChip theme={theme} text={t('welcome.chipJournal')} />
           </View>
         </View>
 
@@ -64,15 +70,15 @@ export default function WelcomeScreen() {
           ]}
         >
           <Text style={[s.title, { color: theme.tx }]}>
-            Ваш сад — {'\n'}
-            <Text style={{ color: theme.ac2 }}>під контролем</Text>
+            {t('welcome.titleLine1')}{'\n'}
+            <Text style={{ color: theme.ac2 }}>{t('welcome.titleAccent')}</Text>
           </Text>
           <Text style={[s.subtitle, { color: theme.mu }]}>
-            Плануйте грядки, ведіть щоденник і збирайте врожай — все в одному місці.
+            {t('welcome.subtitle')}
           </Text>
 
           <View style={s.features}>
-            {FEATURES.map((f) => (
+            {features.map((f) => (
               <View key={f.label} style={[s.feature, { backgroundColor: theme.ac3 }]}>
                 <Text style={s.featureIcon}>{f.icon}</Text>
                 <Text style={[s.featureLabel, { color: theme.tx }]}>{f.label}</Text>
@@ -81,7 +87,7 @@ export default function WelcomeScreen() {
           </View>
 
           <PrimaryButton onPress={() => router.push('/register')}>
-            <Text style={s.primaryText}>Створити акаунт</Text>
+            <Text style={s.primaryText}>{t('welcome.createAccount')}</Text>
           </PrimaryButton>
           <GhostLoginButton />
         </View>
@@ -93,13 +99,14 @@ export default function WelcomeScreen() {
 /** Ghost "Увійти" лишаємо локально: Welcome — єдине місце з парою primary+ghost. */
 function GhostLoginButton() {
   const { theme } = useTheme();
+  const { t } = useI18n();
   return (
     <Pressable
       onPress={() => router.push('/login')}
       accessibilityRole="button"
       style={[s.ghost, { borderColor: theme.bd }]}
     >
-      <Text style={[s.ghostText, { color: theme.ac2 }]}>Увійти</Text>
+      <Text style={[s.ghostText, { color: theme.ac2 }]}>{t('welcome.signIn')}</Text>
     </Pressable>
   );
 }
@@ -126,7 +133,7 @@ function HintChip({ theme, text }: { theme: ThemeTokens; text: string }) {
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   spacer: { flex: 1 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });
 
 export { BackButton };
-

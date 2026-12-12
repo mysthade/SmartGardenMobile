@@ -11,12 +11,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
+import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { ArrowLeft, Calendar, Camera, Wheat } from 'lucide-react-native';
 
 export default function JournalScreen() {
   const { theme } = useTheme();
+  const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
 
   const plantsQuery = useQuery({
@@ -46,15 +48,15 @@ export default function JournalScreen() {
         >
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>Фото-щоденник</Text>
+        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('journal.title')}</Text>
         <Pressable
           style={[styles.harvestQuickBtn, { backgroundColor: '#D35400' }]}
           onPress={() => router.push('/harvests' as never)}
           accessibilityRole="button"
-          accessibilityLabel="Записати збір урожаю"
+          accessibilityLabel={t('journal.harvestBtnA11y')}
         >
           <Wheat size={14} color="#ffffff" />
-          <Text style={styles.harvestQuickBtnText}>Збір</Text>
+          <Text style={styles.harvestQuickBtnText}>{t('journal.harvestBtn')}</Text>
         </Pressable>
       </View>
 
@@ -79,7 +81,7 @@ export default function JournalScreen() {
           ) : (plantsQuery.isError && !plantsQuery.data) || (journalQuery.isError && !journalQuery.data) ? (
             <QueryErrorCard
               error={journalQuery.error ?? plantsQuery.error}
-              fallbackMessage="Не вдалося завантажити записи щоденника"
+              fallbackMessage={t('journal.loadError')}
               onRetry={() => {
                 void plantsQuery.refetch();
                 if (plantId) void journalQuery.refetch();
@@ -89,10 +91,10 @@ export default function JournalScreen() {
             <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <Camera size={40} color={theme.ac} />
               <Text style={[styles.emptyTitle, { color: theme.tx }]}>
-                Ще немає записів у щоденнику
+                {t('journal.emptyTitle')}
               </Text>
               <Text style={[styles.muted, { color: theme.mu }]}>
-                Фіксуйте динаміку росту ваших рослин, додавайте замітки та спостереження.
+                {t('journal.emptyHint')}
               </Text>
             </View>
           )
@@ -110,10 +112,10 @@ export default function JournalScreen() {
               <View style={styles.dateRow}>
                 <Calendar size={14} color={theme.mu} />
                 <Text style={[styles.dateText, { color: theme.mu }]}>
-                  {new Date(item.observedAt).toLocaleDateString('uk-UA')}
+                  {new Date(item.observedAt).toLocaleDateString(locale)}
                 </Text>
               </View>
-              <Text style={[styles.plantTag, { color: theme.ac }]}>🌱 Запис росту</Text>
+              <Text style={[styles.plantTag, { color: theme.ac }]}>{t('journal.entryTag')}</Text>
             </View>
             <Text style={[styles.cardTitle, { color: theme.tx }]}>{item.title}</Text>
             {item.description ? (

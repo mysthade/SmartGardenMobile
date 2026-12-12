@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { calculateDistances, type RectCm } from '@smart-garden/validation';
+import { translate } from '@/src/i18n';
 import type { CanvasPlanObject } from '../../types';
 
 interface MeasurementRulersSvgProps {
@@ -20,7 +21,7 @@ export function formatCadMeasurement(
   precision: 0.01 | 0.1 | 1 = 0.01,
 ): string {
   if (unit === 'cm') {
-    return `${Math.round(cm)} см`;
+    return `${Math.round(cm)} ${translate('planner.unit.cm')}`;
   }
   if (unit === 'ft') {
     const feet = cm / 30.48;
@@ -29,7 +30,7 @@ export function formatCadMeasurement(
   // За замовчуванням у метрах із 2 знаками
   const meters = cm / 100;
   const dec = precision === 0.01 ? 2 : precision === 0.1 ? 1 : 0;
-  return `${meters.toFixed(dec)} м`;
+  return `${meters.toFixed(dec)} ${translate('planner.unit.m')}`;
 }
 
 export const MeasurementRulersSvg = React.memo(function MeasurementRulersSvg({

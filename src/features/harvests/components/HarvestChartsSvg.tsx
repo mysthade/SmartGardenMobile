@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import type { HarvestMonthlyPoint } from '../lib/harvest-calculations';
 
 interface HarvestChartsSvgProps {
@@ -13,9 +14,15 @@ interface HarvestChartsSvgProps {
 type ChartMetric = 'mass' | 'pieces' | 'liters';
 
 function HarvestChartsSvgInner({ monthlyData, theme, year }: HarvestChartsSvgProps) {
+  const { t } = useI18n();
   const [metric, setMetric] = useState<ChartMetric>('mass');
 
-  const unitLabel = metric === 'mass' ? 'кг' : metric === 'pieces' ? 'шт' : 'л';
+  const unitLabel =
+    metric === 'mass'
+      ? t('harvests.unitShort.KILOGRAM')
+      : metric === 'pieces'
+        ? t('harvests.unitShort.PIECE')
+        : t('harvests.unitShort.LITER');
 
   const values = monthlyData.map((d) => (metric === 'mass' ? d.massKg : metric === 'pieces' ? d.pieces : d.liters));
   const rawMax = Math.max(...values, 1);
@@ -58,25 +65,30 @@ function HarvestChartsSvgInner({ monthlyData, theme, year }: HarvestChartsSvgPro
       {/* Metric Selector Tabs */}
       <View style={styles.headerRow}>
         <View>
-          <Text style={[styles.title, { color: theme.tx }]}>Динаміка збору ({year})</Text>
+          <Text style={[styles.title, { color: theme.tx }]}>
+            {t('harvests.charts.title', { year })}
+          </Text>
           <Text style={[styles.subtitle, { color: theme.mu }]}>
-            Всього за сезон: {Math.round(totalSum * 10) / 10} {unitLabel}
+            {t('harvests.charts.totalSeason', {
+              total: Math.round(totalSum * 10) / 10,
+              unit: unitLabel,
+            })}
           </Text>
         </View>
 
         <View style={styles.segmentWrap}>
           {(
             [
-              { key: 'mass', label: 'Маса (кг)' },
-              { key: 'pieces', label: 'Штуки' },
-              { key: 'liters', label: 'Літри' },
+              { key: 'mass', label: t('harvests.charts.metricMass') },
+              { key: 'pieces', label: t('harvests.charts.metricPieces') },
+              { key: 'liters', label: t('harvests.charts.metricLiters') },
             ] as const
-          ).map((t) => {
-            const isSelected = metric === t.key;
+          ).map((seg) => {
+            const isSelected = metric === seg.key;
             return (
               <Pressable
-                key={t.key}
-                onPress={() => setMetric(t.key)}
+                key={seg.key}
+                onPress={() => setMetric(seg.key)}
                 style={[
                   styles.segmentBtn,
                   {
@@ -91,7 +103,7 @@ function HarvestChartsSvgInner({ monthlyData, theme, year }: HarvestChartsSvgPro
                     { color: isSelected ? '#ffffff' : theme.tx },
                   ]}
                 >
-                  {t.label}
+                  {seg.label}
                 </Text>
               </Pressable>
             );

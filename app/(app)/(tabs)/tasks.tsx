@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { TasksListSkeleton, isQueryWaiting } from '@/src/components/skeleton';
+import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
@@ -31,6 +32,7 @@ type FilterType = 'all' | 'pending' | 'completed';
 
 export default function TasksScreen() {
   const { theme } = useTheme();
+  const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FilterType>('pending');
@@ -64,7 +66,7 @@ export default function TasksScreen() {
       if (context?.previousTasks) {
         queryClient.setQueryData(['tasks', 'list'], context.previousTasks);
       }
-      Alert.alert('Помилка', formatApiError(err, 'Не вдалося оновити завдання'));
+      Alert.alert(t('common.error'), formatApiError(err, t('tasks.updateError')));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
@@ -98,9 +100,9 @@ export default function TasksScreen() {
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.title, { color: theme.tx }]}>Завдання та догляд</Text>
+          <Text style={[styles.title, { color: theme.tx }]}>{t('tasks.title')}</Text>
           <Text style={[styles.subtitle, { color: theme.mu }]}>
-            Щоденні агротехнічні операції у вашому саду
+            {t('tasks.subtitle')}
           </Text>
         </View>
       </View>
@@ -108,22 +110,22 @@ export default function TasksScreen() {
       {/* Filter Tabs */}
       <View style={styles.filterRow}>
         <FilterChip
-          label="До виконання"
-          count={allTasks.filter((t) => !t.completedAt).length}
+          label={t('tasks.filterPending')}
+          count={allTasks.filter((tItem) => !tItem.completedAt).length}
           active={filter === 'pending'}
           onPress={() => setFilter('pending')}
           theme={theme}
         />
         <FilterChip
-          label="Всі"
+          label={t('tasks.filterAll')}
           count={allTasks.length}
           active={filter === 'all'}
           onPress={() => setFilter('all')}
           theme={theme}
         />
         <FilterChip
-          label="Виконані"
-          count={allTasks.filter((t) => t.completedAt).length}
+          label={t('tasks.filterCompleted')}
+          count={allTasks.filter((tItem) => tItem.completedAt).length}
           active={filter === 'completed'}
           onPress={() => setFilter('completed')}
           theme={theme}
@@ -149,7 +151,7 @@ export default function TasksScreen() {
           ) : tasksQuery.isError && !tasksQuery.data ? (
             <QueryErrorCard
               error={tasksQuery.error}
-              fallbackMessage="Не вдалося завантажити завдання"
+              fallbackMessage={t('tasks.loadError')}
               onRetry={() => void tasksQuery.refetch()}
             />
           ) : (
@@ -157,11 +159,11 @@ export default function TasksScreen() {
               <Sparkles size={36} color={theme.ac} />
               <Text style={[styles.emptyTitle, { color: theme.tx }]}>
                 {filter === 'pending'
-                  ? 'Всі поточні завдання виконано! 🎉'
-                  : 'Список завдань порожній'}
+                  ? t('tasks.emptyPending')
+                  : t('tasks.emptyAll')}
               </Text>
               <Text style={[styles.muted, { color: theme.mu }]}>
-                Заплануйте полив, обрізку або підживлення рослин.
+                {t('tasks.emptyHint')}
               </Text>
             </View>
           )
@@ -213,7 +215,7 @@ export default function TasksScreen() {
                     <View style={styles.dateRow}>
                       <Calendar size={12} color={theme.mu} />
                       <Text style={[styles.dateText, { color: theme.mu }]}>
-                        {new Date(item.dueAt).toLocaleDateString('uk-UA')}
+                        {new Date(item.dueAt).toLocaleDateString(locale)}
                       </Text>
                     </View>
                   ) : null}

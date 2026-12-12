@@ -13,7 +13,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search, X } from 'lucide-react-native';
 import { PLAN_OBJECT_PRESETS, type PlanObjectPreset, type PlanObjectType } from '@smart-garden/types';
 import { cmToMeters } from '@smart-garden/validation';
+import { useI18n } from '../../../../i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
+import {
+  getPlanObjectPresetDesc,
+  getPlanObjectPresetLabel,
+  getPlannerCategoryLabel,
+} from '../../utils/planner-i18n';
 
 interface ObjectLibrarySheetProps {
   visible: boolean;
@@ -21,13 +27,13 @@ interface ObjectLibrarySheetProps {
   isDark: boolean;
 }
 
-const CATEGORIES = [
-  { id: 'all', label: 'Всі' },
-  { id: 'buildings', label: 'Будівлі' },
-  { id: 'utilities', label: 'Комунікації' },
-  { id: 'plants', label: 'Рослини' },
-  { id: 'paths', label: 'Доріжки/Паркани' },
-  { id: 'other', label: 'Інше' },
+const CATEGORY_IDS: Array<'all' | PlanObjectPreset['category']> = [
+  'all',
+  'buildings',
+  'utilities',
+  'plants',
+  'paths',
+  'other',
 ];
 
 const PRESET_EMOJIS: Record<PlanObjectType, string> = {
@@ -56,23 +62,26 @@ const PRESET_EMOJIS: Record<PlanObjectType, string> = {
 };
 
 export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySheetProps) {
+  const { t, language } = useI18n();
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState<'all' | PlanObjectPreset['category']>('all');
 
   const addObjectFromPreset = useGardenPlannerStore((s) => s.addObjectFromPreset);
 
   const presetsList = useMemo(() => {
+    const q = search.toLowerCase();
     return Object.values(PLAN_OBJECT_PRESETS).filter((preset) => {
       const matchCat =
         selectedCategory === 'all' || preset.category === selectedCategory;
       const matchSearch =
         !search.trim() ||
-        preset.label.toLowerCase().includes(search.toLowerCase()) ||
-        preset.description.toLowerCase().includes(search.toLowerCase());
+        getPlanObjectPresetLabel(preset.type).toLowerCase().includes(q) ||
+        getPlanObjectPresetDesc(preset.type).toLowerCase().includes(q) ||
+        preset.label.toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
-  }, [selectedCategory, search]);
+  }, [selectedCategory, search, language]);
 
   const handleSelectPreset = (preset: PlanObjectPreset) => {
     addObjectFromPreset(preset.type);
@@ -92,7 +101,7 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: border }]}>
-            <Text style={[styles.title, { color: text }]}>Бібліотека обʼєктів</Text>
+            <Text style={[styles.title, { color: text }]}>{t('planner.library.title')}</Text>
             <Pressable
               style={[styles.closeBtn, { backgroundColor: cardBg }]}
               onPress={onClose}
@@ -107,7 +116,7 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
             <Search size={16} color={muted} />
             <TextInput
               style={[styles.searchInput, { color: text }]}
-              placeholder="Пошук об'єкта (наприклад, альтанка, теплиця)..."
+              placeholder={t('planner.library.searchPlaceholder')}
               placeholderTextColor={muted}
               value={search}
               onChangeText={setSearch}
@@ -120,11 +129,11 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoriesRow}
           >
-            {CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat.id;
+            {CATEGORY_IDS.map((catId) => {
+              const active = selectedCategory === catId;
               return (
                 <Pressable
-                  key={cat.id}
+                  key={catId}
                   style={[
                     styles.categoryChip,
                     {
@@ -132,7 +141,7 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
                       borderColor: active ? '#2f8f57' : border,
                     },
                   ]}
-                  onPress={() => setSelectedCategory(cat.id)}
+                  onPress={() => setSelectedCategory(catId)}
                 >
                   <Text
                     style={[
@@ -140,7 +149,7 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
                       { color: active ? '#ffffff' : muted, fontWeight: active ? '700' : '500' },
                     ]}
                   >
-                    {cat.label}
+                    {getPlannerCategoryLabel(catId)}
                   </Text>
                 </Pressable>
               );
@@ -170,10 +179,10 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
                     <Text style={styles.cardEmoji}>{emoji}</Text>
                   </View>
                   <Text style={[styles.cardLabel, { color: text }]} numberOfLines={1}>
-                    {item.label}
+                    {getPlanObjectPresetLabel(item.type)}
                   </Text>
                   <Text style={[styles.cardDims, { color: muted }]}>
-                    {wM} × {hM} м
+                    {wM} × {hM} {t('planner.unit.m')}
                   </Text>
                 </Pressable>
               );

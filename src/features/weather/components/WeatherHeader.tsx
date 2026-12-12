@@ -14,6 +14,7 @@ import {
   Sliders,
   Sparkles,
 } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { ResolvedLocation, WeatherSettings } from '../types';
 
@@ -43,6 +44,7 @@ export const WeatherHeader = memo(function WeatherHeader({
   onSelectSavedLocation,
 }: WeatherHeaderProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
 
   // Location source label and icon
   const getSourceBadge = () => {
@@ -51,21 +53,21 @@ export const WeatherHeader = memo(function WeatherHeader({
       case 'ip':
         return {
           icon: <Globe size={12} color="#D35400" />,
-          label: 'Визначено за IP (може бути неточним)',
+          label: t('weather.header.sourceIp'),
           bg: theme.name === 'dark' ? '#2f1a0e' : '#fef5e7',
           color: '#D35400',
         };
       case 'gps':
         return {
           icon: <Navigation size={12} color="#2980B9" />,
-          label: 'За GPS',
+          label: t('weather.header.sourceGps'),
           bg: theme.name === 'dark' ? '#142533' : '#eaf2f8',
           color: '#2980B9',
         };
       case 'garden':
         return {
           icon: <Sparkles size={12} color={theme.ac} />,
-          label: 'Локація саду',
+          label: t('weather.header.sourceGarden'),
           bg: theme.name === 'dark' ? '#17281f' : '#eaf6ee',
           color: theme.ac,
         };
@@ -73,7 +75,7 @@ export const WeatherHeader = memo(function WeatherHeader({
       default:
         return {
           icon: <MapPin size={12} color="#16A085" />,
-          label: 'Вибрано вручну',
+          label: t('weather.header.sourceManual'),
           bg: theme.name === 'dark' ? '#112924' : '#e8f8f5',
           color: '#16A085',
         };
@@ -81,10 +83,10 @@ export const WeatherHeader = memo(function WeatherHeader({
   };
 
   const badge = getSourceBadge();
-  const locationTitle = location?.customLabel || location?.name || 'Локація не вибрана';
+  const locationTitle = location?.customLabel || location?.name || t('weather.header.noLocationTitle');
   const locationRegion = location
     ? [location.admin1, location.country].filter(Boolean).join(', ')
-    : 'Виберіть місце для отримання погоди';
+    : t('weather.header.noLocationSubtitle');
 
   return (
     <View style={styles.container}>
@@ -98,8 +100,8 @@ export const WeatherHeader = memo(function WeatherHeader({
         >
           <WifiOff size={16} color="#E74C3C" />
           <Text style={[styles.offlineText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-            {!isOnline ? 'Немає мережі' : 'Автономний режим'}
-            {formattedFetchedAt ? ` • Дані на ${formattedFetchedAt}` : ''}
+            {!isOnline ? t('weather.header.noNetwork') : t('weather.header.offlineMode')}
+            {formattedFetchedAt ? t('weather.header.fetchedAt', { time: formattedFetchedAt }) : ''}
           </Text>
         </View>
       )}
@@ -134,7 +136,7 @@ export const WeatherHeader = memo(function WeatherHeader({
             style={[styles.iconButton, { backgroundColor: theme.pn, borderColor: theme.bd }]}
             onPress={onOpenSettings}
             accessibilityRole="button"
-            accessibilityLabel="Налаштування погоди"
+            accessibilityLabel={t('weather.header.settingsA11y')}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Sliders size={20} color={theme.tx} />
@@ -162,11 +164,11 @@ export const WeatherHeader = memo(function WeatherHeader({
           style={[styles.changeLocationButton, { borderColor: theme.ac, backgroundColor: theme.pn }]}
           onPress={onOpenLocationSelect}
           accessibilityRole="button"
-          accessibilityLabel="Змінити місцезнаходження"
+          accessibilityLabel={t('weather.header.changeA11y')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Text style={[styles.changeLocationText, { color: theme.ac }]} maxFontSizeMultiplier={1.3}>
-            Змінити
+            {t('weather.header.changeBtn')}
           </Text>
         </Pressable>
       </View>
@@ -175,7 +177,7 @@ export const WeatherHeader = memo(function WeatherHeader({
       {isDifferentTimezone && timezoneName && (
         <View style={styles.tzNoticeRow}>
           <Text style={[styles.tzNoticeText, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-            🕒 Час відображається за поясом локації: {timezoneName}
+            {t('weather.header.timezoneNotice', { tz: timezoneName })}
           </Text>
         </View>
       )}
@@ -201,7 +203,9 @@ export const WeatherHeader = memo(function WeatherHeader({
                 ]}
                 onPress={() => onSelectSavedLocation(loc)}
                 accessibilityRole="button"
-                accessibilityLabel={`Вибрати ${loc.customLabel || loc.name}`}
+                accessibilityLabel={t('weather.header.selectSavedA11y', {
+                  name: loc.customLabel || loc.name,
+                })}
               >
                 <MapPin size={12} color={isSelected ? '#ffffff' : theme.mu} />
                 <Text

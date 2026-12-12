@@ -15,6 +15,7 @@ import {
   Sun,
 } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import type { SaveStatus } from '../../types';
 import { ViewModeSwitcher } from './ViewModeSwitcher';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
@@ -44,21 +45,22 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
   isDark = false,
   theme,
 }: PlannerTopBarProps) {
+  const { t } = useI18n();
   const viewMode = useGardenPlannerStore((s) => s.viewMode);
   const setViewMode = useGardenPlannerStore((s) => s.setViewMode);
 
   // Status indicator styling
   let statusColor = '#27ae60';
-  let statusText = 'Збережено';
+  let statusText = t('planner.topBar.saved');
   if (saveStatus === 'saving') {
     statusColor = '#3498db';
-    statusText = 'Збереження...';
+    statusText = t('planner.topBar.saving');
   } else if (saveStatus === 'error') {
     statusColor = '#e74c3c';
-    statusText = 'Помилка';
+    statusText = t('planner.topBar.error');
   } else if (isDirty) {
     statusColor = '#f39c12';
-    statusText = 'Не збережено';
+    statusText = t('planner.topBar.unsaved');
   }
 
   return (
@@ -75,7 +77,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
       <View style={styles.topRow}>
         <View style={styles.leftSection}>
           <Pressable
-            accessibilityLabel="Назад"
+            accessibilityLabel={t('common.back')}
             accessibilityRole="button"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={({ pressed }) => [
@@ -92,7 +94,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
           </Pressable>
 
           <Pressable
-            accessibilityLabel={`Вибрати план, поточний: ${planTitle}`}
+            accessibilityLabel={t('planner.topBar.selectPlanA11y', { title: planTitle })}
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.planSelectorBtn,
@@ -111,7 +113,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
                 maxFontSizeMultiplier={1.2}
                 style={[styles.planTitleText, { color: theme.tx }]}
               >
-                {planTitle || 'Без назви'}
+                {planTitle || t('planner.topBar.untitled')}
               </Text>
               <ChevronDown size={14} color={theme.mu} style={styles.chevron} />
             </View>
@@ -133,7 +135,9 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
         <View style={styles.rightSection}>
           {onToggleTheme && (
             <Pressable
-              accessibilityLabel={`Перемкнути тему, зараз ${isDark ? 'темна' : 'світла'}`}
+              accessibilityLabel={t('planner.topBar.toggleThemeA11y', {
+                mode: isDark ? t('planner.topBar.themeDark') : t('planner.topBar.themeLight'),
+              })}
               accessibilityRole="button"
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               style={({ pressed }) => [
@@ -156,7 +160,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
 
           {onOpenSettings && (
             <Pressable
-              accessibilityLabel="Налаштування планувальника"
+              accessibilityLabel={t('planner.topBar.settingsA11y')}
               accessibilityRole="button"
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               style={({ pressed }) => [
@@ -174,7 +178,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
           )}
 
           <Pressable
-            accessibilityLabel="Зберегти план"
+            accessibilityLabel={t('planner.topBar.savePlanA11y')}
             accessibilityRole="button"
             disabled={saveStatus === 'saving'}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
@@ -204,7 +208,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
                 { color: isDirty ? '#fff' : theme.tx },
               ]}
             >
-              Зберегти
+              {t('planner.topBar.saveBtn')}
             </Text>
           </Pressable>
         </View>

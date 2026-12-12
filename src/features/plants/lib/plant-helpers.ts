@@ -1,4 +1,5 @@
 import type { PlantDto, PlantStatus } from '@smart-garden/types';
+import { getIntlLocale, translate, type TranslationKey } from '../../../i18n';
 
 export type PlantTabKey =
   | 'overview'
@@ -24,6 +25,23 @@ export const PLANT_TABS: PlantTabItem[] = [
   { key: 'tasks', label: 'Завдання' },
 ];
 
+const PLANT_TAB_KEY_MAP: Record<PlantTabKey, TranslationKey> = {
+  overview: 'plant.tabs.overview',
+  notes: 'plant.tabs.notes',
+  harvests: 'plant.tabs.harvests',
+  problems: 'plant.tabs.problems',
+  care: 'plant.tabs.care',
+  photos: 'plant.tabs.photos',
+  tasks: 'plant.tabs.tasks',
+};
+
+export function getPlantTabs(): PlantTabItem[] {
+  return PLANT_TABS.map((tab) => ({
+    key: tab.key,
+    label: translate(PLANT_TAB_KEY_MAP[tab.key]),
+  }));
+}
+
 export const PLANT_STATUS_OPTIONS: Array<{
   value: PlantStatus;
   label: string;
@@ -40,9 +58,33 @@ export const PLANT_STATUS_OPTIONS: Array<{
   { value: 'HAS_PROBLEM', label: 'Є проблема', badgeBg: '#FED7D7', badgeColor: '#9B2C2C' },
 ];
 
+const PLANT_STATUS_KEY_MAP: Record<PlantStatus, TranslationKey> = {
+  PLANNED: 'plantStatus.PLANNED',
+  PLANTED: 'plantStatus.PLANTED',
+  GROWING: 'plantStatus.GROWING',
+  FLOWERING: 'plantStatus.FLOWERING',
+  FRUITING: 'plantStatus.FRUITING',
+  HARVESTING: 'plantStatus.HARVESTING',
+  FINISHED: 'plantStatus.FINISHED',
+  HAS_PROBLEM: 'plantStatus.HAS_PROBLEM',
+};
+
+export function getPlantStatusOptions() {
+  return PLANT_STATUS_OPTIONS.map((opt) => ({
+    ...opt,
+    label: translate(PLANT_STATUS_KEY_MAP[opt.value]),
+  }));
+}
+
 export function getStatusMeta(status: PlantStatus) {
   const found = PLANT_STATUS_OPTIONS.find((s) => s.value === status);
-  return found ?? { value: status, label: status, badgeBg: '#E2E8F0', badgeColor: '#4A5568' };
+  if (!found) {
+    return { value: status, label: status, badgeBg: '#E2E8F0', badgeColor: '#4A5568' };
+  }
+  return {
+    ...found,
+    label: translate(PLANT_STATUS_KEY_MAP[status]),
+  };
 }
 
 /** Formats date into YYYY-MM-DD string for input/picker */
@@ -62,7 +104,7 @@ export function formatDateUkrainian(value?: string | Date | null, withTime = fal
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '—';
 
-  return date.toLocaleString('uk-UA', {
+  return date.toLocaleString(getIntlLocale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

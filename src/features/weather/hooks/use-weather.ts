@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
 import { computeIsOffline } from '@/src/features/network/network-context';
+import { translate, useI18n } from '@/src/i18n';
 import { useWeatherStore, getCoordinateKey } from '../lib/weather-store';
 import { resolveIpLocation } from '../lib/location';
+import { generateAgroTips } from '../lib/weather-agro-tips';
 import { fetchOpenMeteoForecast } from '../lib/weather-api';
+import { formatDayLabel } from '../lib/weather-units';
 import type { WeatherData, ResolvedLocation } from '../types';
 
 export function useWeather(customLocation?: ResolvedLocation | null) {
+  const { language } = useI18n();
   const {
     settings,
     activeLocation,
@@ -119,7 +123,7 @@ export function useWeather(customLocation?: ResolvedLocation | null) {
     queryKey: ['weather', 'forecast', coordKey],
     queryFn: async ({ signal }) => {
       if (!targetLocation) {
-        throw new Error('Місцезнаходження не вибрано');
+        throw new Error(translate('weather.location.noSelected'));
       }
       const data = await fetchOpenMeteoForecast(targetLocation, signal);
       // Cache for offline
@@ -137,8 +141,22 @@ export function useWeather(customLocation?: ResolvedLocation | null) {
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
   });
 
-  // Pick live data or offline cached fallback
-  const finalData: WeatherData | null = weatherQuery.data ?? (offlineData ? offlineData : null);
+  // Pick live data or offline cached fallback, and re-derive localized labels when language changes
+  const rawFinalData: WeatherData | null = weatherQuery.data ?? (offlineData ? offlineData : null);
+  const finalData: WeatherData | null = useMemo(() => {
+    if (!rawFinalData) return null;
+    void language;
+    const localizedDaily = rawFinalData.daily.map((d, idx) => ({
+      ...d,
+      dayLabel: formatDayLabel(d.date, idx),
+    }));
+    const localizedTips = generateAgroTips(rawFinalData.current, localizedDaily, rawFinalData.hourly);
+    return {
+      ...rawFinalData,
+      daily: localizedDaily,
+      agroTips: localizedTips,
+    };
+  }, [rawFinalData, language]);
 
   // Check if timezone differs from device timezone
   let isDifferentTimezone = false;

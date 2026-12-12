@@ -13,6 +13,7 @@ import {
   getEffectiveBoundary,
   getPolygonSignedArea,
 } from '@smart-garden/validation';
+import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
 interface AreaSummaryModalProps {
@@ -26,6 +27,8 @@ export const AreaSummaryModal = React.memo(function AreaSummaryModal({
   onClose,
   isDark,
 }: AreaSummaryModalProps) {
+  const { t } = useI18n();
+  const unitSqM = t('planner.unit.sqM');
   const insets = useSafeAreaInsets();
   const plan = useGardenPlannerStore((s) => s.plan);
   const objects = useGardenPlannerStore((s) => s.objects);
@@ -114,7 +117,7 @@ export const AreaSummaryModal = React.memo(function AreaSummaryModal({
           <View style={[styles.header, { borderBottomColor: border }]}>
             <View style={styles.headerTitleWrap}>
               <PieChart size={20} color="#10b981" />
-              <Text style={[styles.title, { color: text }]}>Зведення площ території</Text>
+              <Text style={[styles.title, { color: text }]}>{t('planner.areaSummary.title')}</Text>
             </View>
             <Pressable style={styles.closeBtn} onPress={onClose}>
               <X size={18} color={muted} />
@@ -124,9 +127,14 @@ export const AreaSummaryModal = React.memo(function AreaSummaryModal({
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             {/* Total Area Highlight */}
             <View style={[styles.totalCard, { backgroundColor: cardBg, borderColor: border }]}>
-              <Text style={[styles.totalLabel, { color: muted }]}>Загальна площа ділянки</Text>
+              <Text style={[styles.totalLabel, { color: muted }]}>
+                {t('planner.areaSummary.totalLabel')}
+              </Text>
               <Text style={[styles.totalValue, { color: text }]}>
-                {totalAreaM2} м² <Text style={styles.sotkiText}>({totalAreaSotok} соток)</Text>
+                {totalAreaM2} {unitSqM}{' '}
+                <Text style={styles.sotkiText}>
+                  {t('planner.areaSummary.sotki', { val: totalAreaSotok })}
+                </Text>
               </Text>
             </View>
 
@@ -144,10 +152,14 @@ export const AreaSummaryModal = React.memo(function AreaSummaryModal({
               <View style={[styles.categoryRow, { borderBottomColor: border }]}>
                 <View style={styles.categoryLeft}>
                   <View style={[styles.dot, { backgroundColor: '#c0653a' }]} />
-                  <Text style={[styles.categoryName, { color: text }]}>Будівлі та споруди</Text>
+                  <Text style={[styles.categoryName, { color: text }]}>
+                    {t('planner.areaSummary.buildings')}
+                  </Text>
                 </View>
                 <View style={styles.categoryRight}>
-                  <Text style={[styles.categoryValue, { color: text }]}>{buildingsAreaM2} м²</Text>
+                  <Text style={[styles.categoryValue, { color: text }]}>
+                    {buildingsAreaM2} {unitSqM}
+                  </Text>
                   <Text style={[styles.categoryPct, { color: muted }]}>{buildingsPct}%</Text>
                 </View>
               </View>
@@ -156,10 +168,14 @@ export const AreaSummaryModal = React.memo(function AreaSummaryModal({
               <View style={[styles.categoryRow, { borderBottomColor: border }]}>
                 <View style={styles.categoryLeft}>
                   <View style={[styles.dot, { backgroundColor: '#16a34a' }]} />
-                  <Text style={[styles.categoryName, { color: text }]}>Рослини, сад, грядки</Text>
+                  <Text style={[styles.categoryName, { color: text }]}>
+                    {t('planner.areaSummary.plants')}
+                  </Text>
                 </View>
                 <View style={styles.categoryRight}>
-                  <Text style={[styles.categoryValue, { color: text }]}>{plantsAreaM2} м²</Text>
+                  <Text style={[styles.categoryValue, { color: text }]}>
+                    {plantsAreaM2} {unitSqM}
+                  </Text>
                   <Text style={[styles.categoryPct, { color: muted }]}>{plantsPct}%</Text>
                 </View>
               </View>
@@ -168,10 +184,14 @@ export const AreaSummaryModal = React.memo(function AreaSummaryModal({
               <View style={[styles.categoryRow, { borderBottomColor: border }]}>
                 <View style={styles.categoryLeft}>
                   <View style={[styles.dot, { backgroundColor: '#78716c' }]} />
-                  <Text style={[styles.categoryName, { color: text }]}>Доріжки та огорожі</Text>
+                  <Text style={[styles.categoryName, { color: text }]}>
+                    {t('planner.areaSummary.paths')}
+                  </Text>
                 </View>
                 <View style={styles.categoryRight}>
-                  <Text style={[styles.categoryValue, { color: text }]}>{pathsAreaM2} м²</Text>
+                  <Text style={[styles.categoryValue, { color: text }]}>
+                    {pathsAreaM2} {unitSqM}
+                  </Text>
                   <Text style={[styles.categoryPct, { color: muted }]}>{pathsPct}%</Text>
                 </View>
               </View>
@@ -180,10 +200,14 @@ export const AreaSummaryModal = React.memo(function AreaSummaryModal({
               <View style={[styles.categoryRow, { borderBottomColor: 'transparent' }]}>
                 <View style={styles.categoryLeft}>
                   <View style={[styles.dot, { backgroundColor: '#86efac' }]} />
-                  <Text style={[styles.categoryName, { color: text }]}>Вільна площа (газон/земля)</Text>
+                  <Text style={[styles.categoryName, { color: text }]}>
+                    {t('planner.areaSummary.free')}
+                  </Text>
                 </View>
                 <View style={styles.categoryRight}>
-                  <Text style={[styles.categoryValue, { color: text }]}>{freeAreaM2} м²</Text>
+                  <Text style={[styles.categoryValue, { color: text }]}>
+                    {freeAreaM2} {unitSqM}
+                  </Text>
                   <Text style={[styles.categoryPct, { color: muted }]}>{freePct}%</Text>
                 </View>
               </View>

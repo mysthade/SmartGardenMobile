@@ -1,4 +1,15 @@
+import { getIntlLocale, translate, type TranslationKey } from '@/src/i18n';
 import type { TempUnit, WindUnit, PrecipUnit } from '../types';
+
+const WEEKDAY_KEYS: TranslationKey[] = [
+  'weather.weekday.0',
+  'weather.weekday.1',
+  'weather.weekday.2',
+  'weather.weekday.3',
+  'weather.weekday.4',
+  'weather.weekday.5',
+  'weather.weekday.6',
+];
 
 export function convertTemperature(celsius: number, unit: TempUnit): number {
   if (unit === 'fahrenheit') {
@@ -26,9 +37,9 @@ export function convertWindSpeed(ms: number, unit: WindUnit): number {
 
 export function formatWindSpeed(ms: number, unit: WindUnit = 'ms'): string {
   const val = convertWindSpeed(ms, unit);
-  if (unit === 'kmh') return `${val} км/год`;
-  if (unit === 'mph') return `${val} mph`;
-  return `${val} м/с`;
+  if (unit === 'kmh') return `${val} ${translate('units.kmh')}`;
+  if (unit === 'mph') return `${val} ${translate('units.mph')}`;
+  return `${val} ${translate('units.ms')}`;
 }
 
 export function convertPrecipitation(mm: number, unit: PrecipUnit): number {
@@ -40,8 +51,8 @@ export function convertPrecipitation(mm: number, unit: PrecipUnit): number {
 
 export function formatPrecipitation(mm: number, unit: PrecipUnit = 'mm'): string {
   const val = convertPrecipitation(mm, unit);
-  if (unit === 'inch') return `${val} in`;
-  return `${val} мм`;
+  if (unit === 'inch') return `${val} ${translate('units.inch')}`;
+  return `${val} ${translate('units.mm')}`;
 }
 
 /**
@@ -59,18 +70,19 @@ export function formatTimeInTimezone(
     }
 
     if (timeZone) {
-      const timeFormatter = new Intl.DateTimeFormat('uk-UA', {
+      const intlLocale = getIntlLocale();
+      const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
         timeZone,
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
       });
-      const hourFormatter = new Intl.DateTimeFormat('uk-UA', {
+      const hourFormatter = new Intl.DateTimeFormat(intlLocale, {
         timeZone,
         hour: 'numeric',
         hour12: false,
       });
-      const dayFormatter = new Intl.DateTimeFormat('uk-UA', {
+      const dayFormatter = new Intl.DateTimeFormat(intlLocale, {
         timeZone,
         weekday: 'short',
         day: 'numeric',
@@ -100,18 +112,18 @@ export function formatTimeInTimezone(
 }
 
 /**
- * Format day of week in Ukrainian
+ * Format day of week in active locale
  */
 export function formatDayLabel(dateString: string, index: number): string {
-  if (index === 0) return 'Сьогодні';
-  if (index === 1) return 'Завтра';
+  if (index === 0) return translate('weather.day.today');
+  if (index === 1) return translate('weather.day.tomorrow');
 
   try {
     const parts = dateString.split('-');
     if (parts.length === 3) {
       const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-      const days = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', "П'ятниця", 'Субота'];
-      return days[d.getDay()] || dateString;
+      const key = WEEKDAY_KEYS[d.getDay()];
+      return key ? translate(key) : dateString;
     }
   } catch {
     // fallback

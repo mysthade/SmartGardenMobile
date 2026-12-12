@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Location from 'expo-location';
 import { z } from 'zod';
+import { getCurrentLanguage, translate } from '@/src/i18n';
 import type { ResolvedLocation, GeocodingResult } from '../types';
 
 const IP_CACHE_KEY = 'sg_weather_ip_location_cache';
@@ -129,12 +130,12 @@ async function fetchFromIpWhoIs(): Promise<ResolvedLocation | null> {
     const data = parsed.data;
     if (typeof data.latitude !== 'number' || typeof data.longitude !== 'number') return null;
 
-    const name = data.city || data.region || 'Визначене місце';
+    const name = data.city || data.region || translate('weather.location.detectedPlace');
     return {
       id: `ip_${data.latitude.toFixed(2)}_${data.longitude.toFixed(2)}`,
       name,
       admin1: data.region,
-      country: data.country || 'Україна',
+      country: data.country || translate('weather.location.defaultCountry'),
       countryCode: data.country_code || 'UA',
       latitude: data.latitude,
       longitude: data.longitude,
@@ -162,12 +163,12 @@ async function fetchFromIpApiCo(): Promise<ResolvedLocation | null> {
     const data = parsed.data;
     if (typeof data.latitude !== 'number' || typeof data.longitude !== 'number') return null;
 
-    const name = data.city || data.region || 'Визначене місце';
+    const name = data.city || data.region || translate('weather.location.detectedPlace');
     return {
       id: `ip_${data.latitude.toFixed(2)}_${data.longitude.toFixed(2)}`,
       name,
       admin1: data.region || undefined,
-      country: data.country_name || 'Україна',
+      country: data.country_name || translate('weather.location.defaultCountry'),
       countryCode: data.country_code || 'UA',
       latitude: data.latitude,
       longitude: data.longitude,
@@ -260,9 +261,10 @@ export async function searchOpenMeteoGeocoding(
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
+  const lang = getCurrentLanguage();
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
     trimmed
-  )}&count=20&language=uk&format=json`;
+  )}&count=20&language=${lang}&format=json`;
 
   const res = await fetch(url, { signal });
   if (!res.ok) return [];
@@ -298,9 +300,10 @@ export async function searchNominatimGeocoding(
 
   await waitForNominatimSlot();
 
+  const lang = getCurrentLanguage();
   const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
     trimmed
-  )}&format=jsonv2&addressdetails=1&accept-language=uk`;
+  )}&format=jsonv2&addressdetails=1&accept-language=${lang}`;
 
   const res = await fetch(url, {
     signal,
@@ -340,7 +343,7 @@ export async function searchNominatimGeocoding(
       name,
       admin1: addr?.state,
       admin2: addr?.county,
-      country: addr?.country || 'Україна',
+      country: addr?.country || translate('weather.location.defaultCountry'),
       countryCode: addr?.country_code?.toUpperCase(),
       latitude: lat,
       longitude: lon,
@@ -360,7 +363,8 @@ export async function reverseGeocodeCoordinates(
 ): Promise<{ name: string; admin1?: string; country: string }> {
   try {
     await waitForNominatimSlot();
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&zoom=14&addressdetails=1&accept-language=uk`;
+    const lang = getCurrentLanguage();
+    const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&zoom=14&addressdetails=1&accept-language=${lang}`;
     const res = await fetch(url, {
       headers: {
         'User-Agent': 'SmartGardenMobile/1.0 (contact@smartgarden.app)',
@@ -384,7 +388,7 @@ export async function reverseGeocodeCoordinates(
       return {
         name,
         admin1: addr.state,
-        country: addr.country || 'Україна',
+        country: addr.country || translate('weather.location.defaultCountry'),
       };
     }
   } catch {
@@ -393,7 +397,7 @@ export async function reverseGeocodeCoordinates(
 
   return {
     name: `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
-    country: 'Україна',
+    country: translate('weather.location.defaultCountry'),
   };
 }
 
@@ -409,7 +413,7 @@ export async function resolveGpsLocation(): Promise<{
     if (status !== 'granted') {
       return {
         location: null,
-        error: 'Дозвіл не надано, виберіть місце вручну',
+        error: translate('weather.location.gpsDenied'),
       };
     }
 
@@ -438,7 +442,7 @@ export async function resolveGpsLocation(): Promise<{
   } catch (err) {
     return {
       location: null,
-      error: err instanceof Error ? err.message : 'Не вдалося визначити GPS координати',
+      error: err instanceof Error ? err.message : translate('weather.location.gpsFailed'),
     };
   }
 }
@@ -491,31 +495,36 @@ export function parseManualCoordinates(
   if (isNaN(lat) || isNaN(lon)) {
     return {
       location: null,
-      error: 'Введіть коректні числові координати (наприклад: 50.45 / 30.52)',
+      error: translate('weather.location.coordsInvalid'),
     };
   }
 
   if (lat < -90 || lat > 90) {
     return {
       location: null,
-      error: 'Широта має бути в діапазоні від -90 до 90',
+      error: translate('weather.location.latRange'),
     };
   }
 
   if (lon < -180 || lon > 180) {
     return {
       location: null,
-      error: 'Довгота має бути в діапазоні від -180 до 180',
+      error: translate('weather.location.lonRange'),
     };
   }
 
-  const name = customLabel?.trim() || `Координати (${lat.toFixed(3)}, ${lon.toFixed(3)})`;
+  const name =
+    customLabel?.trim() ||
+    translate('weather.location.coordsLabel', {
+      lat: lat.toFixed(3),
+      lon: lon.toFixed(3),
+    });
 
   const location: ResolvedLocation = {
     id: `manual_${lat.toFixed(4)}_${lon.toFixed(4)}`,
     name,
     customLabel: customLabel?.trim() || undefined,
-    country: 'Україна',
+    country: translate('weather.location.defaultCountry'),
     latitude: lat,
     longitude: lon,
     source: 'manual',

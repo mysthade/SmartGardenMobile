@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiClientError } from '@smart-garden/api-client';
 import type { BatchPlanObjectsDto, PlanObjectOperationDto } from '@smart-garden/types';
 import { api, newIdempotencyKey } from '@/src/lib/api';
+import { translate } from '@/src/i18n';
 import { useGardenPlannerStore } from '../store/use-planner-store';
 import { plannerDraftStore } from '../utils/planner-draft';
 import type { SaveStatus } from '../types';
@@ -138,7 +139,7 @@ export function usePlannerAutosave(gardenId: string, planId: string | null) {
       } catch (err: unknown) {
         if (err instanceof ApiClientError && err.statusCode === 409) {
           if (isMountedRef.current) {
-            setSaveStatus('error', 'Конфлікт: план оновлено на сервері іншим пристроєм');
+            setSaveStatus('error', translate('planner.autosave.conflict'));
           }
           break;
         }
@@ -151,7 +152,7 @@ export function usePlannerAutosave(gardenId: string, planId: string | null) {
         }
 
         if (isMountedRef.current) {
-          const msg = err instanceof Error ? err.message : 'Помилка збереження';
+          const msg = err instanceof Error ? err.message : translate('planner.autosave.saveErr');
           setSaveStatus('error', msg);
         }
         break;

@@ -17,6 +17,7 @@ import {
   MapPin,
 } from 'lucide-react-native';
 
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { api } from '@/src/lib/api';
 import { useWeather } from '@/src/features/weather/hooks/use-weather';
@@ -33,6 +34,7 @@ import type { ResolvedLocation } from '@/src/features/weather/types';
 
 export default function WeatherScreen() {
   const { theme } = useTheme();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTablet = width >= 600;
@@ -66,8 +68,10 @@ export default function WeatherScreen() {
         return {
           id: `garden_${firstGarden.id}`,
           name: firstGarden.name,
-          customLabel: firstGarden.locationName || `Сад: ${firstGarden.name}`,
-          country: 'Україна',
+          customLabel:
+            firstGarden.locationName ||
+            t('weather.screen.gardenLabelFallback', { name: firstGarden.name }),
+          country: t('weather.location.defaultCountry'),
           latitude: lat,
           longitude: lon,
           source: 'garden',
@@ -148,7 +152,7 @@ export default function WeatherScreen() {
             ]}
             onPress={() => setLocationMode('my_location')}
             accessibilityRole="tab"
-            accessibilityLabel="Моє поточне місце"
+            accessibilityLabel={t('weather.screen.myLocationA11y')}
           >
             <MapPin size={14} color={locationMode === 'my_location' ? '#ffffff' : theme.mu} />
             <Text
@@ -158,7 +162,7 @@ export default function WeatherScreen() {
               ]}
               maxFontSizeMultiplier={1.3}
             >
-              Моє місце
+              {t('weather.screen.myLocation')}
             </Text>
           </Pressable>
 
@@ -175,7 +179,7 @@ export default function WeatherScreen() {
               }
             }}
             accessibilityRole="tab"
-            accessibilityLabel={`Мій сад: ${firstGarden.name}`}
+            accessibilityLabel={t('weather.screen.gardenPrefix', { name: firstGarden.name })}
           >
             <Sparkles size={14} color={locationMode === 'my_garden' ? '#ffffff' : theme.mu} />
             <Text
@@ -186,7 +190,9 @@ export default function WeatherScreen() {
               numberOfLines={1}
               maxFontSizeMultiplier={1.3}
             >
-              {gardenLocation ? `Сад: ${firstGarden.name}` : `Привʼязати «${firstGarden.name}»`}
+              {gardenLocation
+                ? t('weather.screen.gardenPrefix', { name: firstGarden.name })
+                : t('weather.screen.bindGarden', { name: firstGarden.name })}
             </Text>
           </Pressable>
         </View>
@@ -217,10 +223,10 @@ export default function WeatherScreen() {
         <View style={[styles.errorCard, { backgroundColor: theme.pn, borderColor: '#E74C3C' }]}>
           <AlertTriangle size={32} color="#E74C3C" />
           <Text style={[styles.errorTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-            Не вдалося завантажити погоду
+            {t('weather.screen.loadErrorTitle')}
           </Text>
           <Text style={[styles.errorDesc, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-            {error instanceof Error ? error.message : 'Перевірте інтернет-зʼєднання або виберіть інше місце.'}
+            {error instanceof Error ? error.message : t('weather.screen.loadErrorFallback')}
           </Text>
           <View style={styles.errorActions}>
             <Pressable
@@ -229,7 +235,7 @@ export default function WeatherScreen() {
             >
               <RotateCw size={16} color="#ffffff" />
               <Text style={styles.retryButtonText} maxFontSizeMultiplier={1.3}>
-                Повторити
+                {t('common.retry')}
               </Text>
             </Pressable>
             <Pressable
@@ -237,7 +243,7 @@ export default function WeatherScreen() {
               onPress={() => setLocationModalVisible(true)}
             >
               <Text style={[styles.changeLocText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-                Вибрати місце вручну
+                {t('weather.screen.chooseManually')}
               </Text>
             </Pressable>
           </View>

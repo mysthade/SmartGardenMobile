@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { computePxPerMeter } from '@/src/features/zone-editor/lib/geometry';
 import { api } from '@/src/lib/api';
 import { CATEGORY_EMOJI } from '@/src/lib/zone-labels';
+import { useI18n } from '@/src/i18n';
 import { GridLayer } from './GridLayer';
 
 const MINIMAP_PADDING_DP = 12;
@@ -33,6 +34,7 @@ type Props = {
  * Використовує ту саму геометрію, що й основний редактор.
  */
 function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, theme }: Props) {
+  const { t } = useI18n();
   const layoutQuery = useQuery({
     queryKey: ['bed-layout', zoneId],
     queryFn: () => api.getBedLayout(zoneId),
@@ -171,7 +173,7 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
         <View style={styles.center}>
           <Pressable onPress={onPress} hitSlop={8}>
             <Text style={[styles.fallbackText, { color: theme.mu }]}>
-              Схеми немає · відкрити редактор
+              {t('zoneEditor.minimap.empty')}
             </Text>
           </Pressable>
         </View>

@@ -16,6 +16,7 @@ import {
   snapValueToGrid,
 } from '@smart-garden/validation';
 import { Ruler } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 import { SpatialHashGrid } from '../../utils/spatial-index';
 import type { CandidateLabel } from '../../utils/label-manager';
@@ -42,6 +43,7 @@ interface PlannerCanvasProps {
 }
 
 export function PlannerCanvas({ isDark }: PlannerCanvasProps) {
+  const { t } = useI18n();
   const [canvasLayout, setCanvasLayout] = useState<{ width: number; height: number } | null>(null);
   const hasAutoFittedRef = useRef(false);
 
@@ -703,20 +705,26 @@ export function PlannerCanvas({ isDark }: PlannerCanvasProps) {
                 <View style={[styles.toolPill, { backgroundColor: isDark ? '#1e293b' : '#ffffff' }]}>
                   <Ruler size={16} color="#0ea5e9" style={{ marginRight: 6 }} />
                   <Text style={[styles.toolPillText, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
-                    Довжина: <Text style={{ fontWeight: '700' }}>{totalMeasureDistanceM} м</Text> ({measurePoints.length} точок)
+                    {t('planner.canvas.measureLengthLabel')}
+                    <Text style={{ fontWeight: '700' }}>
+                      {totalMeasureDistanceM} {t('planner.unit.m')}
+                    </Text>{' '}
+                    {t('planner.canvas.pointsCount', { count: measurePoints.length })}
                   </Text>
                   {measurePoints.length >= 2 && (
                     <Pressable style={styles.pillActionBtn} onPress={() => saveMeasurePin()}>
-                      <Text style={styles.pillActionBtnText}>Зберегти мітку</Text>
+                      <Text style={styles.pillActionBtnText}>{t('planner.canvas.savePin')}</Text>
                     </Pressable>
                   )}
                   {measurePoints.length > 0 && (
                     <Pressable style={styles.pillActionBtn} onPress={clearMeasurePoints}>
-                      <Text style={styles.pillActionBtnText}>Очистити</Text>
+                      <Text style={styles.pillActionBtnText}>{t('planner.canvas.clear')}</Text>
                     </Pressable>
                   )}
                   <Pressable style={[styles.pillActionBtn, { backgroundColor: '#0ea5e9' }]} onPress={() => setTool('select')}>
-                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>Готово</Text>
+                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>
+                      {t('planner.canvas.done')}
+                    </Text>
                   </Pressable>
                 </View>
               )}
@@ -724,15 +732,21 @@ export function PlannerCanvas({ isDark }: PlannerCanvasProps) {
               {activeTool === 'area' && (
                 <View style={[styles.toolPill, { backgroundColor: isDark ? '#1e293b' : '#ffffff' }]}>
                   <Text style={[styles.toolPillText, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
-                    Площа: <Text style={{ fontWeight: '700', color: '#10b981' }}>{totalAreaM2} м²</Text> ({areaPoints.length} точок)
+                    {t('planner.canvas.areaLabel')}
+                    <Text style={{ fontWeight: '700', color: '#10b981' }}>
+                      {totalAreaM2} {t('planner.unit.sqM')}
+                    </Text>{' '}
+                    {t('planner.canvas.pointsCount', { count: areaPoints.length })}
                   </Text>
                   {areaPoints.length > 0 && (
                     <Pressable style={styles.pillActionBtn} onPress={clearAreaPoints}>
-                      <Text style={styles.pillActionBtnText}>Очистити</Text>
+                      <Text style={styles.pillActionBtnText}>{t('planner.canvas.clear')}</Text>
                     </Pressable>
                   )}
                   <Pressable style={[styles.pillActionBtn, { backgroundColor: '#10b981' }]} onPress={() => setTool('select')}>
-                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>Готово</Text>
+                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>
+                      {t('planner.canvas.done')}
+                    </Text>
                   </Pressable>
                 </View>
               )}
@@ -740,15 +754,17 @@ export function PlannerCanvas({ isDark }: PlannerCanvasProps) {
               {activeTool === 'boundary' && (
                 <View style={[styles.toolPill, { backgroundColor: isDark ? '#1e293b' : '#ffffff' }]}>
                   <Pressable style={styles.pillActionBtn} onPress={() => setIsRectWizardOpen(true)}>
-                    <Text style={styles.pillActionBtnText}>Прямокутник Ш × Д</Text>
+                    <Text style={styles.pillActionBtnText}>{t('planner.canvas.rectWizard')}</Text>
                   </Pressable>
                   {selectedBoundaryVertexIdx !== null && (
                     <Pressable style={styles.pillActionBtn} onPress={() => setEdgeEditIdx(selectedBoundaryVertexIdx)}>
-                      <Text style={styles.pillActionBtnText}>Редагувати сторону</Text>
+                      <Text style={styles.pillActionBtnText}>{t('planner.canvas.editEdge')}</Text>
                     </Pressable>
                   )}
                   <Pressable style={[styles.pillActionBtn, { backgroundColor: '#0ea5e9' }]} onPress={() => setTool('select')}>
-                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>Готово</Text>
+                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>
+                      {t('planner.canvas.done')}
+                    </Text>
                   </Pressable>
                 </View>
               )}
@@ -756,13 +772,15 @@ export function PlannerCanvas({ isDark }: PlannerCanvasProps) {
               {activeTool === 'draw-line' && lineDrawingState && (
                 <View style={[styles.toolPill, { backgroundColor: isDark ? '#1e293b' : '#ffffff' }]}>
                   <Text style={[styles.toolPillText, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
-                    Лінія: {lineDrawingState.points.length} точок
+                    {t('planner.canvas.linePoints', { count: lineDrawingState.points.length })}
                   </Text>
                   <Pressable style={[styles.pillActionBtn, { backgroundColor: '#10b981' }]} onPress={finishDrawingLine}>
-                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>Завершити</Text>
+                    <Text style={[styles.pillActionBtnText, { color: '#ffffff' }]}>
+                      {t('planner.canvas.finish')}
+                    </Text>
                   </Pressable>
                   <Pressable style={styles.pillActionBtn} onPress={cancelDrawingLine}>
-                    <Text style={styles.pillActionBtnText}>Скасувати</Text>
+                    <Text style={styles.pillActionBtnText}>{t('common.cancel')}</Text>
                   </Pressable>
                 </View>
               )}

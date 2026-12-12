@@ -100,7 +100,11 @@ async function bootstrap(): Promise<void> {
 
   app.enableShutdownHooks();
 
-  const port = config.get('API_PORT', { infer: true });
+  const envPort = Number(process.env.PORT);
+  const port =
+    Number.isInteger(envPort) && envPort > 0
+      ? envPort
+      : config.get('API_PORT', { infer: true });
   await app.listen(port, '0.0.0.0');
   logger.log(`API listening on port ${port}`);
 }

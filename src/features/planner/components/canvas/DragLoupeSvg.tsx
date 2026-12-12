@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, Rect, Text as SvgText } from 'react-native-svg';
+import { useI18n } from '@/src/i18n';
 import type { CanvasPlanObject } from '../../types';
 
 interface DragLoupeSvgProps {
@@ -22,6 +23,8 @@ export const DragLoupeSvg = React.memo(function DragLoupeSvg({
   offsetY,
   isDark,
 }: DragLoupeSvgProps) {
+  const { t } = useI18n();
+  const unitM = t('planner.unit.m');
   const loupeRadius = 52;
   const loupeYOffset = 110;
 
@@ -135,7 +138,7 @@ export const DragLoupeSvg = React.memo(function DragLoupeSvg({
           fontWeight="bold"
           textAnchor="middle"
         >
-          {`X: ${xM} м  Y: ${yM} м`}
+          {`X: ${xM} ${unitM}  Y: ${yM} ${unitM}`}
         </SvgText>
       </Svg>
     </View>

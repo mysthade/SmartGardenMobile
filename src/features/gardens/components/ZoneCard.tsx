@@ -11,7 +11,8 @@ import {
 } from 'lucide-react-native';
 import type { PlantDto, ZoneDto } from '@smart-garden/types';
 import { ZoneMiniMap } from '@/src/features/zone-editor/components/ZoneMiniMap';
-import { ZONE_TYPE_LABEL } from '../lib/gardens-helpers';
+import { useI18n } from '../../../i18n';
+import { getZoneTypeLabel } from '../lib/gardens-helpers';
 import { PlantRow } from './PlantRow';
 
 type Theme = {
@@ -58,6 +59,7 @@ function ZoneCardInner({
   onDeletePlant,
   onQuickHarvestZone,
 }: ZoneCardProps) {
+  const { t } = useI18n();
   const [contentWidth, setContentWidth] = useState(0);
   const hasHarvestable = plants.some((p) => p.status === 'HARVESTING' || p.status === 'FRUITING');
 
@@ -78,14 +80,14 @@ function ZoneCardInner({
               <Text style={[styles.zoneName, { color: theme.tx }]}>{zone.name}</Text>
               {hasHarvestable ? (
                 <View style={styles.harvestableBadge}>
-                  <Text style={styles.harvestableText}>Можна збирати</Text>
+                  <Text style={styles.harvestableText}>{t('gardens.zone.harvestable')}</Text>
                 </View>
               ) : null}
             </View>
             <Text style={[styles.zoneMeta, { color: theme.mu }]}>
-              {`Тип: ${ZONE_TYPE_LABEL[zone.type] ?? zone.type ?? 'Грядка'}`}
-              {zone.area ? ` • ${zone.area} м²` : ''}
-              {` • Рослин: ${plants.length}`}
+              {t('gardens.zone.metaType', { type: getZoneTypeLabel(zone.type) })}
+              {zone.area ? ` • ${zone.area} ${t('units.sqM')}` : ''}
+              {t('gardens.zone.metaPlants', { count: plants.length })}
             </Text>
           </View>
         </Pressable>
@@ -97,10 +99,10 @@ function ZoneCardInner({
               style={[styles.harvestInZoneBtn, { backgroundColor: '#D35400' }]}
               onPress={onQuickHarvestZone}
               accessibilityRole="button"
-              accessibilityLabel={`Зібрати урожай у зоні ${zone.name}`}
+              accessibilityLabel={t('gardens.zone.harvestA11y', { name: zone.name })}
             >
               <Wheat size={14} color="#fff" />
-              <Text style={styles.harvestInZoneText}>Зібрати</Text>
+              <Text style={styles.harvestInZoneText}>{t('gardens.zone.harvestBtn')}</Text>
             </Pressable>
           ) : null}
 
@@ -109,13 +111,13 @@ function ZoneCardInner({
             onPress={onAddPlant}
           >
             <Plus size={14} color="#fff" />
-            <Text style={styles.plantInZoneText}>Рослина</Text>
+            <Text style={styles.plantInZoneText}>{t('gardens.zone.plantBtn')}</Text>
           </Pressable>
 
           <Pressable
             hitSlop={8}
             style={styles.actionIconBtn}
-            accessibilityLabel="Відкрити редактор зони"
+            accessibilityLabel={t('gardens.zone.openEditorA11y')}
             onPress={onOpenEditor}
           >
             <Maximize2 size={16} color={theme.ac} />
@@ -162,7 +164,7 @@ function ZoneCardInner({
           {plants.length === 0 ? (
             <View style={styles.noPlantsWrap}>
               <Text style={[styles.noPlantsText, { color: theme.mu }]}>
-                У цій зоні ще немає висаджених рослин
+                {t('gardens.zone.noPlants')}
               </Text>
               <Pressable
                 style={[styles.smallAddPlantBtn, { borderColor: theme.ac }]}
@@ -170,7 +172,7 @@ function ZoneCardInner({
               >
                 <Plus size={14} color={theme.ac} />
                 <Text style={[styles.smallAddPlantText, { color: theme.ac }]}>
-                  Посадити першу рослину
+                  {t('gardens.zone.plantFirst')}
                 </Text>
               </Pressable>
             </View>

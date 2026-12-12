@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'lucide-react-native';
+import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { DailyForecastItem, WeatherSettings } from '../types';
 import { getWeatherCodeInfo } from '../lib/weather-codes';
@@ -13,6 +14,7 @@ interface DailyForecastListProps {
 
 export const DailyForecastList = memo(function DailyForecastList({ daily, settings }: DailyForecastListProps) {
   const { theme } = useTheme();
+  const { t } = useI18n();
 
   if (!daily || daily.length === 0) return null;
 
@@ -21,7 +23,7 @@ export const DailyForecastList = memo(function DailyForecastList({ daily, settin
       <View style={styles.sectionHeader}>
         <Calendar size={18} color={theme.ac} />
         <Text style={[styles.sectionTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
-          Прогноз на 10 днів
+          {t('weather.daily.title')}
         </Text>
       </View>
 
@@ -32,7 +34,7 @@ export const DailyForecastList = memo(function DailyForecastList({ daily, settin
 
         const hasRain = item.precipitationProbabilityMax > 0 || item.precipitationSum > 0;
         const rainLabel = item.precipitationSum > 0.5
-          ? `${Math.round(item.precipitationSum * 10) / 10} мм`
+          ? `${Math.round(item.precipitationSum * 10) / 10} ${t('units.mm')}`
           : `${item.precipitationProbabilityMax}%`;
 
         return (
@@ -57,7 +59,7 @@ export const DailyForecastList = memo(function DailyForecastList({ daily, settin
               </Text>
               {typeof item.uvIndexMax === 'number' && item.uvIndexMax >= 3 && (
                 <Text style={styles.uvText} maxFontSizeMultiplier={1.3}>
-                  УФ: {Math.round(item.uvIndexMax)}
+                  {t('weather.daily.uv', { val: Math.round(item.uvIndexMax) })}
                 </Text>
               )}
             </View>
@@ -71,7 +73,7 @@ export const DailyForecastList = memo(function DailyForecastList({ daily, settin
                 </Text>
               ) : (
                 <Text style={[styles.forecastNoRain, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
-                  Без опадів
+                  {t('weather.daily.noRain')}
                 </Text>
               )}
             </View>

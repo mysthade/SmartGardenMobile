@@ -12,7 +12,8 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Check, Minus, Plus, X } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
-import { STOCK_USAGE_REASONS } from '../lib/harvest-usage-store';
+import { useI18n } from '@/src/i18n';
+import { getStockUsageReasons } from '../lib/harvest-usage-store';
 import { getStepperStep, getUnitShortLabel } from '../lib/harvest-defaults';
 import type { CropStockBalance, StockUsageReason } from '../types';
 
@@ -37,6 +38,7 @@ function StockUsageModalInner({
   onClose,
   onRecordUsage,
 }: StockUsageModalProps) {
+  const { t } = useI18n();
   const [reason, setReason] = useState<StockUsageReason>('EATEN');
   const [qty, setQty] = useState<number>(1);
   const [notes, setNotes] = useState<string>('');
@@ -45,6 +47,7 @@ function StockUsageModalInner({
   if (!stockItem) return null;
 
   const step = getStepperStep(stockItem.unit);
+  const reasons = getStockUsageReasons();
 
   const handleAdjustQty = (delta: number) => {
     try {
@@ -90,10 +93,13 @@ function StockUsageModalInner({
           <View style={styles.header}>
             <View>
               <Text style={[styles.title, { color: theme.tx }]}>
-                Списання запасу: {stockItem.plantName}
+                {t('harvests.usage.title', { name: stockItem.plantName })}
               </Text>
               <Text style={[styles.subtitle, { color: theme.mu }]}>
-                Залишок на складі: {stockItem.remaining} {getUnitShortLabel(stockItem.unit)}
+                {t('harvests.usage.inStock', {
+                  qty: stockItem.remaining,
+                  unit: getUnitShortLabel(stockItem.unit),
+                })}
               </Text>
             </View>
             <Pressable
@@ -107,9 +113,11 @@ function StockUsageModalInner({
 
           {/* Reason Chips */}
           <View style={styles.section}>
-            <Text style={[styles.sectionLabel, { color: theme.mu }]}>Причина списання</Text>
+            <Text style={[styles.sectionLabel, { color: theme.mu }]}>
+              {t('harvests.usage.reasonLabel')}
+            </Text>
             <View style={styles.reasonsRow}>
-              {STOCK_USAGE_REASONS.map((r) => {
+              {reasons.map((r) => {
                 const isSelected = reason === r.value;
                 return (
                   <Pressable
@@ -147,7 +155,9 @@ function StockUsageModalInner({
 
           {/* Stepper */}
           <View style={styles.section}>
-            <Text style={[styles.sectionLabel, { color: theme.mu }]}>Кількість для списання</Text>
+            <Text style={[styles.sectionLabel, { color: theme.mu }]}>
+              {t('harvests.usage.qtyLabel')}
+            </Text>
             <View style={[styles.stepperCard, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
               <Pressable
                 style={[styles.stepperBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
@@ -188,7 +198,7 @@ function StockUsageModalInner({
             <TextInput
               value={notes}
               onChangeText={setNotes}
-              placeholder="Коментар (кому, куди, рецепт консервації)..."
+              placeholder={t('harvests.usage.notesPlaceholder')}
               placeholderTextColor={theme.mu}
               style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.bd, color: theme.tx }]}
             />
@@ -196,7 +206,7 @@ function StockUsageModalInner({
 
           {/* Local badge note */}
           <Text style={[styles.localOnlyNotice, { color: theme.mu }]}>
-            ℹ️ Списання зберігається локально на цьому пристрої.
+            {t('harvests.usage.localNotice')}
           </Text>
 
           {/* Submit */}
@@ -210,7 +220,7 @@ function StockUsageModalInner({
             ) : (
               <>
                 <Check size={18} color="#ffffff" />
-                <Text style={styles.saveBtnText}>Підтвердити списання</Text>
+                <Text style={styles.saveBtnText}>{t('harvests.usage.submit')}</Text>
               </>
             )}
           </Pressable>

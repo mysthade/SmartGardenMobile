@@ -1,5 +1,6 @@
 import type { HarvestQuality, HarvestUnit } from '@smart-garden/types';
 import * as SecureStore from 'expo-secure-store';
+import { translate } from '../../../i18n';
 
 const LAST_UNIT_PREFIX = 'sg_last_unit_';
 const memoryLastUnits = new Map<string, HarvestUnit>();
@@ -18,16 +19,34 @@ export const HARVEST_QUALITY_OPTIONS: Array<{ value: HarvestQuality; label: stri
   { value: 'POOR', label: 'Низька', color: '#E74C3C' },
 ];
 
+export function getHarvestUnitOptions(): Array<{ value: HarvestUnit; label: string; short: string }> {
+  return [
+    { value: 'KILOGRAM', label: translate('harvests.unit.KILOGRAM'), short: translate('harvests.unitShort.KILOGRAM') },
+    { value: 'PIECE', label: translate('harvests.unit.PIECE'), short: translate('harvests.unitShort.PIECE') },
+    { value: 'GRAM', label: translate('harvests.unit.GRAM'), short: translate('harvests.unitShort.GRAM') },
+    { value: 'LITER', label: translate('harvests.unit.LITER'), short: translate('harvests.unitShort.LITER') },
+  ];
+}
+
+export function getHarvestQualityOptions(): Array<{ value: HarvestQuality; label: string; color: string }> {
+  return [
+    { value: 'EXCELLENT', label: translate('harvests.quality.EXCELLENT'), color: '#27AE60' },
+    { value: 'GOOD', label: translate('harvests.quality.GOOD'), color: '#2980B9' },
+    { value: 'AVERAGE', label: translate('harvests.quality.AVERAGE'), color: '#F39C12' },
+    { value: 'POOR', label: translate('harvests.quality.POOR'), color: '#E74C3C' },
+  ];
+}
+
 export function getUnitShortLabel(unit: HarvestUnit): string {
   switch (unit) {
     case 'KILOGRAM':
-      return 'кг';
+      return translate('harvests.unitShort.KILOGRAM');
     case 'GRAM':
-      return 'г';
+      return translate('harvests.unitShort.GRAM');
     case 'PIECE':
-      return 'шт';
+      return translate('harvests.unitShort.PIECE');
     case 'LITER':
-      return 'л';
+      return translate('harvests.unitShort.LITER');
     default:
       return unit;
   }
@@ -36,13 +55,13 @@ export function getUnitShortLabel(unit: HarvestUnit): string {
 export function getQualityLabel(quality: HarvestQuality): string {
   switch (quality) {
     case 'EXCELLENT':
-      return 'Відмінна';
+      return translate('harvests.quality.EXCELLENT');
     case 'GOOD':
-      return 'Добра';
+      return translate('harvests.quality.GOOD');
     case 'AVERAGE':
-      return 'Звичайна';
+      return translate('harvests.quality.AVERAGE');
     case 'POOR':
-      return 'Низька';
+      return translate('harvests.quality.POOR');
     default:
       return quality;
   }

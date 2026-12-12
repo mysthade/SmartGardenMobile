@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Droplets, Trash2, Wheat } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { PlantDto } from '@smart-garden/types';
-import { STATUS_MAP } from '../lib/gardens-helpers';
+import { useI18n } from '../../../i18n';
+import { getPlantStatusInfo } from '../lib/gardens-helpers';
 
 type Theme = {
   name: string;
@@ -33,8 +34,9 @@ function PlantRowInner({
   onDelete,
   onOpenCard,
 }: PlantRowProps) {
+  const { t } = useI18n();
   const router = useRouter();
-  const st = STATUS_MAP[plant.status] ?? STATUS_MAP.GROWING;
+  const st = getPlantStatusInfo(plant.status);
 
   const handlePress = () => {
     if (onOpenCard) {
@@ -59,13 +61,13 @@ function PlantRowInner({
         style={styles.plantTopRow}
         onPress={handlePress}
         onLongPress={onToggleHighlight}
-        accessibilityLabel={`Рослина ${plant.name}, відкрити картку`}
+        accessibilityLabel={t('gardens.plant.openA11y', { name: plant.name })}
       >
         <View style={styles.plantTitleWrap}>
           <Text style={[styles.plantNameText, { color: theme.tx }]}>{plant.name}</Text>
           {plant.variety ? (
             <Text style={[styles.plantVarietyText, { color: theme.mu }]}>
-              Сорт: {plant.variety}
+              {t('gardens.plant.variety', { variety: plant.variety })}
             </Text>
           ) : null}
         </View>
@@ -76,7 +78,7 @@ function PlantRowInner({
 
       <View style={styles.plantMetaRow}>
         <Text style={[styles.plantQty, { color: theme.mu }]}>
-          Кількість: {plant.quantity} шт.
+          {t('gardens.plant.qty', { qty: plant.quantity ?? 1 })}
         </Text>
       </View>
 
@@ -84,17 +86,17 @@ function PlantRowInner({
       <View style={[styles.plantButtonsRow, { borderTopColor: theme.bd }]}>
         <Pressable style={styles.pActionBtn} onPress={onCare}>
           <Droplets size={14} color="#2980B9" />
-          <Text style={[styles.pActionText, { color: '#2980B9' }]}>Догляд</Text>
+          <Text style={[styles.pActionText, { color: '#2980B9' }]}>{t('gardens.plant.care')}</Text>
         </Pressable>
 
         <Pressable style={styles.pActionBtn} onPress={onHarvest}>
           <Wheat size={14} color="#D35400" />
-          <Text style={[styles.pActionText, { color: '#D35400' }]}>Урожай</Text>
+          <Text style={[styles.pActionText, { color: '#D35400' }]}>{t('gardens.plant.harvest')}</Text>
         </Pressable>
 
         <Pressable style={styles.pActionBtn} onPress={onDelete}>
           <Trash2 size={14} color="#C0392B" />
-          <Text style={[styles.pActionText, { color: '#C0392B' }]}>Видалити</Text>
+          <Text style={[styles.pActionText, { color: '#C0392B' }]}>{t('common.delete')}</Text>
         </Pressable>
       </View>
     </View>

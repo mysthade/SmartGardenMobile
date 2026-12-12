@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Bell, ChevronRight } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useI18n } from '@/src/i18n';
 import type { HarvestReminderItem } from '../types';
 
 interface ReadyToHarvestBannerProps {
@@ -15,6 +16,7 @@ function ReadyToHarvestBannerInner({
   theme,
   onQuickHarvest,
 }: ReadyToHarvestBannerProps) {
+  const { t } = useI18n();
   if (reminders.length === 0) return null;
 
   return (
@@ -33,9 +35,11 @@ function ReadyToHarvestBannerInner({
             <Bell size={18} color="#D35400" />
           </View>
           <View>
-            <Text style={[styles.title, { color: theme.tx }]}>Час збирати урожай</Text>
+            <Text style={[styles.title, { color: theme.tx }]}>{t('harvests.banner.title')}</Text>
             <Text style={[styles.subtitle, { color: theme.mu }]}>
-              {reminders.length === 1 ? '1 культура готова до збору' : `${reminders.length} культур готові до збору`}
+              {reminders.length === 1
+                ? t('harvests.banner.one')
+                : t('harvests.banner.many', { count: reminders.length })}
             </Text>
           </View>
         </View>
@@ -48,7 +52,7 @@ function ReadyToHarvestBannerInner({
             style={[styles.reminderCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}
             onPress={() => onQuickHarvest(item)}
             accessibilityRole="button"
-            accessibilityLabel={`Зібрати ${item.plantName}`}
+            accessibilityLabel={t('harvests.banner.collectA11y', { name: item.plantName })}
           >
             <View style={{ flex: 1 }}>
               <View style={styles.row}>
@@ -67,7 +71,9 @@ function ReadyToHarvestBannerInner({
                       { color: item.urgency === 'HIGH' ? '#D35400' : theme.ac },
                     ]}
                   >
-                    {item.urgency === 'HIGH' ? 'Терміново' : 'Стиглий'}
+                    {item.urgency === 'HIGH'
+                      ? t('harvests.banner.urgent')
+                      : t('harvests.banner.ripe')}
                   </Text>
                 </View>
               </View>
@@ -75,7 +81,7 @@ function ReadyToHarvestBannerInner({
             </View>
 
             <View style={[styles.quickCollectBtn, { backgroundColor: theme.ac }]}>
-              <Text style={styles.quickCollectText}>Зібрати</Text>
+              <Text style={styles.quickCollectText}>{t('harvests.banner.collectBtn')}</Text>
               <ChevronRight size={14} color="#ffffff" />
             </View>
           </Pressable>

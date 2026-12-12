@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { api, newIdempotencyKey } from '@/src/lib/api';
+import { translate } from '@/src/i18n';
 import type { OfflineHarvestRecord } from '../types';
 
 const OFFLINE_HARVESTS_KEY = 'sg_offline_harvests_queue_v1';
@@ -93,7 +94,7 @@ export const harvestOfflineStore = {
         onRecordSynced?.(record.idempotencyKey);
       } catch (err: unknown) {
         failedCount++;
-        const message = err instanceof Error ? err.message : 'Помилка синхронізації';
+        const message = err instanceof Error ? err.message : translate('harvests.syncErr');
         memoryQueue = memoryQueue.map((r) =>
           r.idempotencyKey === record.idempotencyKey
             ? { ...r, syncStatus: 'FAILED', errorMessage: message, retryCount: r.retryCount + 1 }

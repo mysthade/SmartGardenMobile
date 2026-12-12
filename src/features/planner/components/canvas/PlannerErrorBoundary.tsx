@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AlertTriangle, RefreshCw } from 'lucide-react-native';
+import { translate } from '@/src/i18n';
 
 interface Props {
   children: ReactNode;
@@ -22,7 +23,7 @@ export class PlannerErrorBoundary extends Component<Props, State> {
   static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
-      errorMessage: error.message || 'Непередбачена помилка полотна планувальника',
+      errorMessage: error.message || translate('planner.err2d.fallback'),
     };
   }
 
@@ -45,9 +46,9 @@ export class PlannerErrorBoundary extends Component<Props, State> {
       return (
         <View style={[styles.container, { backgroundColor: bg }]}>
           <AlertTriangle size={48} color="#ef4444" />
-          <Text style={[styles.title, { color: text }]}>Збій рендерингу полотна</Text>
+          <Text style={[styles.title, { color: text }]}>{translate('planner.err2d.title')}</Text>
           <Text style={[styles.subtitle, { color: sub }]}>
-            Локальні дані та зміни збережено в чернетці. Спробуйте перезавантажити полотно.
+            {translate('planner.err2d.sub')}
           </Text>
           {this.state.errorMessage ? (
             <Text style={styles.errorSnippet} numberOfLines={3}>
@@ -56,7 +57,7 @@ export class PlannerErrorBoundary extends Component<Props, State> {
           ) : null}
           <Pressable style={styles.button} onPress={this.handleRetry}>
             <RefreshCw size={18} color="#ffffff" />
-            <Text style={styles.buttonText}>Перезавантажити полотно</Text>
+            <Text style={styles.buttonText}>{translate('planner.err2d.retry')}</Text>
           </Pressable>
         </View>
       );
