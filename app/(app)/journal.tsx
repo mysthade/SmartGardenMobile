@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { ArrowLeft, Calendar, Camera, Wheat } from 'lucide-react-native';
@@ -74,13 +74,8 @@ export default function JournalScreen() {
           />
         }
         ListEmptyComponent={
-          journalQuery.isLoading || plantsQuery.isLoading ? (
-            <View style={styles.center}>
-              <ActivityIndicator color={theme.ac} size="large" />
-              <Text style={[styles.muted, { color: theme.mu, marginTop: 12 }]}>
-                Завантаження щоденника…
-              </Text>
-            </View>
+          isQueryWaiting(journalQuery) || isQueryWaiting(plantsQuery) ? (
+            <FeedCardsSkeleton count={4} />
           ) : (plantsQuery.isError && !plantsQuery.data) || (journalQuery.isError && !journalQuery.data) ? (
             <QueryErrorCard
               error={journalQuery.error ?? plantsQuery.error}
@@ -191,5 +186,4 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 6 },
   muted: { fontSize: 13, textAlign: 'center', lineHeight: 18 },
-  center: { padding: 40, alignItems: 'center', justifyContent: 'center' },
 });

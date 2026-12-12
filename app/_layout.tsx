@@ -2,20 +2,31 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineScreen } from '@/src/components/OfflineScreen';
+import { AppLoadingSkeleton } from '@/src/components/skeleton';
 import { AuthProvider, useAuth } from '@/src/features/auth/auth-context';
 import { NetworkProvider, useNetwork } from '@/src/features/network/network-context';
 import { ThemeProvider } from '@/src/theme/theme-context';
 
 function OfflineGate({ children }: { children: ReactNode }) {
-  const { isOffline, isChecking, allowOfflineBrowsing, setAllowOfflineBrowsing, retryConnection } =
-    useNetwork();
+  const {
+    isOffline,
+    isChecking,
+    isInitialized,
+    allowOfflineBrowsing,
+    setAllowOfflineBrowsing,
+    retryConnection,
+  } = useNetwork();
   const { status, retryRestoreSession } = useAuth();
 
-  if (isOffline && !allowOfflineBrowsing) {
-    return (
+  let overlayContent: ReactNode = null;
+  if (!isInitialized) {
+    overlayContent = <AppLoadingSkeleton testID="boot-app-skeleton" />;
+  } else if (isOffline && !allowOfflineBrowsing) {
+    overlayContent = (
       <OfflineScreen
         isChecking={isChecking}
         onRetry={() => {
@@ -31,7 +42,12 @@ function OfflineGate({ children }: { children: ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return (
+    <View style={styles.root}>
+      {children}
+      {overlayContent ? <View style={[StyleSheet.absoluteFill, styles.overlay]}>{overlayContent}</View> : null}
+    </View>
+  );
 }
 
 export default function RootLayout() {
@@ -77,3 +93,13 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  overlay: {
+    zIndex: 9999,
+    elevation: 9999,
+  },
+});

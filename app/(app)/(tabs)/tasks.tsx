@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import { TasksListSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
@@ -144,13 +144,8 @@ export default function TasksScreen() {
           />
         }
         ListEmptyComponent={
-          tasksQuery.isLoading ? (
-            <View style={styles.center}>
-              <ActivityIndicator color={theme.ac} size="large" />
-              <Text style={[styles.muted, { color: theme.mu, marginTop: 12 }]}>
-                Завантаження завдань…
-              </Text>
-            </View>
+          isQueryWaiting(tasksQuery) ? (
+            <TasksListSkeleton count={4} />
           ) : tasksQuery.isError && !tasksQuery.data ? (
             <QueryErrorCard
               error={tasksQuery.error}
@@ -319,5 +314,4 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 6 },
   muted: { fontSize: 13, textAlign: 'center', lineHeight: 18 },
-  center: { padding: 40, alignItems: 'center', justifyContent: 'center' },
 });

@@ -41,3 +41,41 @@ export const KeyboardAvoidingView = createMockComponent('KeyboardAvoidingView');
 export const TouchableWithoutFeedback = createMockComponent('TouchableWithoutFeedback');
 export const ActivityIndicator = createMockComponent('ActivityIndicator');
 export const Modal = createMockComponent('Modal');
+
+class MockAnimatedValue {
+  private value: number;
+  constructor(value: number) {
+    this.value = value;
+  }
+  setValue(next: number) {
+    this.value = next;
+  }
+  interpolate() {
+    return this.value;
+  }
+  toString() {
+    return String(this.value);
+  }
+}
+
+export const Easing = {
+  ease: (t: number) => t,
+  linear: (t: number) => t,
+  inOut: (fn: (t: number) => number) => fn,
+};
+
+const createAnimation = () => ({
+  start: jest.fn(),
+  stop: jest.fn(),
+  reset: jest.fn(),
+});
+
+export const Animated = {
+  Value: MockAnimatedValue,
+  View: createMockComponent('AnimatedView'),
+  Text: createMockComponent('AnimatedText'),
+  timing: jest.fn(() => createAnimation()),
+  sequence: jest.fn(() => createAnimation()),
+  loop: jest.fn(() => createAnimation()),
+  parallel: jest.fn(() => createAnimation()),
+};

@@ -70,15 +70,28 @@ describe('Робота без інтернету та з ним (Offline & Onlin
   });
 
   describe('OfflineScreen', () => {
-    it('рендерить сторінку без інтернету з кнопкою повтору у світлій темі', () => {
+    it('рендерить сторінку без інтернету з фоновим скелетом і кнопкою повтору у світлій темі', () => {
       const markup = renderToStaticMarkup(
         React.createElement(OfflineScreen, {
           onRetry: jest.fn(),
         }),
       );
+      expect(markup).toContain('offline-app-skeleton');
       expect(markup).toContain('Немає підключення до інтернету');
+      expect(markup).toContain('Очікування мережі…');
       expect(markup).toContain('Спробувати знову');
       expect(markup).not.toContain('Переглянути збережені дані');
+    });
+
+    it('відображає статус перевірки зʼєднання при isChecking={true}', () => {
+      const markup = renderToStaticMarkup(
+        React.createElement(OfflineScreen, {
+          isChecking: true,
+          onRetry: jest.fn(),
+        }),
+      );
+      expect(markup).toContain('Перевірка зʼєднання…');
+      expect(markup).toContain('offline-app-skeleton');
     });
 
     it('показує кнопку перегляду збережених даних для авторизованого користувача у темній темі', () => {
@@ -90,6 +103,7 @@ describe('Робота без інтернету та з ним (Offline & Onlin
           onContinueOffline: jest.fn(),
         }),
       );
+      expect(markup).toContain('offline-app-skeleton');
       expect(markup).toContain('Немає підключення до інтернету');
       expect(markup).toContain('Переглянути збережені дані');
     });

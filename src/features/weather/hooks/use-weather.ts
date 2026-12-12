@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
+import { computeIsOffline } from '@/src/features/network/network-context';
 import { useWeatherStore, getCoordinateKey } from '../lib/weather-store';
 import { resolveIpLocation } from '../lib/location';
 import { fetchOpenMeteoForecast } from '../lib/weather-api';
@@ -30,10 +31,23 @@ export function useWeather(customLocation?: ResolvedLocation | null) {
     }
   }, [isLoaded, loadSettings]);
 
-  // 2. NetInfo listener & IP re-resolution on network change
+  // 2. NetInfo initial fetch, listener & IP re-resolution on network change
   useEffect(() => {
+    let mounted = true;
+
+    void NetInfo.fetch()
+      .then((state) => {
+        if (mounted) {
+          setIsOnline(!computeIsOffline(state));
+        }
+      })
+      .catch(() => {
+        // ignore initial fetch error
+      });
+
     const unsubscribe = NetInfo.addEventListener((state) => {
-      const online = state.isConnected ?? true;
+      if (!mounted) return;
+      const online = !computeIsOffline(state);
       setIsOnline(online);
 
       // Check if network changed and user is on auto IP
@@ -51,13 +65,14 @@ export function useWeather(customLocation?: ResolvedLocation | null) {
     });
 
     return () => {
+      mounted = false;
       unsubscribe();
     };
   }, [settings.autoDetectIp, activeLocation, setCurrentIpLocation]);
 
   // 3. Resolve initial IP location if autoDetectIp is on and no manual location is picked
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || !isOnline) return;
     if (customLocation) return;
 
     if (!activeLocation && settings.autoDetectIp && !currentIpLocation) {
@@ -67,19 +82,30 @@ export function useWeather(customLocation?: ResolvedLocation | null) {
         }
       });
     }
-  }, [isLoaded, activeLocation, settings.autoDetectIp, currentIpLocation, customLocation, setCurrentIpLocation]);
+  }, [
+    isLoaded,
+    isOnline,
+    activeLocation,
+    settings.autoDetectIp,
+    currentIpLocation,
+    customLocation,
+    setCurrentIpLocation,
+  ]);
 
   const targetLocation = customLocation !== undefined ? customLocation : activeLocation;
   const coordKey = targetLocation ? getCoordinateKey(targetLocation.latitude, targetLocation.longitude) : 'none';
 
   // 4. Load offline cache on mount or location change
   useEffect(() => {
-    if (!targetLocation) return;
+    if (!targetLocation) {
+      setOfflineData(null);
+      return;
+    }
     let isCancelled = false;
 
     void getOfflineWeatherCache(coordKey).then((cached) => {
-      if (!isCancelled && cached) {
-        setOfflineData({ ...cached, isOfflineCached: true });
+      if (!isCancelled) {
+        setOfflineData(cached ? { ...cached, isOfflineCached: true } : null);
       }
     });
 
@@ -140,9 +166,14 @@ export function useWeather(customLocation?: ResolvedLocation | null) {
     }
   }
 
+  const isQueryPendingOffline =
+    weatherQuery.isPending && weatherQuery.fetchStatus === 'paused';
+  const isWaiting =
+    weatherQuery.isLoading || isQueryPendingOffline || (!targetLocation && !isOnline);
+
   return {
     weather: finalData,
-    isLoading: weatherQuery.isLoading && !finalData,
+    isLoading: isWaiting && !finalData,
     isRefetching: weatherQuery.isRefetching,
     isError: weatherQuery.isError && !finalData,
     error: weatherQuery.error,

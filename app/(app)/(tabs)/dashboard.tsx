@@ -23,6 +23,12 @@ import { useWeather } from '@/src/features/weather/hooks/use-weather';
 import { getWeatherCodeInfo } from '@/src/features/weather/lib/weather-codes';
 import { formatTemperature } from '@/src/features/weather/lib/weather-units';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import {
+  DashboardMetricSkeleton,
+  GardenCardsSkeleton,
+  SkeletonPulseProvider,
+  isQueryWaiting,
+} from '@/src/components/skeleton';
 
 export default function DashboardScreen() {
   const { user } = useAuth();
@@ -41,6 +47,8 @@ export default function DashboardScreen() {
   });
 
   const data = summary.data;
+  const summaryWaiting = isQueryWaiting(summary);
+  const gardensWaiting = isQueryWaiting(gardens);
   const firstName = user?.name?.split(/\s+/)[0] ?? 'садівнику';
   const { weather, settings, isOnline } = useWeather();
 
@@ -150,40 +158,42 @@ export default function DashboardScreen() {
         <Text style={[styles.sectionTitle, { color: theme.tx }]}>Показники саду</Text>
       </View>
 
-      <View style={styles.metricsGrid}>
-        <MetricCard
-          label="Сади"
-          value={data?.gardensCount}
-          loading={summary.isLoading}
-          icon={<Trees size={20} color={theme.ac} />}
-          theme={theme}
-          onPress={() => router.push('/gardens')}
-        />
-        <MetricCard
-          label="Зони"
-          value={data?.zonesCount}
-          loading={summary.isLoading}
-          icon={<Map size={20} color={theme.ac} />}
-          theme={theme}
-          onPress={() => router.push('/gardens')}
-        />
-        <MetricCard
-          label="Рослини"
-          value={data?.plantsCount}
-          loading={summary.isLoading}
-          icon={<Leaf size={20} color={theme.ac} />}
-          theme={theme}
-          onPress={() => router.push('/gardens')}
-        />
-        <MetricCard
-          label="Задачі на сьогодні"
-          value={data?.tasksTodayCount}
-          loading={summary.isLoading}
-          icon={<ClipboardList size={20} color={theme.ac} />}
-          theme={theme}
-          onPress={() => router.push('/tasks')}
-        />
-      </View>
+      <SkeletonPulseProvider animated={summaryWaiting}>
+        <View style={styles.metricsGrid}>
+          <MetricCard
+            label="Сади"
+            value={data?.gardensCount}
+            loading={summaryWaiting}
+            icon={<Trees size={20} color={theme.ac} />}
+            theme={theme}
+            onPress={() => router.push('/gardens')}
+          />
+          <MetricCard
+            label="Зони"
+            value={data?.zonesCount}
+            loading={summaryWaiting}
+            icon={<Map size={20} color={theme.ac} />}
+            theme={theme}
+            onPress={() => router.push('/gardens')}
+          />
+          <MetricCard
+            label="Рослини"
+            value={data?.plantsCount}
+            loading={summaryWaiting}
+            icon={<Leaf size={20} color={theme.ac} />}
+            theme={theme}
+            onPress={() => router.push('/gardens')}
+          />
+          <MetricCard
+            label="Задачі на сьогодні"
+            value={data?.tasksTodayCount}
+            loading={summaryWaiting}
+            icon={<ClipboardList size={20} color={theme.ac} />}
+            theme={theme}
+            onPress={() => router.push('/tasks')}
+          />
+        </View>
+      </SkeletonPulseProvider>
 
       {/* Gardens Section */}
       <View style={styles.sectionHeader}>
@@ -193,10 +203,8 @@ export default function DashboardScreen() {
         </Pressable>
       </View>
 
-      {gardens.isLoading ? (
-        <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <Text style={[styles.muted, { color: theme.mu }]}>Завантаження садів…</Text>
-        </View>
+      {gardensWaiting ? (
+        <GardenCardsSkeleton count={3} />
       ) : gardens.isError && !gardens.data ? (
         <QueryErrorCard
           error={gardens.error}
@@ -267,9 +275,13 @@ function MetricCard({
         >
           {icon}
         </View>
-        <Text style={[styles.metricValue, { color: theme.tx }]}>
-          {loading ? '…' : (value ?? 0)}
-        </Text>
+        {loading ? (
+          <DashboardMetricSkeleton />
+        ) : (
+          <Text style={[styles.metricValue, { color: theme.tx }]}>
+            {value ?? 0}
+          </Text>
+        )}
       </View>
       <Text style={[styles.metricLabel, { color: theme.mu }]}>{label}</Text>
     </Pressable>

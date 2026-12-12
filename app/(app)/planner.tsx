@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight, Compass, MapPin } from 'lucide-react-native';
 
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 
@@ -48,10 +49,9 @@ export default function PlannerGatewayScreen() {
       </View>
 
       {/* Content */}
-      {gardensQuery.isLoading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.ac} />
-          <Text style={[styles.loadingText, { color: theme.tx }]}>Завантаження садів...</Text>
+      {isQueryWaiting(gardensQuery) ? (
+        <View style={styles.scrollContent}>
+          <FeedCardsSkeleton count={3} />
         </View>
       ) : gardensQuery.isError && !gardensQuery.data ? (
         <View style={[styles.centerContainer, { padding: 24 }]}>
@@ -162,11 +162,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    fontWeight: '500',
   },
   emptyTitle: {
     fontSize: 18,

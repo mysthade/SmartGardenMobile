@@ -1,75 +1,84 @@
 import { StyleSheet, View } from 'react-native';
+import {
+  SkeletonBox,
+  SkeletonCircle,
+  SkeletonLine,
+  SkeletonPulseProvider,
+  getSkeletonPalette,
+} from '@/src/components/skeleton';
 import { useTheme } from '@/src/theme/theme-context';
 
 export function WeatherSkeleton() {
   const { theme } = useTheme();
-  const skeletonColor = theme.name === 'dark' ? '#1c2820' : '#e2e8e4';
+  const palette = getSkeletonPalette(theme);
 
   return (
-    <View style={styles.container}>
-      {/* Header Skeleton */}
-      <View style={[styles.headerBox, { backgroundColor: skeletonColor }]} />
-      <View style={[styles.subHeaderBox, { backgroundColor: skeletonColor }]} />
+    <SkeletonPulseProvider>
+      <View style={styles.container} testID="weather-skeleton">
+        {/* Header Skeleton */}
+        <SkeletonBox width={220} height={28} borderRadius={8} style={styles.headerBox} />
+        <SkeletonBox width={160} height={16} borderRadius={6} tone="subtle" style={styles.subHeaderBox} />
 
-      {/* Main Card Skeleton */}
-      <View
-        style={[
-          styles.mainCard,
-          {
-            backgroundColor: theme.name === 'dark' ? '#142219' : '#eaf6ee',
-            borderColor: theme.bd,
-          },
-        ]}
-      >
-        <View style={styles.topRow}>
-          <View style={{ gap: 8 }}>
-            <View style={[styles.pill, { backgroundColor: skeletonColor, width: 140 }]} />
-            <View style={[styles.pill, { backgroundColor: skeletonColor, width: 90, height: 40 }]} />
-            <View style={[styles.pill, { backgroundColor: skeletonColor, width: 160 }]} />
+        {/* Main Card Skeleton */}
+        <View
+          style={[
+            styles.mainCard,
+            {
+              backgroundColor: palette.heroBg,
+              borderColor: palette.cardBorder,
+            },
+          ]}
+        >
+          <View style={styles.topRow}>
+            <View style={styles.topCol}>
+              <SkeletonLine width={140} height={16} tone="accent" />
+              <SkeletonBox width={90} height={40} borderRadius={10} />
+              <SkeletonLine width={160} height={14} tone="subtle" />
+            </View>
+            <SkeletonCircle size={64} tone="accent" />
           </View>
-          <View style={[styles.circle, { backgroundColor: skeletonColor }]} />
-        </View>
-        <View style={[styles.divider, { backgroundColor: theme.bd }]} />
-        <View style={styles.statsRow}>
-          <View style={[styles.pill, { backgroundColor: skeletonColor, width: 60, height: 32 }]} />
-          <View style={[styles.pill, { backgroundColor: skeletonColor, width: 60, height: 32 }]} />
-          <View style={[styles.pill, { backgroundColor: skeletonColor, width: 60, height: 32 }]} />
-        </View>
-      </View>
-
-      {/* Hourly Skeleton */}
-      <View style={[styles.pill, { backgroundColor: skeletonColor, width: 180, marginBottom: 12 }]} />
-      <View style={styles.hourlyRow}>
-        {[1, 2, 3, 4].map((k) => (
-          <View
-            key={k}
-            style={[
-              styles.hourlyBox,
-              { backgroundColor: theme.pn, borderColor: theme.bd },
-            ]}
-          >
-            <View style={[styles.pill, { backgroundColor: skeletonColor, width: 36, height: 12 }]} />
-            <View style={[styles.circleSmall, { backgroundColor: skeletonColor }]} />
-            <View style={[styles.pill, { backgroundColor: skeletonColor, width: 32, height: 16 }]} />
+          <View style={[styles.divider, { backgroundColor: palette.cardBorder }]} />
+          <View style={styles.statsRow}>
+            <SkeletonBox width={60} height={32} borderRadius={8} tone="subtle" />
+            <SkeletonBox width={60} height={32} borderRadius={8} tone="subtle" />
+            <SkeletonBox width={60} height={32} borderRadius={8} tone="subtle" />
           </View>
-        ))}
-      </View>
+        </View>
 
-      {/* Tips Skeleton */}
-      <View style={[styles.pill, { backgroundColor: skeletonColor, width: 220, marginVertical: 14 }]} />
-      <View
-        style={[
-          styles.tipCard,
-          { backgroundColor: theme.pn, borderColor: theme.bd },
-        ]}
-      >
-        <View style={[styles.iconBox, { backgroundColor: skeletonColor }]} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <View style={[styles.pill, { backgroundColor: skeletonColor, width: 140 }]} />
-          <View style={[styles.pill, { backgroundColor: skeletonColor, width: '100%', height: 12 }]} />
+        {/* Hourly Skeleton */}
+        <SkeletonLine width={180} height={16} style={styles.hourlyTitle} />
+        <View style={styles.hourlyRow}>
+          {[1, 2, 3, 4].map((k) => (
+            <View
+              key={k}
+              style={[
+                styles.hourlyBox,
+                { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+              ]}
+            >
+              <SkeletonLine width={36} height={12} tone="subtle" />
+              <SkeletonCircle size={28} tone="accent" style={styles.circleSmall} />
+              <SkeletonLine width={32} height={16} />
+            </View>
+          ))}
+        </View>
+
+        {/* Tips Skeleton */}
+        <SkeletonLine width={220} height={16} style={styles.tipsTitle} />
+        <View
+          style={[
+            styles.tipCard,
+            { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+          ]}
+        >
+          <SkeletonBox width={42} height={42} borderRadius={12} tone="accent" />
+          <View style={styles.tipContent}>
+            <SkeletonLine width={140} height={15} />
+            <SkeletonLine width="100%" height={12} tone="subtle" />
+          </View>
         </View>
       </View>
-    </View>
+    </SkeletonPulseProvider>
   );
 }
 
@@ -79,15 +88,9 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   headerBox: {
-    width: 220,
-    height: 28,
-    borderRadius: 8,
     marginBottom: 6,
   },
   subHeaderBox: {
-    width: 160,
-    height: 16,
-    borderRadius: 6,
     marginBottom: 16,
   },
   mainCard: {
@@ -102,19 +105,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  pill: {
-    height: 16,
-    borderRadius: 8,
-  },
-  circle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+  topCol: {
+    gap: 8,
   },
   circleSmall: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
     marginVertical: 6,
   },
   divider: {
@@ -124,6 +118,9 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+  },
+  hourlyTitle: {
+    marginBottom: 12,
   },
   hourlyRow: {
     flexDirection: 'row',
@@ -138,6 +135,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tipsTitle: {
+    marginVertical: 14,
+  },
   tipCard: {
     flexDirection: 'row',
     padding: 16,
@@ -145,9 +145,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 12,
   },
-  iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+  tipContent: {
+    flex: 1,
+    gap: 6,
   },
 });

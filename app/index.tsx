@@ -1,27 +1,19 @@
 import { Redirect } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AppLoadingSkeleton } from '@/src/components/skeleton';
 import { useAuth } from '@/src/features/auth/auth-context';
-import { useTheme } from '@/src/theme/theme-context';
+import { useNetwork } from '@/src/features/network/network-context';
 
 /**
  * Auth gate:
- * loading → spinner, anonymous → /welcome, authenticated → /dashboard.
+ * loading / pending offline restore → app skeleton, anonymous → /welcome, authenticated → /dashboard.
  */
 export default function Index() {
-  const { status } = useAuth();
-  const { theme } = useTheme();
+  const { status, pendingOfflineRestore } = useAuth();
+  const { isOffline, isInitialized } = useNetwork();
 
-  if (status === 'loading') {
-    return (
-      <View style={[styles.center, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator size="large" color={theme.ac} />
-      </View>
-    );
+  if (!isInitialized || status === 'loading' || (isOffline && pendingOfflineRestore)) {
+    return <AppLoadingSkeleton testID="index-loading-skeleton" />;
   }
 
   return <Redirect href={status === 'authenticated' ? '/dashboard' : '/welcome'} />;
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-});

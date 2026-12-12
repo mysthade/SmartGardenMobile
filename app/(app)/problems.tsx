@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { ArrowLeft, CheckCircle2, ShieldAlert } from 'lucide-react-native';
@@ -66,13 +66,8 @@ export default function ProblemsScreen() {
           />
         }
         ListEmptyComponent={
-          problemsQuery.isLoading || plantsQuery.isLoading ? (
-            <View style={styles.center}>
-              <ActivityIndicator color={theme.ac} size="large" />
-              <Text style={[styles.muted, { color: theme.mu, marginTop: 12 }]}>
-                Завантаження списку проблем…
-              </Text>
-            </View>
+          isQueryWaiting(problemsQuery) || isQueryWaiting(plantsQuery) ? (
+            <FeedCardsSkeleton count={4} />
           ) : (plantsQuery.isError && !plantsQuery.data) || (problemsQuery.isError && !problemsQuery.data) ? (
             <QueryErrorCard
               error={problemsQuery.error ?? plantsQuery.error}
@@ -188,5 +183,4 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 6 },
   muted: { fontSize: 13, textAlign: 'center', lineHeight: 18 },
-  center: { padding: 40, alignItems: 'center', justifyContent: 'center' },
 });

@@ -14,6 +14,7 @@ import {
   Wheat,
 } from 'lucide-react-native';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import { AnalyticsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import {
   buildProductivityInsights,
   computeCareBreakdown,
@@ -44,6 +45,7 @@ export default function AnalyticsScreen() {
 
   const gardens = gardensQuery.data?.data ?? [];
   const data = summaryQuery.data;
+  const analyticsWaiting = isQueryWaiting(summaryQuery);
   const currentYear = new Date().getFullYear();
 
   const harvestMetrics = computeHarvestMetrics(data, currentYear);
@@ -130,198 +132,202 @@ export default function AnalyticsScreen() {
         </ScrollView>
       ) : null}
 
-      {summaryQuery.isError && !data ? (
+      {analyticsWaiting ? (
+        <AnalyticsSkeleton />
+      ) : summaryQuery.isError && !data ? (
         <QueryErrorCard
           error={summaryQuery.error}
           fallbackMessage="Не вдалося завантажити аналітику саду"
           onRetry={() => void summaryQuery.refetch()}
         />
-      ) : null}
-
-      {/* Harvest & Yield Hero Banner */}
-      <Pressable
-        style={[
-          styles.harvestBanner,
-          {
-            backgroundColor: theme.name === 'dark' ? '#261b11' : '#fef5e7',
-            borderColor: theme.bd,
-          },
-        ]}
-        onPress={() => router.push('/harvests' as never)}
-      >
-        <View style={styles.harvestBannerLeft}>
-          <View style={styles.harvestIconWrap}>
-            <Wheat size={22} color="#D35400" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.harvestBannerTitle, { color: theme.tx }]}>
-              Урожай {currentYear}: {harvestMetrics.seasonMassKg} кг
-              {harvestMetrics.seasonPieces > 0 ? ` · ${harvestMetrics.seasonPieces} шт` : ''}
-              {harvestMetrics.seasonLiters > 0 ? ` · ${harvestMetrics.seasonLiters} л` : ''}
-            </Text>
-            <Text style={[styles.harvestBannerSub, { color: theme.mu }]}>
-              {harvestMetrics.yieldKgPerSqM !== null
-                ? `Продуктивність: ${harvestMetrics.yieldKgPerSqM} кг/м² · Площа ${Math.round((data?.totalAreaSqM ?? 0) * 10) / 10} м²`
-                : `Зон: ${data?.zonesCount ?? 0} · Натисніть для детального обліку`}
-            </Text>
-          </View>
-        </View>
-        <ChevronRight size={18} color="#D35400" />
-      </Pressable>
-
-      {/* 2x2 Real KPI Grid */}
-      <View style={styles.statsGrid}>
-        <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <Sprout size={20} color="#27AE60" />
-          <Text style={[styles.statNumber, { color: theme.tx }]}>{data?.plantsCount ?? 0}</Text>
-          <Text style={[styles.statLabel, { color: theme.mu }]}>
-            Рослин у {data?.zonesCount ?? 0} зонах
-          </Text>
-        </View>
-
-        <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <CheckCircle2 size={20} color={theme.ac} />
-          <Text style={[styles.statNumber, { color: theme.tx }]}>
-            {taskCompletionRate !== null ? `${taskCompletionRate}%` : '—'}
-          </Text>
-          <Text style={[styles.statLabel, { color: theme.mu }]}>
-            Виконано завдань ({data?.completedTasksCount ?? 0}/{(data?.completedTasksCount ?? 0) + (data?.openTasksCount ?? 0)})
-          </Text>
-        </View>
-
-        <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <Droplets size={20} color="#2980B9" />
-          <Text style={[styles.statNumber, { color: theme.tx }]}>
-            {data?.careLast30DaysCount ?? 0}
-          </Text>
-          <Text style={[styles.statLabel, { color: theme.mu }]}>Операцій догляду за 30 дн.</Text>
-        </View>
-
-        <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-          <AlertTriangle
-            size={20}
-            color={(data?.openProblemsCount ?? 0) > 0 ? '#D35400' : '#27AE60'}
-          />
-          <Text style={[styles.statNumber, { color: theme.tx }]}>
-            {data?.openProblemsCount ?? 0}
-          </Text>
-          <Text style={[styles.statLabel, { color: theme.mu }]}>
-            Відкритих проблем · {data?.resolvedProblemsCount ?? 0} вир.
-          </Text>
-        </View>
-      </View>
-
-      {/* Monthly Harvest Dynamics */}
-      <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-        <View style={styles.cardHeader}>
-          <Text style={[styles.cardTitle, { color: theme.tx, marginBottom: 0 }]}>
-            Динаміка врожаю (кг)
-          </Text>
-          <Text style={[styles.cardMeta, { color: theme.mu }]}>
-            Всього: {harvestMetrics.totalMassKg} кг
-          </Text>
-        </View>
-
-        {harvestMetrics.monthlyMassSeries.length === 0 ? (
-          <Text style={[styles.emptyHint, { color: theme.mu }]}>
-            Поки немає зафіксованих зборів у кілограмах або грамах.
-          </Text>
-        ) : (
-          <View style={styles.chartRow}>
-            {harvestMetrics.monthlyMassSeries.map((point) => {
-              const heightPct = Math.max(8, Math.round((point.kg / maxMonthlyKg) * 100));
-              return (
-                <View key={point.period} style={styles.chartCol}>
-                  <Text style={[styles.chartVal, { color: theme.tx }]}>{point.kg}</Text>
-                  <View style={styles.chartTrack}>
-                    <View
-                      style={[
-                        styles.chartBar,
-                        { height: `${heightPct}%`, backgroundColor: '#D35400' },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.chartLabel, { color: theme.mu }]}>{point.label}</Text>
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </View>
-
-      {/* Real Care Operations Breakdown */}
-      <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-        <View style={styles.cardHeader}>
-          <Text style={[styles.cardTitle, { color: theme.tx, marginBottom: 0 }]}>
-            Реальний баланс догляду
-          </Text>
-          <Activity size={16} color={theme.mu} />
-        </View>
-
-        {careBreakdown.length === 0 ? (
-          <Text style={[styles.emptyHint, { color: theme.mu }]}>
-            Ще немає записів догляду. Додайте полив чи підживлення у вкладці «Догляд» рослини.
-          </Text>
-        ) : (
-          careBreakdown.map((row) => (
-            <ProgressBar
-              key={row.key}
-              label={`${row.label} (${row.count})`}
-              percentage={row.percentage}
-              color={row.color}
-              theme={theme}
-            />
-          ))
-        )}
-      </View>
-
-      {/* Plants by Status */}
-      <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-        <Text style={[styles.cardTitle, { color: theme.tx }]}>Стан рослин за етапами</Text>
-        {statusBreakdown.length === 0 ? (
-          <Text style={[styles.emptyHint, { color: theme.mu }]}>
-            У вибраному саду ще немає рослин.
-          </Text>
-        ) : (
-          statusBreakdown.map((row) => (
-            <ProgressBar
-              key={row.key}
-              label={`${row.label} (${row.count})`}
-              percentage={row.percentage}
-              color={row.color}
-              theme={theme}
-            />
-          ))
-        )}
-      </View>
-
-      {/* Data-driven Insights */}
-      {insights.map((insight, index) => {
-        const bg =
-          insight.tone === 'warn'
-            ? theme.name === 'dark'
-              ? '#2b1b14'
-              : '#fdecea'
-            : insight.tone === 'info'
-              ? theme.name === 'dark'
-                ? '#18242e'
-                : '#eaf3fa'
-              : theme.name === 'dark'
-                ? '#17251c'
-                : '#eaf6ee';
-        const titleColor =
-          insight.tone === 'warn' ? '#C0392B' : insight.tone === 'info' ? '#2980B9' : theme.ac;
-
-        return (
-          <View
-            key={`${insight.title}-${index}`}
-            style={[styles.noteCard, { backgroundColor: bg, borderColor: theme.bd }]}
+      ) : (
+        <>
+          {/* Harvest & Yield Hero Banner */}
+          <Pressable
+            style={[
+              styles.harvestBanner,
+              {
+                backgroundColor: theme.name === 'dark' ? '#261b11' : '#fef5e7',
+                borderColor: theme.bd,
+              },
+            ]}
+            onPress={() => router.push('/harvests' as never)}
           >
-            <Text style={[styles.noteTitle, { color: titleColor }]}>{insight.title}</Text>
-            <Text style={[styles.noteText, { color: theme.tx }]}>{insight.message}</Text>
+            <View style={styles.harvestBannerLeft}>
+              <View style={styles.harvestIconWrap}>
+                <Wheat size={22} color="#D35400" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.harvestBannerTitle, { color: theme.tx }]}>
+                  Урожай {currentYear}: {harvestMetrics.seasonMassKg} кг
+                  {harvestMetrics.seasonPieces > 0 ? ` · ${harvestMetrics.seasonPieces} шт` : ''}
+                  {harvestMetrics.seasonLiters > 0 ? ` · ${harvestMetrics.seasonLiters} л` : ''}
+                </Text>
+                <Text style={[styles.harvestBannerSub, { color: theme.mu }]}>
+                  {harvestMetrics.yieldKgPerSqM !== null
+                    ? `Продуктивність: ${harvestMetrics.yieldKgPerSqM} кг/м² · Площа ${Math.round((data?.totalAreaSqM ?? 0) * 10) / 10} м²`
+                    : `Зон: ${data?.zonesCount ?? 0} · Натисніть для детального обліку`}
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={18} color="#D35400" />
+          </Pressable>
+
+          {/* 2x2 Real KPI Grid */}
+          <View style={styles.statsGrid}>
+            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+              <Sprout size={20} color="#27AE60" />
+              <Text style={[styles.statNumber, { color: theme.tx }]}>{data?.plantsCount ?? 0}</Text>
+              <Text style={[styles.statLabel, { color: theme.mu }]}>
+                Рослин у {data?.zonesCount ?? 0} зонах
+              </Text>
+            </View>
+
+            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+              <CheckCircle2 size={20} color={theme.ac} />
+              <Text style={[styles.statNumber, { color: theme.tx }]}>
+                {taskCompletionRate !== null ? `${taskCompletionRate}%` : '—'}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.mu }]}>
+                Виконано завдань ({data?.completedTasksCount ?? 0}/{(data?.completedTasksCount ?? 0) + (data?.openTasksCount ?? 0)})
+              </Text>
+            </View>
+
+            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+              <Droplets size={20} color="#2980B9" />
+              <Text style={[styles.statNumber, { color: theme.tx }]}>
+                {data?.careLast30DaysCount ?? 0}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.mu }]}>Операцій догляду за 30 дн.</Text>
+            </View>
+
+            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+              <AlertTriangle
+                size={20}
+                color={(data?.openProblemsCount ?? 0) > 0 ? '#D35400' : '#27AE60'}
+              />
+              <Text style={[styles.statNumber, { color: theme.tx }]}>
+                {data?.openProblemsCount ?? 0}
+              </Text>
+              <Text style={[styles.statLabel, { color: theme.mu }]}>
+                Відкритих проблем · {data?.resolvedProblemsCount ?? 0} вир.
+              </Text>
+            </View>
           </View>
-        );
-      })}
+
+          {/* Monthly Harvest Dynamics */}
+          <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.cardTitle, { color: theme.tx, marginBottom: 0 }]}>
+                Динаміка врожаю (кг)
+              </Text>
+              <Text style={[styles.cardMeta, { color: theme.mu }]}>
+                Всього: {harvestMetrics.totalMassKg} кг
+              </Text>
+            </View>
+
+            {harvestMetrics.monthlyMassSeries.length === 0 ? (
+              <Text style={[styles.emptyHint, { color: theme.mu }]}>
+                Поки немає зафіксованих зборів у кілограмах або грамах.
+              </Text>
+            ) : (
+              <View style={styles.chartRow}>
+                {harvestMetrics.monthlyMassSeries.map((point) => {
+                  const heightPct = Math.max(8, Math.round((point.kg / maxMonthlyKg) * 100));
+                  return (
+                    <View key={point.period} style={styles.chartCol}>
+                      <Text style={[styles.chartVal, { color: theme.tx }]}>{point.kg}</Text>
+                      <View style={styles.chartTrack}>
+                        <View
+                          style={[
+                            styles.chartBar,
+                            { height: `${heightPct}%`, backgroundColor: '#D35400' },
+                          ]}
+                        />
+                      </View>
+                      <Text style={[styles.chartLabel, { color: theme.mu }]}>{point.label}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
+          {/* Real Care Operations Breakdown */}
+          <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.cardTitle, { color: theme.tx, marginBottom: 0 }]}>
+                Реальний баланс догляду
+              </Text>
+              <Activity size={16} color={theme.mu} />
+            </View>
+
+            {careBreakdown.length === 0 ? (
+              <Text style={[styles.emptyHint, { color: theme.mu }]}>
+                Ще немає записів догляду. Додайте полив чи підживлення у вкладці «Догляд» рослини.
+              </Text>
+            ) : (
+              careBreakdown.map((row) => (
+                <ProgressBar
+                  key={row.key}
+                  label={`${row.label} (${row.count})`}
+                  percentage={row.percentage}
+                  color={row.color}
+                  theme={theme}
+                />
+              ))
+            )}
+          </View>
+
+          {/* Plants by Status */}
+          <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <Text style={[styles.cardTitle, { color: theme.tx }]}>Стан рослин за етапами</Text>
+            {statusBreakdown.length === 0 ? (
+              <Text style={[styles.emptyHint, { color: theme.mu }]}>
+                У вибраному саду ще немає рослин.
+              </Text>
+            ) : (
+              statusBreakdown.map((row) => (
+                <ProgressBar
+                  key={row.key}
+                  label={`${row.label} (${row.count})`}
+                  percentage={row.percentage}
+                  color={row.color}
+                  theme={theme}
+                />
+              ))
+            )}
+          </View>
+
+          {/* Data-driven Insights */}
+          {insights.map((insight, index) => {
+            const bg =
+              insight.tone === 'warn'
+                ? theme.name === 'dark'
+                  ? '#2b1b14'
+                  : '#fdecea'
+                : insight.tone === 'info'
+                  ? theme.name === 'dark'
+                    ? '#18242e'
+                    : '#eaf3fa'
+                  : theme.name === 'dark'
+                    ? '#17251c'
+                    : '#eaf6ee';
+            const titleColor =
+              insight.tone === 'warn' ? '#C0392B' : insight.tone === 'info' ? '#2980B9' : theme.ac;
+
+            return (
+              <View
+                key={`${insight.title}-${index}`}
+                style={[styles.noteCard, { backgroundColor: bg, borderColor: theme.bd }]}
+              >
+                <Text style={[styles.noteTitle, { color: titleColor }]}>{insight.title}</Text>
+                <Text style={[styles.noteText, { color: theme.tx }]}>{insight.message}</Text>
+              </View>
+            );
+          })}
+        </>
+      )}
     </ScrollView>
   );
 }

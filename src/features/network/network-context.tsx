@@ -20,6 +20,8 @@ export interface NetworkContextValue {
   isOffline: boolean;
   /** true під час ручної перевірки з'єднання. */
   isChecking: boolean;
+  /** true, коли початкова перевірка стану мережі вже завершилася. */
+  isInitialized: boolean;
   /** Чи дозволив користувач тимчасовий перегляд кешованих даних в офлайні. */
   allowOfflineBrowsing: boolean;
   setAllowOfflineBrowsing: (allow: boolean) => void;
@@ -40,6 +42,7 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
   const [isConnected, setIsConnected] = useState<boolean>(true);
   const [isInternetReachable, setIsInternetReachable] = useState<boolean | null>(true);
   const [isChecking, setIsChecking] = useState<boolean>(false);
+  const [isInitialized, setIsInitialized] = useState<boolean>(false);
   const [allowOfflineBrowsing, setAllowOfflineBrowsing] = useState<boolean>(false);
 
   const wasOfflineRef = useRef<boolean>(false);
@@ -52,6 +55,7 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
 
       setIsConnected(connected);
       setIsInternetReachable(reachable);
+      setIsInitialized(true);
       onlineManager.setOnline(!offline);
 
       if (wasOfflineRef.current && !offline) {
@@ -66,18 +70,36 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    let safetyTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      safetyTimer = null;
+      if (mounted) {
+        setIsInitialized(true);
+      }
+    }, 400);
+
+    const clearSafetyTimer = () => {
+      if (safetyTimer !== null) {
+        clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
+    };
 
     void NetInfo.fetch()
       .then((state) => {
+        clearSafetyTimer();
         if (mounted) {
           applyNetState(state);
         }
       })
       .catch(() => {
-        // ignore initial fetch error
+        clearSafetyTimer();
+        if (mounted) {
+          setIsInitialized(true);
+        }
       });
 
     const unsubscribe = NetInfo.addEventListener((state) => {
+      clearSafetyTimer();
       if (mounted) {
         applyNetState(state);
       }
@@ -85,6 +107,7 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
 
     return () => {
       mounted = false;
+      clearSafetyTimer();
       unsubscribe();
     };
   }, [applyNetState]);
@@ -113,11 +136,20 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
       isInternetReachable,
       isOffline,
       isChecking,
+      isInitialized,
       allowOfflineBrowsing,
       setAllowOfflineBrowsing,
       retryConnection,
     }),
-    [isConnected, isInternetReachable, isOffline, isChecking, allowOfflineBrowsing, retryConnection],
+    [
+      isConnected,
+      isInternetReachable,
+      isOffline,
+      isChecking,
+      isInitialized,
+      allowOfflineBrowsing,
+      retryConnection,
+    ],
   );
 
   return <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>;

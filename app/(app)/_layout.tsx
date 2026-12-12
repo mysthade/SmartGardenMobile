@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { OfflineBanner } from '@/src/components/OfflineBanner';
+import { AppLoadingSkeleton } from '@/src/components/skeleton';
 import { useAuth } from '@/src/features/auth/auth-context';
 
 /** Auth guard for the private area with Tabs and detail sub-screens. */
@@ -8,11 +9,7 @@ export default function AppLayout() {
   const { status } = useAuth();
 
   if (status === 'loading') {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2F7A4F" />
-      </View>
-    );
+    return <AppLoadingSkeleton testID="app-layout-loading-skeleton" />;
   }
 
   if (status === 'anonymous') {
@@ -40,5 +37,4 @@ export default function AppLayout() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFCF8' },
 });

@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   Platform,
@@ -16,6 +15,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Layers, Map, Plus } from 'lucide-react-native';
 
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import {
+  GardenChipsSkeleton,
+  ZonesListSkeleton,
+  isQueryWaiting,
+} from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
 import type { ZoneDto } from '@smart-garden/types';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -123,6 +127,8 @@ export default function GardensScreen() {
   const zones = zonesQuery.data?.data ?? [];
   const allPlants = plantsQuery.data?.data ?? [];
   const plantTypes = plantTypesQuery.data?.data ?? [];
+  const gardensWaiting = isQueryWaiting(gardensQuery);
+  const zonesWaiting = isQueryWaiting(zonesQuery);
 
   // Group plants by zoneId
   const plantsByZone = useMemo(() => groupPlantsByZone(allPlants), [allPlants]);
@@ -453,13 +459,17 @@ export default function GardensScreen() {
       </View>
 
       {/* Gardens Selector Row */}
-      <GardenChips
-        gardens={gardens}
-        activeGardenId={activeGardenId}
-        theme={theme}
-        onSelectGarden={setSelectedGardenId}
-        onDeleteGarden={handleDeleteGarden}
-      />
+      {gardensWaiting ? (
+        <GardenChipsSkeleton />
+      ) : (
+        <GardenChips
+          gardens={gardens}
+          activeGardenId={activeGardenId}
+          theme={theme}
+          onSelectGarden={setSelectedGardenId}
+          onDeleteGarden={handleDeleteGarden}
+        />
+      )}
 
       {/* Zones Header with "+ Додати зону" */}
       <View style={styles.zonesHeader}>
@@ -518,13 +528,8 @@ export default function GardensScreen() {
           />
         }
         ListEmptyComponent={
-          gardensQuery.isLoading || zonesQuery.isLoading ? (
-            <View style={styles.center}>
-              <ActivityIndicator color={theme.ac} size="large" />
-              <Text style={[styles.muted, { color: theme.mu, marginTop: 12 }]}>
-                Завантаження зон…
-              </Text>
-            </View>
+          gardensWaiting || zonesWaiting ? (
+            <ZonesListSkeleton count={3} />
           ) : (gardensQuery.isError && !gardensQuery.data) || (zonesQuery.isError && !zonesQuery.data) ? (
             <QueryErrorCard
               error={zonesQuery.error ?? gardensQuery.error}
@@ -744,5 +749,4 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   createFirstBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  center: { padding: 40, alignItems: 'center', justifyContent: 'center' },
 });
