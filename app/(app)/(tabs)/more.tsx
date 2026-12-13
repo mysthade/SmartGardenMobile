@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LanguageSegmentControl } from '@/src/components/LanguageSwitcher';
 import { useAuth } from '@/src/features/auth/auth-context';
@@ -28,9 +28,19 @@ export default function MoreMenuScreen() {
   const { language, changeLanguage, t } = useSyncedLanguage();
   const insets = useSafeAreaInsets();
 
-  const handleLogout = async () => {
-    await logout();
-    router.replace('/login');
+  const handleLogout = () => {
+    Alert.alert(t('more.logout'), t('more.logoutConfirmMsg'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.confirm'),
+        style: 'destructive',
+        onPress: () => {
+          void logout().then(() => {
+            router.replace('/login');
+          });
+        },
+      },
+    ]);
   };
 
   return (
@@ -169,7 +179,7 @@ export default function MoreMenuScreen() {
       {/* Logout */}
       <Pressable
         style={[styles.logoutBtn, { borderColor: theme.bd, backgroundColor: theme.pn }]}
-        onPress={() => void handleLogout()}
+        onPress={handleLogout}
       >
         <LogOut size={18} color="#C0392B" />
         <Text style={styles.logoutText}>{t('more.logout')}</Text>

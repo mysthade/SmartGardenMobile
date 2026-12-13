@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Calendar, Check, Plus, Trash2, X } from 'lucide-react-native';
 import { createJournalEntrySchema } from '@smart-garden/validation';
 import type { JournalEntryDto, JournalEntryType } from '@smart-garden/types';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { localizeValidationMessage, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -247,7 +248,8 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
 
       {/* Add Modal */}
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
-        <View style={styles.modalOverlay}>
+        <ModalKeyboardView>
+          <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.journal.modalTitle')}</Text>
@@ -257,7 +259,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
             </View>
 
             {serverError ? (
-              <View style={[styles.modalError, { backgroundColor: '#FDE8E8', borderColor: theme.danger }]}>
+              <View style={[styles.modalError, { backgroundColor: theme.errorBg, borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600' }}>{serverError}</Text>
               </View>
             ) : null}
@@ -360,6 +362,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
             </Pressable>
           </View>
         </View>
+        </ModalKeyboardView>
       </Modal>
 
       {showDatePicker ? (

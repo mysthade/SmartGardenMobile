@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calendar, Check, Plus, Trash2, Wheat, X } from 'lucide-react-native';
 import { createHarvestSchema } from '@smart-garden/validation';
 import type { HarvestDto, HarvestQuality, HarvestUnit } from '@smart-garden/types';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -196,8 +197,8 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
       {/* Season Summary Card */}
       <View style={[styles.summaryCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
         <View style={styles.summaryLeft}>
-          <View style={[styles.summaryIconWrap, { backgroundColor: '#FEF3C7' }]}>
-            <Wheat size={22} color="#D97706" />
+          <View style={[styles.summaryIconWrap, { backgroundColor: theme.warnBg }]}>
+            <Wheat size={22} color={theme.warnText} />
           </View>
           <View>
             <Text style={[styles.summaryLabel, { color: theme.mu }]}>
@@ -293,7 +294,8 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
 
       {/* Add Harvest Modal */}
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
-        <View style={styles.modalOverlay}>
+        <ModalKeyboardView>
+          <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.harvests.modalTitle')}</Text>
@@ -303,7 +305,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
             </View>
 
             {serverError ? (
-              <View style={[styles.modalError, { backgroundColor: '#FDE8E8', borderColor: theme.danger }]}>
+              <View style={[styles.modalError, { backgroundColor: theme.errorBg, borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600' }}>{serverError}</Text>
               </View>
             ) : null}
@@ -436,6 +438,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
             </Pressable>
           </View>
         </View>
+        </ModalKeyboardView>
       </Modal>
 
       {showDatePicker ? (

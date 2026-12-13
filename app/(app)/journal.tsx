@@ -23,20 +23,41 @@ export default function JournalScreen() {
 
   const plantsQuery = useQuery({
     queryKey: ['plants', 'journal'],
-    queryFn: () => api.listPlants({ limit: 10 }),
+    queryFn: () => api.listPlants({ limit: 30 }),
     staleTime: 60_000,
   });
 
-  const plantId = plantsQuery.data?.data[0]?.id;
+  const plants = plantsQuery.data?.data ?? [];
+  const plantIdsKey = plants.map((p) => p.id).join(',');
 
   const journalQuery = useQuery({
-    queryKey: ['journal', plantId],
-    queryFn: () => api.listJournal(plantId!),
-    enabled: Boolean(plantId),
+    queryKey: ['journal', 'all', plantIdsKey],
+    queryFn: async () => {
+      const settled = await Promise.allSettled(
+        plants.map(async (p) => {
+          const res = await api.listJournal(p.id);
+          return res.data.map((entry) => ({
+            ...entry,
+            plantName: p.name,
+          }));
+        }),
+      );
+      const items = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      if (items.length === 0 && settled.length > 0 && settled.every((r) => r.status === 'rejected')) {
+        const firstErr = settled[0];
+        throw firstErr.status === 'rejected' ? firstErr.reason : new Error(t('journal.loadError'));
+      }
+      return items.sort(
+        (a, b) =>
+          new Date(b.observedAt || b.createdAt).getTime() -
+          new Date(a.observedAt || a.createdAt).getTime(),
+      );
+    },
+    enabled: plants.length > 0,
     staleTime: 60_000,
   });
 
-  const entries = journalQuery.data?.data ?? [];
+  const entries = journalQuery.data ?? [];
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 12 }]}>
@@ -63,14 +84,17 @@ export default function JournalScreen() {
       <FlatList
         data={entries}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Math.max(40, insets.bottom + 24) },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={journalQuery.isRefetching || plantsQuery.isRefetching}
             onRefresh={() => {
               void plantsQuery.refetch();
-              if (plantId) void journalQuery.refetch();
+              if (plants.length > 0) void journalQuery.refetch();
             }}
             tintColor={theme.ac}
           />
@@ -84,7 +108,7 @@ export default function JournalScreen() {
               fallbackMessage={t('journal.loadError')}
               onRetry={() => {
                 void plantsQuery.refetch();
-                if (plantId) void journalQuery.refetch();
+                if (plants.length > 0) void journalQuery.refetch();
               }}
             />
           ) : (
@@ -115,7 +139,9 @@ export default function JournalScreen() {
                   {new Date(item.observedAt).toLocaleDateString(locale)}
                 </Text>
               </View>
-              <Text style={[styles.plantTag, { color: theme.ac }]}>{t('journal.entryTag')}</Text>
+              <Text style={[styles.plantTag, { color: theme.ac }]}>
+                {item.plantName || t('journal.entryTag')}
+              </Text>
             </View>
             <Text style={[styles.cardTitle, { color: theme.tx }]}>{item.title}</Text>
             {item.description ? (

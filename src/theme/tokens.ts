@@ -26,6 +26,13 @@ export interface ThemeTokens {
   /** Колір помилок/небезпечних дій: світла #d64545, темна #e5695f. */
   danger: string;
   errorBg: string;
+  mutedSurface: string;
+  warnBg: string;
+  warnBorder: string;
+  warnText: string;
+  infoBg: string;
+  infoBorder: string;
+  infoText: string;
   fontSize: ThemeFontSizes;
 }
 
@@ -50,6 +57,13 @@ export const lightTheme: ThemeTokens = {
   ac3: '#eaf6ee',
   danger: '#d64545',
   errorBg: '#fdeeed',
+  mutedSurface: '#f0f4f1',
+  warnBg: '#fef3c7',
+  warnBorder: '#f59e0b',
+  warnText: '#b45309',
+  infoBg: '#e0f2fe',
+  infoBorder: '#0284c7',
+  infoText: '#0369a1',
   fontSize: fontSizes,
 };
 
@@ -65,6 +79,13 @@ export const darkTheme: ThemeTokens = {
   ac3: '#17251c',
   danger: '#e5695f',
   errorBg: '#2e1919',
+  mutedSurface: '#1d2a23',
+  warnBg: '#332814',
+  warnBorder: '#a16207',
+  warnText: '#fcd34d',
+  infoBg: '#142a3a',
+  infoBorder: '#0369a1',
+  infoText: '#7dd3fc',
   fontSize: fontSizes,
 };
 

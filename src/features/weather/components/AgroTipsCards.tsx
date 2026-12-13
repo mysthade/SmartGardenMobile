@@ -86,9 +86,9 @@ export const AgroTipsCards = memo(function AgroTipsCards({ tips }: AgroTipsCards
                   {tip.title}
                 </Text>
                 {isAlert && (
-                  <View style={[styles.badgeAlert, { backgroundColor: '#FADBD8' }]}>
-                    <ShieldAlert size={12} color="#C0392B" />
-                    <Text style={styles.badgeAlertText} maxFontSizeMultiplier={1.3}>
+                  <View style={[styles.badgeAlert, { backgroundColor: theme.errorBg }]}>
+                    <ShieldAlert size={12} color={theme.danger} />
+                    <Text style={[styles.badgeAlertText, { color: theme.danger }]} maxFontSizeMultiplier={1.3}>
                       {t('weather.tips.attention')}
                     </Text>
                   </View>

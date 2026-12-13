@@ -221,7 +221,9 @@ export default function TasksScreen() {
                   ) : null}
                 </View>
               </View>
-              <View style={styles.iconTag}>{getTaskIcon(item.title)}</View>
+              <View style={[styles.iconTag, { backgroundColor: theme.mutedSurface }]}>
+                {getTaskIcon(item.title)}
+              </View>
             </Pressable>
           );
         }}
@@ -300,7 +302,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#f0f4f1',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,

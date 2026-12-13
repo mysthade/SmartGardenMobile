@@ -67,7 +67,10 @@ export default function AnalyticsScreen() {
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: theme.bg }]}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: insets.top + 12, paddingBottom: Math.max(40, insets.bottom + 24) },
+      ]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl

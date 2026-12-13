@@ -223,10 +223,13 @@ export default function ProfileScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: theme.bg }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 12, paddingBottom: Math.max(40, insets.bottom + 24) },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -330,9 +333,9 @@ export default function ProfileScreen() {
               <Mail size={16} color={theme.mu} />
               <Text style={[styles.emailText, { color: theme.mu }]}>{user?.email}</Text>
               {user?.emailVerifiedAt ? (
-                <View style={styles.verifiedBadge}>
-                  <ShieldCheck size={13} color="#1F6B3B" />
-                  <Text style={styles.verifiedText}>{t('profile.verified')}</Text>
+                <View style={[styles.verifiedBadge, { backgroundColor: theme.ac3 }]}>
+                  <ShieldCheck size={13} color={theme.ac} />
+                  <Text style={[styles.verifiedText, { color: theme.ac }]}>{t('profile.verified')}</Text>
                 </View>
               ) : null}
             </View>
@@ -543,12 +546,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#eaf6ee',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
   },
-  verifiedText: { fontSize: 11, fontWeight: '700', color: '#1F6B3B' },
+  verifiedText: { fontSize: 11, fontWeight: '700' },
   primaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',

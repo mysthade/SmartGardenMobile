@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, Square, X } from 'lucide-react-native';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { useI18n } from '@/src/i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 
@@ -84,7 +85,8 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           {/* Header */}
@@ -193,6 +195,7 @@ export const RectanglePlotWizardModal = React.memo(function RectanglePlotWizardM
           </ScrollView>
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 });

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { Check, Minus, Plus, X } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { useI18n } from '@/src/i18n';
@@ -87,7 +88,8 @@ function StockUsageModalInner({
 
   return (
     <Modal visible={Boolean(stockItem)} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           {/* Header */}
           <View style={styles.header}>
@@ -226,6 +228,7 @@ function StockUsageModalInner({
           </Pressable>
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

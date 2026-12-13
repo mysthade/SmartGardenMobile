@@ -72,7 +72,7 @@ export default function PlannerGatewayScreen() {
           </Text>
           <Pressable
             style={[styles.btnAction, { backgroundColor: theme.ac }]}
-            onPress={() => router.push('/(tabs)/gardens' as never)}
+            onPress={() => router.push('/gardens')}
           >
             <Text style={styles.btnActionText}>{t('planner.gateway.goToGardens')}</Text>
           </Pressable>
@@ -80,7 +80,10 @@ export default function PlannerGatewayScreen() {
       ) : (
         <ScrollView
           style={styles.scrollArea}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(24, insets.bottom + 16) },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.headerNotice}>

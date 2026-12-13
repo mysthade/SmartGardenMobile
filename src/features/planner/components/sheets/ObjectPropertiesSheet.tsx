@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import {
   AlertTriangle,
   AlignCenterHorizontal,
@@ -154,7 +155,8 @@ export function ObjectPropertiesSheet({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           {/* Header */}
@@ -787,7 +789,13 @@ export function ObjectPropertiesSheet({
                   <Text style={[styles.btnText, { color: text }]}>{t('planner.props.duplicate')}</Text>
                 </Pressable>
                 <Pressable
-                  style={[styles.controlBtn, { backgroundColor: '#fee2e2', borderColor: '#fca5a5' }]}
+                  style={[
+                    styles.controlBtn,
+                    {
+                      backgroundColor: isDark ? '#3a1a1a' : '#fee2e2',
+                      borderColor: isDark ? '#7f1d1d' : '#fca5a5',
+                    },
+                  ]}
                   onPress={handleDelete}
                 >
                   <Trash2 size={16} color="#dc2626" />
@@ -798,6 +806,7 @@ export function ObjectPropertiesSheet({
           </ScrollView>
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

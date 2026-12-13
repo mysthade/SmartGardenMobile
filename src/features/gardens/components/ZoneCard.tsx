@@ -20,6 +20,9 @@ type Theme = {
   pn: string;
   bd: string;
   ac: string;
+  ac3?: string;
+  warnBg?: string;
+  warnText?: string;
   tx: string;
   mu: string;
 };
@@ -72,15 +75,32 @@ function ZoneCardInner({
           onPress={onToggleExpand}
           onLongPress={onLongPress}
         >
-          <View style={styles.zoneIconWrap}>
+          <View
+            style={[
+              styles.zoneIconWrap,
+              { backgroundColor: theme.ac3 ?? (theme.name === 'dark' ? '#17251c' : '#eaf6ee') },
+            ]}
+          >
             <Sprout size={18} color={theme.ac} />
           </View>
           <View style={styles.zoneInfo}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Text style={[styles.zoneName, { color: theme.tx }]}>{zone.name}</Text>
               {hasHarvestable ? (
-                <View style={styles.harvestableBadge}>
-                  <Text style={styles.harvestableText}>{t('gardens.zone.harvestable')}</Text>
+                <View
+                  style={[
+                    styles.harvestableBadge,
+                    { backgroundColor: theme.warnBg ?? (theme.name === 'dark' ? '#332814' : '#fdebd0') },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.harvestableText,
+                      { color: theme.warnText ?? (theme.name === 'dark' ? '#fcd34d' : '#D35400') },
+                    ]}
+                  >
+                    {t('gardens.zone.harvestable')}
+                  </Text>
                 </View>
               ) : null}
             </View>
@@ -219,7 +239,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#eaf6ee',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -227,13 +246,11 @@ const styles = StyleSheet.create({
   zoneName: { fontSize: 16, fontWeight: '700' },
   zoneMeta: { fontSize: 12, marginTop: 2 },
   harvestableBadge: {
-    backgroundColor: '#fdebd0',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   harvestableText: {
-    color: '#D35400',
     fontSize: 10,
     fontWeight: '800',
   },

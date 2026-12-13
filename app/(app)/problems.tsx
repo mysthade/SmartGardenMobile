@@ -23,20 +23,41 @@ export default function ProblemsScreen() {
 
   const plantsQuery = useQuery({
     queryKey: ['plants', 'problems'],
-    queryFn: () => api.listPlants({ limit: 10 }),
+    queryFn: () => api.listPlants({ limit: 30 }),
     staleTime: 60_000,
   });
 
-  const plantId = plantsQuery.data?.data[0]?.id;
+  const plants = plantsQuery.data?.data ?? [];
+  const plantIdsKey = plants.map((p) => p.id).join(',');
 
   const problemsQuery = useQuery({
-    queryKey: ['problems', plantId],
-    queryFn: () => api.listProblems(plantId!),
-    enabled: Boolean(plantId),
+    queryKey: ['problems', 'all', plantIdsKey],
+    queryFn: async () => {
+      const settled = await Promise.allSettled(
+        plants.map(async (p) => {
+          const res = await api.listProblems(p.id);
+          return res.data.map((problem) => ({
+            ...problem,
+            plantName: p.name,
+          }));
+        }),
+      );
+      const items = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      if (items.length === 0 && settled.length > 0 && settled.every((r) => r.status === 'rejected')) {
+        const firstErr = settled[0];
+        throw firstErr.status === 'rejected' ? firstErr.reason : new Error(t('problems.loadError'));
+      }
+      return items.sort(
+        (a, b) =>
+          new Date(b.detectedAt || b.createdAt).getTime() -
+          new Date(a.detectedAt || a.createdAt).getTime(),
+      );
+    },
+    enabled: plants.length > 0,
     staleTime: 60_000,
   });
 
-  const problems = problemsQuery.data?.data ?? [];
+  const problems = problemsQuery.data ?? [];
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 12 }]}>
@@ -55,14 +76,17 @@ export default function ProblemsScreen() {
       <FlatList
         data={problems}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Math.max(40, insets.bottom + 24) },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={problemsQuery.isRefetching || plantsQuery.isRefetching}
             onRefresh={() => {
               void plantsQuery.refetch();
-              if (plantId) void problemsQuery.refetch();
+              if (plants.length > 0) void problemsQuery.refetch();
             }}
             tintColor={theme.ac}
           />
@@ -76,7 +100,7 @@ export default function ProblemsScreen() {
               fallbackMessage={t('problems.loadError')}
               onRetry={() => {
                 void plantsQuery.refetch();
-                if (plantId) void problemsQuery.refetch();
+                if (plants.length > 0) void problemsQuery.refetch();
               }}
             />
           ) : (
@@ -110,19 +134,22 @@ export default function ProblemsScreen() {
                 <View
                   style={[
                     styles.statusBadge,
-                    { backgroundColor: isResolved ? '#eaf6ee' : '#fdebd0' },
+                    { backgroundColor: isResolved ? theme.ac3 : theme.warnBg },
                   ]}
                 >
                   <Text
                     style={[
                       styles.statusText,
-                      { color: isResolved ? theme.ac : '#D35400' },
+                      { color: isResolved ? theme.ac : theme.warnText },
                     ]}
                   >
                     {isResolved ? t('problems.statusResolved') : t('problems.statusActive')}
                   </Text>
                 </View>
               </View>
+              {item.plantName ? (
+                <Text style={[styles.plantLabel, { color: theme.ac }]}>{item.plantName}</Text>
+              ) : null}
               {item.description ? (
                 <Text style={[styles.desc, { color: theme.mu }]}>{item.description}</Text>
               ) : null}
@@ -167,6 +194,7 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
   problemTitle: { fontSize: 15, fontWeight: '700' },
+  plantLabel: { fontSize: 12, fontWeight: '600', marginBottom: 2 },
   statusBadge: {
     paddingVertical: 4,
     paddingHorizontal: 8,

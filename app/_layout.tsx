@@ -10,7 +10,12 @@ import { AppLoadingSkeleton } from '@/src/components/skeleton';
 import { AuthProvider, useAuth } from '@/src/features/auth/auth-context';
 import { NetworkProvider, useNetwork } from '@/src/features/network/network-context';
 import { I18nProvider, useI18n } from '@/src/i18n';
-import { ThemeProvider } from '@/src/theme/theme-context';
+import { ThemeProvider, useTheme } from '@/src/theme/theme-context';
+
+function ThemedStatusBar() {
+  const { theme } = useTheme();
+  return <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />;
+}
 
 function LanguageProfileSync() {
   const { user } = useAuth();
@@ -100,8 +105,7 @@ export default function RootLayout() {
                       <Stack.Screen name="(app)" />
                     </Stack>
                   </OfflineGate>
-                  {/* Статус-бар керують окремі екрани (Welcome/Login) через контекст теми */}
-                  <StatusBar style="auto" />
+                  <ThemedStatusBar />
                 </AuthProvider>
               </NetworkProvider>
             </QueryClientProvider>

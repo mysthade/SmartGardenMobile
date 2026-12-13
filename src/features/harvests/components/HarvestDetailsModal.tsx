@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import {
   ActivityIndicator,
   Alert,
@@ -128,7 +129,8 @@ function HarvestDetailsModalInner({
 
   return (
     <Modal visible={Boolean(harvest)} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           {/* Header */}
           <View style={styles.header}>
@@ -338,6 +340,7 @@ function HarvestDetailsModalInner({
           ) : null}
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

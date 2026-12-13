@@ -350,7 +350,7 @@ export function LocationSelectModal({
               )}
 
               {searchError && !isSearching && (
-                <View style={styles.messageBox}>
+                <View style={[styles.messageBox, { backgroundColor: theme.errorBg }]}>
                   <AlertCircle size={18} color="#E74C3C" />
                   <Text style={[styles.errorText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
                     {searchError}
@@ -382,13 +382,17 @@ export function LocationSelectModal({
                           <View
                             style={[
                               styles.sourceTag,
-                              { backgroundColor: isNominatim ? '#e8f8f5' : '#fef5e7' },
+                              {
+                                backgroundColor: isNominatim
+                                  ? theme.ac3
+                                  : theme.warnBg,
+                              },
                             ]}
                           >
                             <Text
                               style={[
                                 styles.sourceTagText,
-                                { color: isNominatim ? '#16a085' : '#d35400' },
+                                { color: isNominatim ? theme.ac : theme.warnText },
                               ]}
                             >
                               {isNominatim ? 'OpenStreetMap' : 'Open-Meteo'}
@@ -451,7 +455,7 @@ export function LocationSelectModal({
                 </Pressable>
 
                 {gpsError && (
-                  <View style={styles.messageBox}>
+                  <View style={[styles.messageBox, { backgroundColor: theme.errorBg }]}>
                     <AlertCircle size={18} color="#E74C3C" />
                     <Text style={[styles.errorText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
                       {gpsError}
@@ -536,7 +540,7 @@ export function LocationSelectModal({
               </View>
 
               {coordsError && (
-                <View style={styles.messageBox}>
+                <View style={[styles.messageBox, { backgroundColor: theme.errorBg }]}>
                   <AlertCircle size={18} color="#E74C3C" />
                   <Text style={[styles.errorText, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
                     {coordsError}
@@ -743,7 +747,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FDEDEC',
     padding: 12,
     borderRadius: 12,
     marginVertical: 8,

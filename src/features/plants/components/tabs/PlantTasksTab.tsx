@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react-native';
 import type { TaskDto } from '@smart-garden/types';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -282,7 +283,8 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
       </ScrollView>
 
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
-        <View style={styles.modalOverlay}>
+        <ModalKeyboardView>
+          <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.tasks.modalTitle')}</Text>
@@ -292,7 +294,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
             </View>
 
             {formError ? (
-              <View style={[styles.modalError, { backgroundColor: '#FDE8E8', borderColor: theme.danger }]}>
+              <View style={[styles.modalError, { backgroundColor: theme.errorBg, borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600' }}>{formError}</Text>
               </View>
             ) : null}
@@ -357,6 +359,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
             </Pressable>
           </View>
         </View>
+        </ModalKeyboardView>
       </Modal>
 
       {showDatePicker ? (

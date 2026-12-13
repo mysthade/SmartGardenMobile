@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { useI18n, type TranslationKey } from '../../../../i18n';
 
 type Theme = {
@@ -55,7 +56,8 @@ function CareModalInner({
 
   return (
     <Modal visible={Boolean(plant)} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
+      <ModalKeyboardView>
+        <View style={styles.modalOverlay}>
         <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>
@@ -119,6 +121,7 @@ function CareModalInner({
           </Pressable>
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

@@ -48,6 +48,7 @@ export const navigationUk = {
   'more.profileTitle': 'Профіль, аватар і пароль',
   'more.profileSubtitle': 'Аватарка, ім’я та зміна пароля через пошту',
   'more.logout': 'Вийти з облікового запису',
+  'more.logoutConfirmMsg': 'Ви впевнені, що хочете вийти з облікового запису?',
 
   'profile.title': 'Профіль та безпека',
   'profile.tabProfile': 'Профіль і аватар',
@@ -235,6 +236,7 @@ export const navigationEn: Record<keyof typeof navigationUk, string> = {
   'more.profileTitle': 'Profile, avatar & password',
   'more.profileSubtitle': 'Avatar, display name, and password reset via email',
   'more.logout': 'Sign out',
+  'more.logoutConfirmMsg': 'Are you sure you want to sign out of your account?',
 
   'profile.title': 'Profile & security',
   'profile.tabProfile': 'Profile & avatar',

@@ -31,7 +31,7 @@ function ReadyToHarvestBannerInner({
     >
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <View style={styles.iconWrap}>
+          <View style={[styles.iconWrap, { backgroundColor: theme.pn }]}>
             <Bell size={18} color="#D35400" />
           </View>
           <View>
@@ -116,7 +116,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },

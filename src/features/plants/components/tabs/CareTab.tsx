@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calendar, Check, Droplets, Plus, Scissors, Sparkles, Trash2, X } from 'lucide-react-native';
 import { createCareActivitySchema } from '@smart-garden/validation';
 import type { CareActivityDto, CareActivityType } from '@smart-garden/types';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -178,28 +179,28 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
           <Pressable
             disabled={createMutation.isPending}
             onPress={() => void handleQuickAction('WATERING', getCareTypeMeta('WATERING').label)}
-            style={[styles.quickBtn, { backgroundColor: '#E0F2FE', borderColor: '#0284C7' }]}
+            style={[styles.quickBtn, { backgroundColor: theme.infoBg, borderColor: theme.infoBorder }]}
           >
-            <Droplets size={18} color="#0284C7" />
-            <Text style={[styles.quickBtnText, { color: '#0284C7' }]}>{t('plant.care.quickWater')}</Text>
+            <Droplets size={18} color={theme.infoText} />
+            <Text style={[styles.quickBtnText, { color: theme.infoText }]}>{t('plant.care.quickWater')}</Text>
           </Pressable>
 
           <Pressable
             disabled={createMutation.isPending}
             onPress={() => void handleQuickAction('FERTILIZING', getCareTypeMeta('FERTILIZING').label)}
-            style={[styles.quickBtn, { backgroundColor: '#DCFCE7', borderColor: '#16A34A' }]}
+            style={[styles.quickBtn, { backgroundColor: theme.ac3, borderColor: theme.ac }]}
           >
-            <Sparkles size={18} color="#16A34A" />
-            <Text style={[styles.quickBtnText, { color: '#16A34A' }]}>{t('plant.care.quickFertilize')}</Text>
+            <Sparkles size={18} color={theme.ac} />
+            <Text style={[styles.quickBtnText, { color: theme.ac }]}>{t('plant.care.quickFertilize')}</Text>
           </Pressable>
 
           <Pressable
             disabled={createMutation.isPending}
             onPress={() => void handleQuickAction('PRUNING', getCareTypeMeta('PRUNING').label)}
-            style={[styles.quickBtn, { backgroundColor: '#FEF3C7', borderColor: '#D97706' }]}
+            style={[styles.quickBtn, { backgroundColor: theme.warnBg, borderColor: theme.warnBorder }]}
           >
-            <Scissors size={18} color="#D97706" />
-            <Text style={[styles.quickBtnText, { color: '#D97706' }]}>{t('plant.care.quickPrune')}</Text>
+            <Scissors size={18} color={theme.warnText} />
+            <Text style={[styles.quickBtnText, { color: theme.warnText }]}>{t('plant.care.quickPrune')}</Text>
           </Pressable>
 
           <Pressable
@@ -290,7 +291,8 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
 
       {/* Add Custom Care Activity Modal */}
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
-        <View style={styles.modalOverlay}>
+        <ModalKeyboardView>
+          <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.care.modalTitle')}</Text>
@@ -300,7 +302,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
             </View>
 
             {serverError ? (
-              <View style={[styles.modalError, { backgroundColor: '#FDE8E8', borderColor: theme.danger }]}>
+              <View style={[styles.modalError, { backgroundColor: theme.errorBg, borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600' }}>{serverError}</Text>
               </View>
             ) : null}
@@ -398,6 +400,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
             </Pressable>
           </View>
         </View>
+        </ModalKeyboardView>
       </Modal>
 
       {showDatePicker ? (

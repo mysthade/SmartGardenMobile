@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import {
   ActivityIndicator,
   Modal,
@@ -66,7 +67,8 @@ function AddPlantModalInner({
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
+      <ModalKeyboardView>
+        <View style={styles.modalOverlay}>
         <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>
@@ -177,6 +179,7 @@ function AddPlantModalInner({
           </Pressable>
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

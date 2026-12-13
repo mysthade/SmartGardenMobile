@@ -201,7 +201,12 @@ export default function PlantDetailScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <View
+      style={[
+        styles.screen,
+        { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
       {/* 1. Header (Fixed, not inside scroll to prevent horizontal tabs conflict) */}
       <PlantHeader
         plant={plant}
@@ -224,7 +229,7 @@ export default function PlantDetailScreen() {
       {/* 3. Tab Content Area with KeyboardAvoidingView */}
       <KeyboardAvoidingView
         style={styles.flex1}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         {activeTab === 'overview' ? (
           <OverviewTab

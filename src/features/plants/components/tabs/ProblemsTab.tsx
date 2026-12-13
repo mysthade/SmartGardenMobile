@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, AlertTriangle, Calendar, Check, CheckCircle2, Plus, Trash2, X } from 'lucide-react-native';
 import { createProblemSchema } from '@smart-garden/validation';
 import type { PlantDto, ProblemDto, ProblemSeverity, ProblemStatus } from '@smart-garden/types';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -206,13 +207,18 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Active Problems Suggestion Banner */}
       {showStatusSuggestion ? (
-        <View style={[styles.suggestionBanner, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-          <AlertTriangle size={20} color="#D97706" style={{ marginTop: 2 }} />
+        <View
+          style={[
+            styles.suggestionBanner,
+            { backgroundColor: theme.warnBg, borderColor: theme.warnBorder },
+          ]}
+        >
+          <AlertTriangle size={20} color={theme.warnText} style={{ marginTop: 2 }} />
           <View style={styles.suggestionContent}>
-            <Text style={[styles.suggestionTitle, { color: '#92400E' }]}>
+            <Text style={[styles.suggestionTitle, { color: theme.tx }]}>
               {t('plant.problems.activeTitle', { count: activeProblemsCount })}
             </Text>
-            <Text style={[styles.suggestionDesc, { color: '#B45309' }]}>
+            <Text style={[styles.suggestionDesc, { color: theme.warnText }]}>
               {t('plant.problems.activeDesc')}
             </Text>
             <Pressable
@@ -359,7 +365,8 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
 
       {/* Add Problem Modal */}
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
-        <View style={styles.modalOverlay}>
+        <ModalKeyboardView>
+          <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.problems.modalTitle')}</Text>
@@ -369,7 +376,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
             </View>
 
             {serverError ? (
-              <View style={[styles.modalError, { backgroundColor: '#FDE8E8', borderColor: theme.danger }]}>
+              <View style={[styles.modalError, { backgroundColor: theme.errorBg, borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '600' }}>{serverError}</Text>
               </View>
             ) : null}
@@ -475,6 +482,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
             </Pressable>
           </View>
         </View>
+        </ModalKeyboardView>
       </Modal>
 
       {showDatePicker ? (

@@ -128,7 +128,7 @@ function OverviewTabInner({
       keyboardShouldPersistTaps="handled"
     >
       {serverError ? (
-        <View style={[styles.errorBanner, { backgroundColor: '#FDE8E8', borderColor: theme.danger }]}>
+        <View style={[styles.errorBanner, { backgroundColor: theme.errorBg, borderColor: theme.danger }]}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.errorBannerText, { color: theme.danger }]}>
             {serverError}
           </Text>

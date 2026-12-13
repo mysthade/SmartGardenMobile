@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { Check, Copy, Edit2, Plus, Trash2, X } from 'lucide-react-native';
 import type { GardenPlanDto } from '@smart-garden/types';
 import { cmToMeters, metersToCm } from '@smart-garden/validation';
@@ -139,7 +140,8 @@ export function PlanSelectorModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           {/* Header */}
@@ -252,7 +254,12 @@ export function PlanSelectorModal({
                           <Text style={[styles.planName, { color: text }]}>{p.name}</Text>
                         )}
                         {isActive ? (
-                          <View style={styles.activeBadge}>
+                          <View
+                            style={[
+                              styles.activeBadge,
+                              { backgroundColor: isDark ? '#173323' : '#eaf6ee' },
+                            ]}
+                          >
                             <Text style={styles.activeBadgeText}>{t('planner.planSelector.activeBadge')}</Text>
                           </View>
                         ) : null}
@@ -308,6 +315,7 @@ export function PlanSelectorModal({
           )}
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }
@@ -374,7 +382,6 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   activeBadge: {
-    backgroundColor: '#eaf6ee',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,

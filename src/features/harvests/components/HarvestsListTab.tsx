@@ -273,8 +273,8 @@ function HarvestsListTabInner({
                     </View>
 
                     {h.isWithoutDetails ? (
-                      <View style={[styles.detailNoticeBadge, { backgroundColor: '#fdebd0' }]}>
-                        <Text style={[styles.detailNoticeText, { color: '#D35400' }]}>
+                      <View style={[styles.detailNoticeBadge, { backgroundColor: theme.warnBg }]}>
+                        <Text style={[styles.detailNoticeText, { color: theme.warnText }]}>
                           {t('harvests.list.badgeNoDetails')}
                         </Text>
                       </View>
@@ -282,11 +282,11 @@ function HarvestsListTabInner({
 
                     {isOffline ? (
                       <Pressable
-                        style={[styles.offlineBadge, { backgroundColor: '#fde8e8' }]}
+                        style={[styles.offlineBadge, { backgroundColor: theme.errorBg }]}
                         onPress={() => onRetrySync?.(h.id)}
                       >
-                        <RefreshCw size={10} color="#E74C3C" />
-                        <Text style={[styles.offlineText, { color: '#E74C3C' }]}>
+                        <RefreshCw size={10} color={theme.danger} />
+                        <Text style={[styles.offlineText, { color: theme.danger }]}>
                           {h.syncStatus === 'FAILED'
                             ? t('harvests.list.badgeFailed')
                             : t('harvests.list.badgeOffline')}
@@ -297,9 +297,9 @@ function HarvestsListTabInner({
                 </View>
 
                 {/* Big Quantity Tag */}
-                <View style={styles.weightTag}>
-                  <Scale size={14} color="#D35400" />
-                  <Text style={styles.weightText}>
+                <View style={[styles.weightTag, { backgroundColor: theme.warnBg }]}>
+                  <Scale size={14} color={theme.warnText} />
+                  <Text style={[styles.weightText, { color: theme.warnText }]}>
                     {h.quantity} {getUnitShortLabel(h.unit)}
                   </Text>
                 </View>
@@ -469,13 +469,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#fef5e7',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 10,
   },
   weightText: {
-    color: '#D35400',
     fontSize: 15,
     fontWeight: '800',
   },

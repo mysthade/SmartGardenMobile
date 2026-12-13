@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react-native';
 import { createPlantTypeSchema } from '@smart-garden/validation';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { api, newIdempotencyKey } from '@/src/lib/api';
 import { PLANT_CATEGORY_LABEL, plantCategoryLabel } from '@/src/lib/zone-labels';
 import { localizeValidationMessage, useI18n } from '@/src/i18n';
@@ -38,7 +39,8 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose} />
+      <ModalKeyboardView>
+        <Pressable style={styles.overlay} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: theme.tx }]}>{t('zoneEditor.createType.title')}</Text>
@@ -103,6 +105,7 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
           )}
         </Pressable>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

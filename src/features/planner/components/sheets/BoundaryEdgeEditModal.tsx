@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import {
   AlertTriangle,
   Check,
@@ -119,7 +120,8 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           {/* Header */}
@@ -231,6 +233,7 @@ export const BoundaryEdgeEditModal = React.memo(function BoundaryEdgeEditModal({
           </ScrollView>
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 });

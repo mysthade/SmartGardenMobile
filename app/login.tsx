@@ -10,6 +10,7 @@ import {
   AuthSwitchRow,
   PasswordVisibilityToggle,
 } from '@/src/components/auth';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { SubmitButton } from '@/src/components/auth/submit-button';
 import { useAuth } from '@/src/features/auth/auth-context';
 import { localizeValidationMessage, useI18n } from '@/src/i18n';
@@ -170,7 +171,8 @@ export default function LoginScreen() {
           animationType="fade"
           onRequestClose={() => setRecoveryMode(null)}
         >
-          <View style={styles.modalOverlay}>
+          <ModalKeyboardView>
+            <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>
                 {recoveryMode === 'forgot'
@@ -292,6 +294,7 @@ export default function LoginScreen() {
               </View>
             </View>
           </View>
+          </ModalKeyboardView>
         </Modal>
       ) : null}
     </AuthScreenLayout>
