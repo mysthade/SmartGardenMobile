@@ -21,7 +21,7 @@ import {
   isQueryWaiting,
 } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
-import type { ZoneDto } from '@smart-garden/types';
+import type { GardenDto, PaginatedResponse, PlantDto, ZoneDto } from '@smart-garden/types';
 import { formatApiError } from '@/src/lib/api-errors';
 import { translate, useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
@@ -41,6 +41,24 @@ import { HarvestModal } from '@/src/features/gardens/components/modals/HarvestMo
 import { CareModal } from '@/src/features/gardens/components/modals/CareModal';
 
 export { STATUS_MAP, ZONE_TYPE_LABEL };
+
+function upsertPaginatedItem<T extends { id: string }>(
+  old: PaginatedResponse<T> | undefined,
+  item: T,
+  limit = 50,
+): PaginatedResponse<T> {
+  if (!old || !Array.isArray(old.data)) {
+    return {
+      data: [item],
+      meta: { nextCursor: null, hasMore: false, limit },
+    };
+  }
+  const withoutDup = old.data.filter((existing) => existing.id !== item.id);
+  return {
+    ...old,
+    data: [item, ...withoutDup],
+  };
+}
 
 function confirmAction(title: string, message: string, onConfirm: () => void) {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -104,7 +122,13 @@ export default function GardensScreen() {
     staleTime: 60_000,
   });
 
-  const activeGardenId = selectedGardenId ?? gardensQuery.data?.data[0]?.id;
+  const gardens = useMemo(() => gardensQuery.data?.data ?? [], [gardensQuery.data?.data]);
+  const activeGardenId = useMemo(() => {
+    if (selectedGardenId && gardens.some((g) => g.id === selectedGardenId)) {
+      return selectedGardenId;
+    }
+    return gardens[0]?.id;
+  }, [selectedGardenId, gardens]);
 
   const zonesQuery = useQuery({
     queryKey: ['zones', activeGardenId],
@@ -125,7 +149,6 @@ export default function GardensScreen() {
     staleTime: 10 * 60_000,
   });
 
-  const gardens = gardensQuery.data?.data ?? [];
   const zones = zonesQuery.data?.data ?? [];
   const allPlants = plantsQuery.data?.data ?? [];
   const plantTypes = plantTypesQuery.data?.data ?? [];
@@ -145,12 +168,20 @@ export default function GardensScreen() {
         area: gardenArea ? Number(gardenArea) : undefined,
       }),
     onSuccess: (newGarden) => {
-      void queryClient.invalidateQueries({ queryKey: ['gardens'] });
+      queryClient.setQueryData<PaginatedResponse<GardenDto>>(['gardens', 'list'], (old) =>
+        upsertPaginatedItem(old, newGarden, 50),
+      );
+      queryClient.setQueryData<PaginatedResponse<ZoneDto>>(['zones', newGarden.id], {
+        data: [],
+        meta: { nextCursor: null, hasMore: false, limit: 50 },
+      });
       setSelectedGardenId(newGarden.id);
       setAddGardenOpen(false);
       setGardenName('');
       setGardenLocation('');
       setGardenArea('');
+      void queryClient.invalidateQueries({ queryKey: ['gardens'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.createGardenErr')));
@@ -159,12 +190,30 @@ export default function GardensScreen() {
 
   const deleteGardenMutation = useMutation({
     mutationFn: (gardenId: string) => api.deleteGarden(gardenId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['gardens'] });
-      setSelectedGardenId(null);
+    onMutate: async (gardenId: string) => {
+      await queryClient.cancelQueries({ queryKey: ['gardens', 'list'] });
+      const previousGardens = queryClient.getQueryData<PaginatedResponse<GardenDto>>(['gardens', 'list']);
+      queryClient.setQueryData<PaginatedResponse<GardenDto>>(['gardens', 'list'], (old) => {
+        if (!old || !old.data) return old;
+        return {
+          ...old,
+          data: old.data.filter((g) => g.id !== gardenId),
+        };
+      });
+      if (selectedGardenId === gardenId) {
+        setSelectedGardenId(null);
+      }
+      return { previousGardens };
     },
-    onError: (err) => {
+    onError: (err, _gardenId, context) => {
+      if (context?.previousGardens) {
+        queryClient.setQueryData(['gardens', 'list'], context.previousGardens);
+      }
       Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.deleteGardenErr')));
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['gardens'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 
@@ -180,13 +229,21 @@ export default function GardensScreen() {
         height: zoneHeight ? Number(zoneHeight) : undefined,
       });
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['zones', activeGardenId] });
+    onSuccess: (newZone) => {
+      const targetGardenId = newZone.gardenId || activeGardenId;
+      if (targetGardenId) {
+        queryClient.setQueryData<PaginatedResponse<ZoneDto>>(['zones', targetGardenId], (old) =>
+          upsertPaginatedItem(old, newZone, 50),
+        );
+        void queryClient.invalidateQueries({ queryKey: ['zones', targetGardenId] });
+      }
       setAddZoneOpen(false);
       setZoneError(null);
       setZoneName('');
       setZoneWidth('');
       setZoneHeight('');
+      void queryClient.invalidateQueries({ queryKey: ['gardens'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (error) => {
       setZoneError(formatApiError(error, t('gardens.screen.createZoneErr')));
@@ -216,6 +273,7 @@ export default function GardensScreen() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['zones', activeGardenId] });
       void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 
@@ -232,14 +290,17 @@ export default function GardensScreen() {
         },
         genKey('plant'),
       ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['plants'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: (newPlant) => {
+      queryClient.setQueryData<PaginatedResponse<PlantDto>>(['plants', 'all'], (old) =>
+        upsertPaginatedItem(old, newPlant, 100),
+      );
       setAddPlantZoneId(null);
       setPlantName('');
       setPlantVariety('');
       setPlantTypeId('');
       setPlantQuantity('1');
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.createPlantErr')));

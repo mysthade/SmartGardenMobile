@@ -26,16 +26,17 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
-    const clientType = this.resolveClientType(request);
+    const refreshCookie = request.cookies?.[REFRESH_COOKIE];
+    const clientType = this.resolveClientType(request, Boolean(refreshCookie));
     request.clientType = clientType;
 
-    if (clientType === 'mobile') {
+    // Cookie-less mobile Bearer / JSON-refresh clients do not rely on browser cookies.
+    // If a refresh cookie IS attached, require explicit X-Client: mobile custom header (blocked by CORS)
+    // or validate double-submit CSRF — never trust JSON body clientType alone when cookies are present.
+    if (clientType === 'mobile' && !refreshCookie) {
       return true;
     }
 
-    // CSRF protects cookie-based refresh transport (double-submit).
-    // Pure Bearer clients (Swagger, mobile-style) do not need it.
-    const refreshCookie = request.cookies?.[REFRESH_COOKIE];
     if (!refreshCookie) {
       return true;
     }
@@ -46,15 +47,20 @@ export class CsrfGuard implements CanActivate {
     return true;
   }
 
-  private resolveClientType(request: AuthenticatedRequest): 'web' | 'mobile' {
+  private resolveClientType(
+    request: AuthenticatedRequest,
+    hasRefreshCookie: boolean,
+  ): 'web' | 'mobile' {
     const header = request.headers['x-client'];
     const raw = Array.isArray(header) ? header[0] : header;
     if (raw === 'mobile') {
       return 'mobile';
     }
-    const bodyClient = (request.body as { clientType?: string } | undefined)?.clientType;
-    if (bodyClient === 'mobile') {
-      return 'mobile';
+    if (!hasRefreshCookie) {
+      const bodyClient = (request.body as { clientType?: string } | undefined)?.clientType;
+      if (bodyClient === 'mobile') {
+        return 'mobile';
+      }
     }
     return 'web';
   }

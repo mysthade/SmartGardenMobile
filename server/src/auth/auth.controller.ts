@@ -58,8 +58,9 @@ export class AuthController {
   @HttpCode(200)
   async verifyEmail(
     @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmailInput,
+    @Req() req: AuthenticatedRequest,
   ): Promise<MessageResponse> {
-    return this.auth.verifyEmail(body);
+    return this.auth.verifyEmail(body, this.meta(req));
   }
 
   @Public()
@@ -93,8 +94,12 @@ export class AuthController {
     @Req() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthTokensDto & { user: UserPublicDto }> {
-    const refreshToken = body.refreshToken ?? req.cookies?.[REFRESH_COOKIE];
-    return this.auth.refresh(refreshToken, this.meta(req, body.clientType), res);
+    const meta = this.meta(req, body.clientType);
+    const refreshToken =
+      meta.clientType === 'mobile'
+        ? body.refreshToken
+        : (body.refreshToken ?? req.cookies?.[REFRESH_COOKIE]);
+    return this.auth.refresh(refreshToken, meta, res);
   }
 
   @ApiBearerAuth()

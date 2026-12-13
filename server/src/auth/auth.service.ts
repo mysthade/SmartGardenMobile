@@ -56,11 +56,14 @@ type AuthResult = {
   tokens: AuthTokensDto;
 };
 
+const MAX_ACTIVE_SESSIONS_PER_USER = 10;
+
 @Injectable()
 export class AuthService {
   private readonly refreshTtlSeconds: number;
   private readonly emailVerifyTtlSeconds: number;
   private readonly passwordResetTtlSeconds: number;
+  private readonly autoVerifyEmail: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -76,6 +79,7 @@ export class AuthService {
     this.refreshTtlSeconds = config.get('REFRESH_TOKEN_TTL_SECONDS', { infer: true });
     this.emailVerifyTtlSeconds = config.get('EMAIL_VERIFICATION_TTL_SECONDS', { infer: true });
     this.passwordResetTtlSeconds = config.get('PASSWORD_RESET_TTL_SECONDS', { infer: true });
+    this.autoVerifyEmail = config.get('AUTO_VERIFY_EMAIL', { infer: true });
   }
 
   async register(input: RegisterInput, meta: RequestMeta): Promise<MessageResponse> {
@@ -85,13 +89,13 @@ export class AuthService {
       windowSeconds: 3600,
     });
 
-    this.passwords.assertPolicy(input.password);
     const normalizedEmail = normalizeEmail(input.email);
+    this.passwords.assertPolicy(input.password, { email: normalizedEmail, name: input.name });
     const existing = await this.prisma.user.findUnique({
       where: { normalizedEmail },
     });
 
-    const autoVerify = process.env.AUTO_VERIFY_EMAIL === 'true';
+    const autoVerify = this.autoVerifyEmail;
 
     if (existing && !existing.deletedAt) {
       if (!existing.emailVerifiedAt) {
@@ -110,27 +114,15 @@ export class AuthService {
 
     const passwordHash = await this.passwords.hash(input.password);
     const verifiedAt = autoVerify ? new Date() : null;
-    const user = existing
-      ? await this.prisma.user.update({
-          where: { id: existing.id },
-          data: {
-            name: input.name,
-            email: normalizedEmail,
-            passwordHash,
-            deletedAt: null,
-            emailVerifiedAt: verifiedAt,
-            avatarUrl: null,
-          },
-        })
-      : await this.prisma.user.create({
-          data: {
-            name: input.name,
-            email: normalizedEmail,
-            normalizedEmail,
-            passwordHash,
-            emailVerifiedAt: verifiedAt,
-          },
-        });
+    const user = await this.prisma.user.create({
+      data: {
+        name: input.name,
+        email: normalizedEmail,
+        normalizedEmail,
+        passwordHash,
+        emailVerifiedAt: verifiedAt,
+      },
+    });
 
     if (autoVerify) {
       return { message: 'Реєстрація успішна! Тепер ви можете увійти в акаунт.' };
@@ -138,17 +130,32 @@ export class AuthService {
 
     await this.issueEmailVerification(user);
     return {
-      message: 'Реєстрація успішна. Перевірте пошту (або dev-codes.log на ПК) і введіть код підтвердження',
+      message: 'Реєстрація успішна. Перевірте пошту і введіть код підтвердження',
     };
   }
 
-  async verifyEmail(input: VerifyEmailInput): Promise<MessageResponse> {
+  async verifyEmail(input: VerifyEmailInput, meta?: RequestMeta): Promise<MessageResponse> {
+    await this.rateLimit.consume({
+      key: `verify-email:ip:${meta?.ip ?? 'unknown'}`,
+      limit: 10,
+      windowSeconds: 3600,
+    });
+    const scopedEmail = input.email ? normalizeEmail(input.email) : null;
+    if (scopedEmail) {
+      await this.rateLimit.consume({
+        key: `verify-email:email:${scopedEmail}`,
+        limit: 5,
+        windowSeconds: 900,
+      });
+    }
+
     const tokenHash = sha256(normalizeVerificationCode(input.token));
     const record = await this.prisma.emailVerificationToken.findFirst({
       where: {
         tokenHash,
         usedAt: null,
         expiresAt: { gt: new Date() },
+        ...(scopedEmail ? { user: { normalizedEmail: scopedEmail, deletedAt: null } } : {}),
       },
       include: { user: true },
     });
@@ -218,6 +225,9 @@ export class AuthService {
 
     const ok = await this.passwords.verify(user.passwordHash, input.password);
     if (!ok) {
+      await this.recordAudit(user.id, 'AUTH_LOGIN_FAILED', 'User', user.id, {
+        ip: meta.ip ?? null,
+      });
       throw invalid;
     }
     if (!user.emailVerifiedAt) {
@@ -262,6 +272,10 @@ export class AuthService {
       await this.prisma.session.updateMany({
         where: { tokenFamily: session.tokenFamily, revokedAt: null },
         data: { revokedAt: new Date() },
+      });
+      await this.recordAudit(session.userId, 'AUTH_REFRESH_REUSE_DETECTED', 'Session', session.id, {
+        ip: meta.ip ?? null,
+        tokenFamily: session.tokenFamily,
       });
       throw unauthorized('Виявлено повторне використання refresh-токена');
     }
@@ -323,13 +337,19 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { normalizedEmail } });
     if (user && !user.deletedAt) {
       const token = generateVerificationCode();
-      await this.prisma.passwordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash: sha256(token),
-          expiresAt: new Date(Date.now() + this.passwordResetTtlSeconds * 1000),
-        },
-      });
+      await this.prisma.$transaction([
+        this.prisma.passwordResetToken.updateMany({
+          where: { userId: user.id, usedAt: null },
+          data: { usedAt: new Date() },
+        }),
+        this.prisma.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: sha256(token),
+            expiresAt: new Date(Date.now() + this.passwordResetTtlSeconds * 1000),
+          },
+        }),
+      ]);
       await this.mail.sendPasswordReset(user.email, user.name, token);
     }
 
@@ -344,13 +364,21 @@ export class AuthService {
       limit: 10,
       windowSeconds: 3600,
     });
-    this.passwords.assertPolicy(input.password);
+    const scopedEmail = input.email ? normalizeEmail(input.email) : null;
+    if (scopedEmail) {
+      await this.rateLimit.consume({
+        key: `reset:email:${scopedEmail}`,
+        limit: 5,
+        windowSeconds: 900,
+      });
+    }
     const tokenHash = sha256(normalizeVerificationCode(input.token));
     const record = await this.prisma.passwordResetToken.findFirst({
       where: {
         tokenHash,
         usedAt: null,
         expiresAt: { gt: new Date() },
+        ...(scopedEmail ? { user: { normalizedEmail: scopedEmail, deletedAt: null } } : {}),
       },
       include: { user: true },
     });
@@ -358,6 +386,11 @@ export class AuthService {
     if (!record || record.user.deletedAt) {
       throw unauthorized('Недійсний або прострочений токен скидання пароля');
     }
+
+    this.passwords.assertPolicy(input.password, {
+      email: record.user.normalizedEmail,
+      name: record.user.name,
+    });
 
     const passwordHash = await this.passwords.hash(input.password);
     await this.prisma.$transaction([
@@ -394,7 +427,10 @@ export class AuthService {
     if (input.currentPassword === input.newPassword) {
       throw validationError({ newPassword: ['Новий пароль має відрізнятися від поточного'] });
     }
-    this.passwords.assertPolicy(input.newPassword);
+    this.passwords.assertPolicy(input.newPassword, {
+      email: user.normalizedEmail,
+      name: user.name,
+    });
 
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
@@ -462,6 +498,7 @@ export class AuthService {
       where: { id: session.id },
       data: { revokedAt: new Date() },
     });
+    await this.recordAudit(userId, 'AUTH_SESSION_REVOKED', 'Session', session.id);
     if (sessionId === currentSessionId) {
       return { message: 'Поточну сесію завершено' };
     }
@@ -485,6 +522,21 @@ export class AuthService {
         expiresAt: new Date(Date.now() + this.refreshTtlSeconds * 1000),
       },
     });
+
+    const activeSessions = await this.prisma.session.findMany({
+      where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { lastUsedAt: 'desc' },
+      select: { id: true },
+    });
+    if (activeSessions.length > MAX_ACTIVE_SESSIONS_PER_USER) {
+      const overflowIds = activeSessions
+        .slice(MAX_ACTIVE_SESSIONS_PER_USER)
+        .map((s) => s.id);
+      await this.prisma.session.updateMany({
+        where: { id: { in: overflowIds } },
+        data: { revokedAt: new Date() },
+      });
+    }
 
     const accessToken = await this.tokens.signAccessToken({
       sub: user.id,
@@ -530,13 +582,19 @@ export class AuthService {
 
   private async issueEmailVerification(user: User): Promise<void> {
     const token = generateVerificationCode();
-    await this.prisma.emailVerificationToken.create({
-      data: {
-        userId: user.id,
-        tokenHash: sha256(token),
-        expiresAt: new Date(Date.now() + this.emailVerifyTtlSeconds * 1000),
-      },
-    });
+    await this.prisma.$transaction([
+      this.prisma.emailVerificationToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.emailVerificationToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: sha256(token),
+          expiresAt: new Date(Date.now() + this.emailVerifyTtlSeconds * 1000),
+        },
+      }),
+    ]);
     await this.mail.sendEmailVerification(user.email, user.name, token);
   }
 

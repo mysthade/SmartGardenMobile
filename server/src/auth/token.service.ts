@@ -4,6 +4,9 @@ import jwt from 'jsonwebtoken';
 import type { AppEnv } from '../config/env.validation';
 import { unauthorized } from '../common/errors/http-errors';
 
+export const JWT_ISSUER = 'smart-garden-api';
+export const JWT_AUDIENCE = 'smart-garden-clients';
+
 export type AccessTokenPayload = {
   sub: string;
   email: string;
@@ -27,6 +30,8 @@ export class TokenService {
   async signAccessToken(payload: AccessTokenPayload): Promise<string> {
     return jwt.sign({ email: payload.email, sid: payload.sid }, this.accessSecret, {
       subject: payload.sub,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
       expiresIn: this.accessTtlSeconds,
       algorithm: 'HS256',
     });
@@ -36,6 +41,8 @@ export class TokenService {
     try {
       const payload = jwt.verify(token, this.accessSecret, {
         algorithms: ['HS256'],
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
       }) as jwt.JwtPayload;
 
       if (

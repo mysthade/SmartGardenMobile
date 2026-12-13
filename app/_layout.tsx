@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform, StyleSheet, View, type AppStateStatus } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineScreen } from '@/src/components/OfflineScreen';
@@ -10,6 +10,7 @@ import { AppLoadingSkeleton } from '@/src/components/skeleton';
 import { AuthProvider, useAuth } from '@/src/features/auth/auth-context';
 import { NetworkProvider, useNetwork } from '@/src/features/network/network-context';
 import { I18nProvider, useI18n } from '@/src/i18n';
+import { ApiClientError, api } from '@/src/lib/api';
 import { ThemeProvider, useTheme } from '@/src/theme/theme-context';
 
 function ThemedStatusBar() {
@@ -27,6 +28,45 @@ function LanguageProfileSync() {
       setLanguage(preferred);
     }
   }, [hasExplicitPreference, language, setLanguage, user?.preferredLanguage]);
+
+  return null;
+}
+
+const PREWARM_THROTTLE_MS = 30_000;
+
+function AppLifecycleBridge() {
+  const { isOffline } = useNetwork();
+  const isOfflineRef = useRef(isOffline);
+  isOfflineRef.current = isOffline;
+  const lastWarmAtRef = useRef(0);
+
+  useEffect(() => {
+    const prewarm = () => {
+      if (isOfflineRef.current) return;
+      const now = Date.now();
+      if (now - lastWarmAtRef.current < PREWARM_THROTTLE_MS) return;
+      lastWarmAtRef.current = now;
+      void api.getHealthLive({ timeoutMs: 15_000 }).catch(() => {});
+    };
+
+    prewarm();
+
+    let lastAppState: AppStateStatus = AppState.currentState;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (Platform.OS !== 'web') {
+        focusManager.setFocused(nextState === 'active');
+      }
+      const returnedToActive = lastAppState !== 'active' && nextState === 'active';
+      lastAppState = nextState;
+      if (returnedToActive) {
+        prewarm();
+      }
+    });
+
+    return () => {
+      sub.remove();
+    };
+  }, []);
 
   return null;
 }
@@ -78,8 +118,14 @@ export default function RootLayout() {
           queries: {
             staleTime: 60_000,
             gcTime: 10 * 60_000,
-            retry: 1,
-            refetchOnWindowFocus: false,
+            retry: (failureCount, error) => {
+              if (error instanceof ApiClientError && error.statusCode >= 400 && error.statusCode < 500) {
+                return false;
+              }
+              return failureCount < 2;
+            },
+            retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
+            refetchOnWindowFocus: true,
             refetchOnReconnect: true,
           },
         },
@@ -94,6 +140,7 @@ export default function RootLayout() {
             <QueryClientProvider client={queryClient}>
               <NetworkProvider>
                 <AuthProvider>
+                  <AppLifecycleBridge />
                   <LanguageProfileSync />
                   <OfflineGate>
                     <Stack screenOptions={{ headerShown: false }}>

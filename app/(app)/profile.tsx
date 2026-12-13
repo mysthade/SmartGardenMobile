@@ -3,8 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +29,7 @@ import { passwordSchema } from '@smart-garden/validation';
 import { PasswordStrengthMeter } from '@/src/components/auth';
 import { LanguageSegmentControl } from '@/src/components/LanguageSwitcher';
 import { useAuth } from '@/src/features/auth/auth-context';
-import { normalizeImageMimeType, readUriAsBlob } from '@/src/features/plants/lib/photo-upload';
+import { normalizeImageMimeType, readUriAsBlob, uploadBlobWithTimeout } from '@/src/features/plants/lib/photo-upload';
 import { useSyncedLanguage } from '@/src/hooks/use-synced-language';
 import { localizeValidationMessage } from '@/src/i18n';
 import { api, resolveAssetUrl } from '@/src/lib/api';
@@ -74,11 +73,7 @@ export default function ProfileScreen() {
         size: blob.size,
       });
       const resolvedUrl = resolveAssetUrl(uploadUrl) ?? uploadUrl;
-      const putRes = await fetch(resolvedUrl, {
-        method: 'PUT',
-        body: blob,
-        headers: { 'Content-Type': mimeType },
-      });
+      const putRes = await uploadBlobWithTimeout(resolvedUrl, blob, mimeType);
       if (!putRes.ok) {
         throw new Error(t('profile.avatarUploadFailed'));
       }
@@ -203,7 +198,7 @@ export default function ProfileScreen() {
 
     setChangingPassword(true);
     try {
-      const res = await api.resetPassword(cleanCode, newPassword);
+      const res = await api.resetPassword(cleanCode, newPassword, user?.email);
       Alert.alert(t('common.success'), res.message, [
         {
           text: t('profile.loginWithNewPassword'),
@@ -221,10 +216,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.screen, { backgroundColor: theme.bg }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
+    <ModalKeyboardView style={[styles.screen, { backgroundColor: theme.bg }]}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
@@ -451,7 +443,7 @@ export default function ProfileScreen() {
           </View>
         )}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </ModalKeyboardView>
   );
 }
 

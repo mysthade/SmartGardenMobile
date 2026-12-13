@@ -101,7 +101,7 @@ export function useZoneAutosave(zoneId: string) {
     if (inflight.current) {
       return;
     }
-    void mutation.mutateAsync();
+    mutation.mutate();
   }, [mutation]);
 
   const saveStatus = useZoneEditorStore((s) => s.saveStatus);

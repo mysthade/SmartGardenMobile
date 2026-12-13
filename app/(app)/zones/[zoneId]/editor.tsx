@@ -78,13 +78,20 @@ export default function ZoneEditorScreen() {
     staleTime: 30_000,
   });
 
-  // При відкритті та поверненні фокуса оновлюємо схему, якщо немає незбережених змін
+  const { refetch: refetchLayout } = layoutQuery;
+  const didFocusRef = useRef(false);
+
+  // При поверненні фокуса оновлюємо схему, якщо немає незбережених змін
   useFocusEffect(
     useCallback(() => {
-      if (useZoneEditorStore.getState().saveStatus !== 'dirty') {
-        void layoutQuery.refetch();
+      if (!didFocusRef.current) {
+        didFocusRef.current = true;
+        return;
       }
-    }, [layoutQuery]),
+      if (zoneId && useZoneEditorStore.getState().saveStatus !== 'dirty') {
+        void refetchLayout();
+      }
+    }, [zoneId, refetchLayout]),
   );
 
   useEffect(() => {

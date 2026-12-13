@@ -62,8 +62,8 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
     staleTime: 30_000,
   });
 
-  const invalidateTasks = async () => {
-    await Promise.all([
+  const invalidateTasks = () => {
+    void Promise.all([
       queryClient.invalidateQueries({ queryKey: ['tasks', 'plant', plantId] }),
       queryClient.invalidateQueries({ queryKey: ['tasks'] }),
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -81,10 +81,10 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
         },
         newIdempotencyKey('plant-task'),
       ),
-    onSuccess: async () => {
-      await invalidateTasks();
+    onSuccess: () => {
       setIsModalOpen(false);
       resetForm();
+      invalidateTasks();
     },
     onError: (err) => {
       setFormError(formatApiError(err, t('plant.tasks.createErr')));
@@ -96,8 +96,8 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
       const isDone = Boolean(task.completedAt) || task.status === 'DONE';
       return api.updateTask(task.id, { status: isDone ? 'TODO' : 'DONE' });
     },
-    onSuccess: async () => {
-      await invalidateTasks();
+    onSuccess: () => {
+      invalidateTasks();
     },
     onError: (err) => {
       Alert.alert(t('common.error'), formatApiError(err, t('plant.tasks.updateErr')));
@@ -106,8 +106,8 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
 
   const deleteMutation = useMutation({
     mutationFn: (taskId: string) => api.deleteTask(taskId),
-    onSuccess: async () => {
-      await invalidateTasks();
+    onSuccess: () => {
+      invalidateTasks();
     },
     onError: (err) => {
       Alert.alert(t('common.error'), formatApiError(err, t('plant.tasks.deleteErr')));
@@ -146,7 +146,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
       {
         text: t('common.delete'),
         style: 'destructive',
-        onPress: () => void deleteMutation.mutateAsync(task.id),
+        onPress: () => deleteMutation.mutate(task.id),
       },
     ]);
   };
@@ -223,7 +223,7 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
             return (
               <Pressable
                 key={task.id}
-                onPress={() => void toggleMutation.mutateAsync(task)}
+                onPress={() => toggleMutation.mutate(task)}
                 style={[
                   styles.taskCard,
                   {

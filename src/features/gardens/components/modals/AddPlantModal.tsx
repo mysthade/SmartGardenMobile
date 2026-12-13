@@ -79,7 +79,12 @@ function AddPlantModalInner({
             </Pressable>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            style={{ maxHeight: 420 }}
+          >
             <Text style={[styles.fieldLabel, { color: theme.mu }]}>
               {t('gardens.modal.addPlant.cropLabel')}
             </Text>
@@ -191,6 +196,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
+    maxHeight: '90%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderWidth: 1,

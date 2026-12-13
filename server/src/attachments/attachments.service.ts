@@ -11,7 +11,7 @@ import { StorageService } from '../storage/storage.service';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_DIMENSION = 4096;
-const UPLOAD_URL_TTL = 900;
+const UPLOAD_URL_TTL = 180;
 const MAX_PHOTOS_PER_PLANT = 2;
 
 @Injectable()
@@ -103,7 +103,7 @@ export class AttachmentsService {
     let processedHeight: number | undefined;
     let thumbnail: Buffer;
     try {
-      const image = sharp(raw, { failOn: 'error' }).rotate();
+      const image = sharp(raw, { failOn: 'error', limitInputPixels: 40_000_000 }).rotate();
       const meta = await image.metadata();
       if ((meta.width ?? 0) > MAX_DIMENSION || (meta.height ?? 0) > MAX_DIMENSION) {
         if ((meta.width ?? 0) > 20_000 || (meta.height ?? 0) > 20_000) {

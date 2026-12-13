@@ -1,4 +1,6 @@
+import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { JournalListItemDto } from '@smart-garden/types';
 import { router, type Href } from 'expo-router';
 import {
   FlatList,
@@ -21,43 +23,45 @@ export default function JournalScreen() {
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
 
-  const plantsQuery = useQuery({
-    queryKey: ['plants', 'journal'],
-    queryFn: () => api.listPlants({ limit: 30 }),
-    staleTime: 60_000,
-  });
-
-  const plants = plantsQuery.data?.data ?? [];
-  const plantIdsKey = plants.map((p) => p.id).join(',');
-
   const journalQuery = useQuery({
-    queryKey: ['journal', 'all', plantIdsKey],
-    queryFn: async () => {
-      const settled = await Promise.allSettled(
-        plants.map(async (p) => {
-          const res = await api.listJournal(p.id);
-          return res.data.map((entry) => ({
-            ...entry,
-            plantName: p.name,
-          }));
-        }),
-      );
-      const items = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-      if (items.length === 0 && settled.length > 0 && settled.every((r) => r.status === 'rejected')) {
-        const firstErr = settled[0];
-        throw firstErr.status === 'rejected' ? firstErr.reason : new Error(t('journal.loadError'));
-      }
-      return items.sort(
-        (a, b) =>
-          new Date(b.observedAt || b.createdAt).getTime() -
-          new Date(a.observedAt || a.createdAt).getTime(),
-      );
-    },
-    enabled: plants.length > 0,
+    queryKey: ['journal', 'all'],
+    queryFn: () => api.listAllJournal({ limit: 100 }),
     staleTime: 60_000,
   });
 
-  const entries = journalQuery.data ?? [];
+  const entries = useMemo(() => journalQuery.data?.data ?? [], [journalQuery.data?.data]);
+
+  const keyExtractor = useCallback((item: JournalListItemDto) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: JournalListItemDto }) => (
+      <Pressable
+        onPress={() => {
+          if (item.plantId) {
+            router.push(`/plants/${item.plantId}` as Href);
+          }
+        }}
+        style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.dateRow}>
+            <Calendar size={14} color={theme.mu} />
+            <Text style={[styles.dateText, { color: theme.mu }]}>
+              {new Date(item.observedAt).toLocaleDateString(locale)}
+            </Text>
+          </View>
+          <Text style={[styles.plantTag, { color: theme.ac }]}>
+            {item.plantName || t('journal.entryTag')}
+          </Text>
+        </View>
+        <Text style={[styles.cardTitle, { color: theme.tx }]}>{item.title}</Text>
+        {item.description ? (
+          <Text style={[styles.cardText, { color: theme.mu }]}>{item.description}</Text>
+        ) : null}
+      </Pressable>
+    ),
+    [theme, locale, t],
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 12 }]}>
@@ -83,33 +87,30 @@ export default function JournalScreen() {
 
       <FlatList
         data={entries}
-        keyExtractor={(item) => item.id}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: Math.max(40, insets.bottom + 24) },
         ]}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={true}
+        initialNumToRender={8}
         refreshControl={
           <RefreshControl
-            refreshing={journalQuery.isRefetching || plantsQuery.isRefetching}
-            onRefresh={() => {
-              void plantsQuery.refetch();
-              if (plants.length > 0) void journalQuery.refetch();
-            }}
+            refreshing={journalQuery.isRefetching}
+            onRefresh={() => void journalQuery.refetch()}
             tintColor={theme.ac}
           />
         }
         ListEmptyComponent={
-          isQueryWaiting(journalQuery) || isQueryWaiting(plantsQuery) ? (
+          isQueryWaiting(journalQuery) ? (
             <FeedCardsSkeleton count={4} />
-          ) : (plantsQuery.isError && !plantsQuery.data) || (journalQuery.isError && !journalQuery.data) ? (
+          ) : journalQuery.isError && !journalQuery.data ? (
             <QueryErrorCard
-              error={journalQuery.error ?? plantsQuery.error}
+              error={journalQuery.error}
               fallbackMessage={t('journal.loadError')}
-              onRetry={() => {
-                void plantsQuery.refetch();
-                if (plants.length > 0) void journalQuery.refetch();
-              }}
+              onRetry={() => void journalQuery.refetch()}
             />
           ) : (
             <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
@@ -123,32 +124,6 @@ export default function JournalScreen() {
             </View>
           )
         }
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() => {
-              if (item.plantId) {
-                router.push(`/plants/${item.plantId}` as Href);
-              }
-            }}
-            style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}
-          >
-            <View style={styles.cardHeader}>
-              <View style={styles.dateRow}>
-                <Calendar size={14} color={theme.mu} />
-                <Text style={[styles.dateText, { color: theme.mu }]}>
-                  {new Date(item.observedAt).toLocaleDateString(locale)}
-                </Text>
-              </View>
-              <Text style={[styles.plantTag, { color: theme.ac }]}>
-                {item.plantName || t('journal.entryTag')}
-              </Text>
-            </View>
-            <Text style={[styles.cardTitle, { color: theme.tx }]}>{item.title}</Text>
-            {item.description ? (
-              <Text style={[styles.cardText, { color: theme.mu }]}>{item.description}</Text>
-            ) : null}
-          </Pressable>
-        )}
       />
     </View>
   );

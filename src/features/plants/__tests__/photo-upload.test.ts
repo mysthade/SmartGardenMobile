@@ -1,4 +1,8 @@
-import { normalizeImageMimeType, readUriAsBlob } from '@/src/features/plants/lib/photo-upload';
+import {
+  normalizeImageMimeType,
+  readUriAsBlob,
+  uploadBlobWithTimeout,
+} from '@/src/features/plants/lib/photo-upload';
 
 describe('normalizeImageMimeType', () => {
   it('нормалізує image/jpg до image/jpeg', () => {
@@ -60,6 +64,34 @@ describe('readUriAsBlob', () => {
     await expect(readUriAsBlob('file:///missing.jpg')).rejects.toThrow(
       'Не вдалося прочитати вибраний файл',
     );
+  });
+});
+
+describe('uploadBlobWithTimeout', () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it('відхиляє запит із Request timed out при зависанні', async () => {
+    globalThis.fetch = ((_url: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            const err = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          },
+          { once: true },
+        );
+      })) as typeof fetch;
+
+    const blob = { size: 16, type: 'image/jpeg' } as Blob;
+    await expect(
+      uploadBlobWithTimeout('https://example.com/upload', blob, 'image/jpeg', 20),
+    ).rejects.toThrow('Request timed out');
   });
 });
 

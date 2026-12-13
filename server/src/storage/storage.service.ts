@@ -11,6 +11,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { Readable } from 'node:stream';
+import { hmacSha256 } from '../common/utils/crypto.util';
 import type { AppEnv } from '../config/env.validation';
 
 @Injectable()
@@ -28,7 +29,9 @@ export class StorageService {
     this.bucket = config.get('S3_BUCKET', { infer: true }) ?? 'smart-garden';
     this.forcePathStyle = config.get('S3_FORCE_PATH_STYLE', { infer: true });
     this.apiUrl = config.get('API_URL', { infer: true }).replace(/\/$/, '');
-    this.signingSecret = config.get('ACCESS_TOKEN_SECRET', { infer: true });
+    this.signingSecret =
+      config.get('STORAGE_SIGNING_SECRET', { infer: true }) ??
+      hmacSha256(config.get('ACCESS_TOKEN_SECRET', { infer: true }), 'storage-url-signing-v1');
     this.localRoot = path.resolve(process.cwd(), 'uploads');
 
     const endpoint = config.get('S3_ENDPOINT', { infer: true });

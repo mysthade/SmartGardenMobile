@@ -18,6 +18,12 @@ export const useColorScheme = () => 'light' as const;
 
 export const Keyboard = {
   dismiss: jest.fn(),
+  addListener: jest.fn(() => ({ remove: jest.fn() })),
+};
+
+export const AppState = {
+  currentState: 'active' as const,
+  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
 };
 
 export const Alert = {

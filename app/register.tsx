@@ -140,7 +140,8 @@ export default function RegisterScreen() {
     setVerifyError(null);
     setVerifying(true);
     try {
-      await api.verifyEmail(clean);
+      const normalizedEmail = email.trim().toLowerCase() || undefined;
+      await api.verifyEmail(clean, normalizedEmail);
       router.replace('/login');
     } catch (error) {
       setVerifyError(formatApiError(error, t('auth.recovery.invalidCode')));

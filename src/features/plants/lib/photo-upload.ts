@@ -51,3 +51,44 @@ export function readUriAsBlob(uri: string): Promise<Blob> {
   });
 }
 
+/**
+ * Завантажує Blob по presigned URL із захистом від зависання через таймаут.
+ */
+export async function uploadBlobWithTimeout(
+  url: string,
+  blob: Blob,
+  contentType: string,
+  timeoutMs = 30_000,
+): Promise<Response> {
+  if (timeoutMs <= 0 || typeof AbortController === 'undefined') {
+    return fetch(url, {
+      method: 'PUT',
+      body: blob,
+      headers: { 'Content-Type': contentType },
+    });
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(url, {
+      method: 'PUT',
+      body: blob,
+      headers: { 'Content-Type': contentType },
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new Error('Request timed out');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

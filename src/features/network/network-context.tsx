@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 export interface NetworkContextValue {
   /** Чи підключений пристрій до мережі (Wi-Fi / Cellular). */
@@ -105,12 +106,38 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    let lastAppState: AppStateStatus = AppState.currentState;
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      const returnedToActive = lastAppState !== 'active' && nextState === 'active';
+      lastAppState = nextState;
+      if (!returnedToActive || !mounted) {
+        return;
+      }
+      const refreshPromise =
+        typeof NetInfo.refresh === 'function' ? NetInfo.refresh() : NetInfo.fetch();
+      void refreshPromise
+        .then((state) => {
+          if (!mounted) return;
+          const online = applyNetState(state);
+          if (online) {
+            void queryClient.refetchQueries({
+              type: 'active',
+              predicate: (q) => q.state.status === 'error',
+            });
+          }
+        })
+        .catch(() => {
+          // ignore
+        });
+    });
+
     return () => {
       mounted = false;
       clearSafetyTimer();
       unsubscribe();
+      appStateSub.remove();
     };
-  }, [applyNetState]);
+  }, [applyNetState, queryClient]);
 
   const retryConnection = useCallback(async (): Promise<boolean> => {
     setIsChecking(true);

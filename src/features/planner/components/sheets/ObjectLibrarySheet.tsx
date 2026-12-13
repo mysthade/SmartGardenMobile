@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search, X } from 'lucide-react-native';
 import { PLAN_OBJECT_PRESETS, type PlanObjectPreset, type PlanObjectType } from '@smart-garden/types';
 import { cmToMeters } from '@smart-garden/validation';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { useI18n } from '../../../../i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 import {
@@ -96,7 +97,8 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           {/* Header */}
@@ -190,6 +192,7 @@ export function ObjectLibrarySheet({ visible, onClose, isDark }: ObjectLibrarySh
           />
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

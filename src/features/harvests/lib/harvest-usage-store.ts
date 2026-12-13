@@ -164,6 +164,16 @@ export const harvestUsageStore = {
     return Array.from(map.values()).sort((a, b) => b.remaining - a.remaining);
   },
 
+  async clear(): Promise<void> {
+    memoryUsages = [];
+    isLoaded = false;
+    try {
+      await SecureStore.deleteItemAsync(STOCK_USAGE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  },
+
   _reset(): void {
     memoryUsages = [];
     isLoaded = false;

@@ -77,11 +77,11 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
   const createMutation = useMutation({
     mutationFn: (payload: { type: CareActivityType; performedAt: string; notes?: string | null; productName?: string | null }) =>
       api.createCareActivity(plantId, payload, newIdempotencyKey('care')),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['care', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
       setIsModalOpen(false);
       resetForm();
+      void queryClient.invalidateQueries({ queryKey: ['care', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       setServerError(err instanceof ApiClientError ? err.message : t('plant.care.saveErr'));
@@ -105,9 +105,9 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
   // Delete Mutation
   const deleteMutation = useMutation({
     mutationFn: (activityId: string) => api.deleteCareActivity(activityId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['care', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['care', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.care.deleteErr'));
@@ -161,7 +161,7 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
           text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
-            void deleteMutation.mutateAsync(activity.id);
+            deleteMutation.mutate(activity.id);
           },
         },
       ],

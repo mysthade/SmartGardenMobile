@@ -1,4 +1,6 @@
+import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { ProblemListItemDto } from '@smart-garden/types';
 import { router, type Href } from 'expo-router';
 import {
   FlatList,
@@ -21,43 +23,60 @@ export default function ProblemsScreen() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
 
-  const plantsQuery = useQuery({
-    queryKey: ['plants', 'problems'],
-    queryFn: () => api.listPlants({ limit: 30 }),
+  const problemsQuery = useQuery({
+    queryKey: ['problems', 'all'],
+    queryFn: () => api.listAllProblems({ limit: 100 }),
     staleTime: 60_000,
   });
 
-  const plants = plantsQuery.data?.data ?? [];
-  const plantIdsKey = plants.map((p) => p.id).join(',');
+  const problems = useMemo(() => problemsQuery.data?.data ?? [], [problemsQuery.data?.data]);
 
-  const problemsQuery = useQuery({
-    queryKey: ['problems', 'all', plantIdsKey],
-    queryFn: async () => {
-      const settled = await Promise.allSettled(
-        plants.map(async (p) => {
-          const res = await api.listProblems(p.id);
-          return res.data.map((problem) => ({
-            ...problem,
-            plantName: p.name,
-          }));
-        }),
-      );
-      const items = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-      if (items.length === 0 && settled.length > 0 && settled.every((r) => r.status === 'rejected')) {
-        const firstErr = settled[0];
-        throw firstErr.status === 'rejected' ? firstErr.reason : new Error(t('problems.loadError'));
-      }
-      return items.sort(
-        (a, b) =>
-          new Date(b.detectedAt || b.createdAt).getTime() -
-          new Date(a.detectedAt || a.createdAt).getTime(),
+  const keyExtractor = useCallback((item: ProblemListItemDto) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: ProblemListItemDto }) => {
+      const isResolved = Boolean(item.resolvedAt) || item.status === 'RESOLVED';
+      return (
+        <Pressable
+          onPress={() => {
+            if (item.plantId) {
+              router.push(`/plants/${item.plantId}` as Href);
+            }
+          }}
+          style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.titleRow}>
+              <ShieldAlert size={18} color={isResolved ? theme.ac : '#E74C3C'} />
+              <Text style={[styles.problemTitle, { color: theme.tx }]}>{item.title}</Text>
+            </View>
+            <View
+              style={[
+                styles.statusBadge,
+                { backgroundColor: isResolved ? theme.ac3 : theme.warnBg },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusText,
+                  { color: isResolved ? theme.ac : theme.warnText },
+                ]}
+              >
+                {isResolved ? t('problems.statusResolved') : t('problems.statusActive')}
+              </Text>
+            </View>
+          </View>
+          {item.plantName ? (
+            <Text style={[styles.plantLabel, { color: theme.ac }]}>{item.plantName}</Text>
+          ) : null}
+          {item.description ? (
+            <Text style={[styles.desc, { color: theme.mu }]}>{item.description}</Text>
+          ) : null}
+        </Pressable>
       );
     },
-    enabled: plants.length > 0,
-    staleTime: 60_000,
-  });
-
-  const problems = problemsQuery.data ?? [];
+    [theme, t],
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 12 }]}>
@@ -75,33 +94,30 @@ export default function ProblemsScreen() {
 
       <FlatList
         data={problems}
-        keyExtractor={(item) => item.id}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: Math.max(40, insets.bottom + 24) },
         ]}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={true}
+        initialNumToRender={8}
         refreshControl={
           <RefreshControl
-            refreshing={problemsQuery.isRefetching || plantsQuery.isRefetching}
-            onRefresh={() => {
-              void plantsQuery.refetch();
-              if (plants.length > 0) void problemsQuery.refetch();
-            }}
+            refreshing={problemsQuery.isRefetching}
+            onRefresh={() => void problemsQuery.refetch()}
             tintColor={theme.ac}
           />
         }
         ListEmptyComponent={
-          isQueryWaiting(problemsQuery) || isQueryWaiting(plantsQuery) ? (
+          isQueryWaiting(problemsQuery) ? (
             <FeedCardsSkeleton count={4} />
-          ) : (plantsQuery.isError && !plantsQuery.data) || (problemsQuery.isError && !problemsQuery.data) ? (
+          ) : problemsQuery.isError && !problemsQuery.data ? (
             <QueryErrorCard
-              error={problemsQuery.error ?? plantsQuery.error}
+              error={problemsQuery.error}
               fallbackMessage={t('problems.loadError')}
-              onRetry={() => {
-                void plantsQuery.refetch();
-                if (plants.length > 0) void problemsQuery.refetch();
-              }}
+              onRetry={() => void problemsQuery.refetch()}
             />
           ) : (
             <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
@@ -115,47 +131,6 @@ export default function ProblemsScreen() {
             </View>
           )
         }
-        renderItem={({ item }) => {
-          const isResolved = Boolean(item.resolvedAt);
-          return (
-            <Pressable
-              onPress={() => {
-                if (item.plantId) {
-                  router.push(`/plants/${item.plantId}` as Href);
-                }
-              }}
-              style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}
-            >
-              <View style={styles.cardHeader}>
-                <View style={styles.titleRow}>
-                  <ShieldAlert size={18} color={isResolved ? theme.ac : '#E74C3C'} />
-                  <Text style={[styles.problemTitle, { color: theme.tx }]}>{item.title}</Text>
-                </View>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    { backgroundColor: isResolved ? theme.ac3 : theme.warnBg },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusText,
-                      { color: isResolved ? theme.ac : theme.warnText },
-                    ]}
-                  >
-                    {isResolved ? t('problems.statusResolved') : t('problems.statusActive')}
-                  </Text>
-                </View>
-              </View>
-              {item.plantName ? (
-                <Text style={[styles.plantLabel, { color: theme.ac }]}>{item.plantName}</Text>
-              ) : null}
-              {item.description ? (
-                <Text style={[styles.desc, { color: theme.mu }]}>{item.description}</Text>
-              ) : null}
-            </Pressable>
-          );
-        }}
       />
     </View>
   );

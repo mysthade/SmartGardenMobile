@@ -67,11 +67,11 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
   const createMutation = useMutation({
     mutationFn: (payload: { title: string; type: JournalEntryType; description?: string | null; observedAt: string }) =>
       api.createJournal(plantId, payload, newIdempotencyKey('journal')),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['journal', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
       setIsModalOpen(false);
       resetForm();
+      void queryClient.invalidateQueries({ queryKey: ['journal', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       setServerError(err instanceof ApiClientError ? err.message : t('plant.journal.createErr'));
@@ -81,9 +81,9 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
   // Delete Mutation
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteJournal(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['journal', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['journal', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.journal.deleteErr'));
@@ -139,7 +139,7 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
           text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
-            void deleteMutation.mutateAsync(entry.id);
+            deleteMutation.mutate(entry.id);
           },
         },
       ],

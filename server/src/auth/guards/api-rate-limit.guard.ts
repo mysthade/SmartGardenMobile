@@ -12,19 +12,35 @@ export class ApiRateLimitGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const path = request.path ?? request.url ?? '';
+    const rawPath = request.path ?? request.url ?? '';
+    const path = rawPath.split('?')[0] ?? '';
 
-    if (path.startsWith('/health/')) {
+    if (path === '/health/live') {
       return true;
     }
 
     const actor = request.user?.id ? `u:${request.user.id}` : `ip:${request.ip ?? 'unknown'}`;
+    if (path === '/health/ready') {
+      await this.rateLimit.consume({
+        key: `api-health-ready:ip:${request.ip ?? 'unknown'}`,
+        limit: 30,
+        windowSeconds: 60,
+      });
+      return true;
+    }
+
+    const isMediaConfirmRoute =
+      path.includes('/profile/avatar/confirm') || path.endsWith('/confirm');
     const isUploadRoute =
       path.includes('/storage/upload') || path.includes('/attachments/upload-url');
 
     await this.rateLimit.consume({
-      key: isUploadRoute ? `api-upload:${actor}` : `api-global:${actor}`,
-      limit: isUploadRoute ? 20 : 180,
+      key: isMediaConfirmRoute
+        ? `api-media-confirm:${actor}`
+        : isUploadRoute
+          ? `api-upload:${actor}`
+          : `api-global:${actor}`,
+      limit: isMediaConfirmRoute ? 15 : isUploadRoute ? 20 : 180,
       windowSeconds: 60,
     });
 

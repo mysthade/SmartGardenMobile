@@ -60,6 +60,15 @@ export class ApiClientError extends Error {
   }
 }
 
+export function isAuthRejectionError(error: unknown): boolean {
+  return error instanceof ApiClientError && (error.statusCode === 401 || error.statusCode === 403);
+}
+
+const TRANSIENT_HTTP_STATUSES = new Set([502, 503, 504]);
+const DEFAULT_REQUEST_TIMEOUT_MS = 45_000;
+const DEFAULT_GET_RETRIES = 2;
+const DEFAULT_RETRY_DELAY_MS = 800;
+
 export interface ApiClientOptions {
   baseUrl: string;
   getAccessToken?: () => string | null | Promise<string | null>;
@@ -68,6 +77,7 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
   onAccessToken?: (token: string) => void;
   onAuthFailure?: () => void;
+  defaultTimeoutMs?: number;
   /**
    * Mobile transport: refresh token travels in JSON body (rotated on every
    * refresh), CSRF is skipped server-side via `X-Client: mobile`.
@@ -77,7 +87,7 @@ export interface ApiClientOptions {
   /** Mobile only: current refresh token for the refresh request body. */
   getRefreshToken?: () => string | null | Promise<string | null>;
   /** Mobile only: called with the rotated refresh token after refresh. */
-  onRefreshToken?: (token: string) => void;
+  onRefreshToken?: (token: string) => void | Promise<void>;
 }
 
 export type AuthHandlers = {
@@ -89,6 +99,12 @@ type JsonBody = Record<string, unknown> | undefined;
 
 type RequestOptions = RequestInit & {
   json?: JsonBody;
+  /** Timeout in ms for this request (0 disables timeout). */
+  timeoutMs?: number;
+  /** Number of retries on transient network/5xx gateway failures. */
+  retries?: number;
+  /** Base delay between retries in ms. */
+  retryDelayMs?: number;
   /** Internal: do not attempt 401 → refresh → retry */
   skipAuthRetry?: boolean;
 };
@@ -115,7 +131,9 @@ export class ApiClient {
   private readonly clientType: 'web' | 'mobile';
   private readonly getRefreshToken?: ApiClientOptions['getRefreshToken'];
   private readonly onRefreshToken?: ApiClientOptions['onRefreshToken'];
+  private readonly defaultTimeoutMs: number;
   private refreshPromise: Promise<AuthTokensDto & { user: UserPublicDto }> | null = null;
+  private authEpoch = 0;
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
@@ -128,6 +146,12 @@ export class ApiClient {
     this.clientType = options.clientType ?? 'web';
     this.getRefreshToken = options.getRefreshToken;
     this.onRefreshToken = options.onRefreshToken;
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  }
+
+  resetAuthState(): void {
+    this.authEpoch += 1;
+    this.refreshPromise = null;
   }
 
   bindAuthHandlers(handlers: AuthHandlers): () => void {
@@ -142,8 +166,12 @@ export class ApiClient {
   }
 
   // Health
-  getHealthLive(): Promise<HealthLiveResponse> {
-    return this.request('/health/live');
+  getHealthLive(options?: { timeoutMs?: number }): Promise<HealthLiveResponse> {
+    return this.request('/health/live', {
+      timeoutMs: options?.timeoutMs ?? 15_000,
+      retries: 0,
+      skipAuthRetry: true,
+    });
   }
 
   getHealthReady(): Promise<HealthReadyResponse> {
@@ -155,8 +183,11 @@ export class ApiClient {
     return this.request('/api/v1/auth/register', { method: 'POST', json: body });
   }
 
-  verifyEmail(token: string): Promise<MessageResponse> {
-    return this.request('/api/v1/auth/verify-email', { method: 'POST', json: { token } });
+  verifyEmail(token: string, email?: string): Promise<MessageResponse> {
+    return this.request('/api/v1/auth/verify-email', {
+      method: 'POST',
+      json: { token, ...(email ? { email } : {}) },
+    });
   }
 
   resendVerification(email: string): Promise<MessageResponse> {
@@ -183,38 +214,66 @@ export class ApiClient {
       return this.refreshPromise;
     }
     const clientType = body?.clientType ?? this.clientType;
-    this.refreshPromise = (async () => {
+    const refreshEpoch = this.authEpoch;
+    let promise: Promise<AuthTokensDto & { user: UserPublicDto }> | null = null;
+    promise = (async () => {
       try {
         const refreshToken =
           body?.refreshToken ??
           (clientType === 'mobile' && this.getRefreshToken
             ? await this.getRefreshToken()
             : null);
+        if (clientType === 'mobile' && !refreshToken) {
+          throw new ApiClientError({
+            statusCode: 401,
+            code: 'UNAUTHORIZED',
+            message: 'Missing refresh token',
+            requestId: 'client',
+          });
+        }
         const result = await this.request<AuthTokensDto & { user: UserPublicDto }>(
           '/api/v1/auth/refresh',
           {
             method: 'POST',
             json: { clientType, ...body, ...(refreshToken ? { refreshToken } : {}) },
             skipAuthRetry: true,
+            retries: 0,
           },
         );
-        this.onAccessToken?.(result.accessToken);
-        if (result.refreshToken && this.onRefreshToken) {
-          this.onRefreshToken(result.refreshToken);
+        if (refreshEpoch === this.authEpoch) {
+          this.onAccessToken?.(result.accessToken);
+          if (result.refreshToken && this.onRefreshToken) {
+            await this.onRefreshToken(result.refreshToken);
+          }
         }
         return result;
       } catch (error) {
-        this.onAuthFailure?.();
+        if (refreshEpoch === this.authEpoch && isAuthRejectionError(error)) {
+          this.onAuthFailure?.();
+        }
         throw error;
       } finally {
-        this.refreshPromise = null;
+        if (this.refreshPromise === promise) {
+          this.refreshPromise = null;
+        }
       }
     })();
-    return this.refreshPromise;
+    this.refreshPromise = promise;
+    return promise;
   }
 
-  logout(): Promise<MessageResponse> {
-    return this.request('/api/v1/auth/logout', { method: 'POST', json: {} });
+  logout(options?: { timeoutMs?: number; accessToken?: string }): Promise<MessageResponse> {
+    const headers: Record<string, string> | undefined = options?.accessToken
+      ? { Authorization: `Bearer ${options.accessToken}` }
+      : undefined;
+    return this.request('/api/v1/auth/logout', {
+      method: 'POST',
+      json: {},
+      timeoutMs: options?.timeoutMs ?? 4_000,
+      retries: 0,
+      skipAuthRetry: true,
+      headers,
+    });
   }
 
   logoutAll(): Promise<MessageResponse> {
@@ -225,10 +284,10 @@ export class ApiClient {
     return this.request('/api/v1/auth/forgot-password', { method: 'POST', json: { email } });
   }
 
-  resetPassword(token: string, password: string): Promise<MessageResponse> {
+  resetPassword(token: string, password: string, email?: string): Promise<MessageResponse> {
     return this.request('/api/v1/auth/reset-password', {
       method: 'POST',
-      json: { token, password },
+      json: { token, password, ...(email ? { email } : {}) },
     });
   }
 
@@ -654,6 +713,7 @@ export class ApiClient {
   }
 
   async request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    const requestEpoch = this.authEpoch;
     const headers = new Headers(init.headers);
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/json');
@@ -662,12 +722,15 @@ export class ApiClient {
       headers.set('X-Client', 'mobile');
     }
 
-    const token = this.getAccessToken ? await this.getAccessToken() : null;
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
+    if (!headers.has('Authorization')) {
+      const token = this.getAccessToken ? await this.getAccessToken() : null;
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
     }
 
     const method = (init.method ?? 'GET').toUpperCase();
+    const isIdempotentRead = method === 'GET' || method === 'HEAD';
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
       const csrf = this.getCsrfToken ? await this.getCsrfToken() : null;
       if (csrf) {
@@ -678,19 +741,62 @@ export class ApiClient {
       }
     }
 
-    const { json, skipAuthRetry, ...rest } = init;
-    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
-      ...rest,
-      method,
-      headers,
-      credentials: this.credentials,
-      body: json !== undefined ? JSON.stringify(json) : rest.body,
-    });
+    const { json, skipAuthRetry, timeoutMs, retries, retryDelayMs, ...rest } = init;
+    const effectiveTimeoutMs = timeoutMs ?? this.defaultTimeoutMs;
+    const maxRetries = retries ?? (isIdempotentRead ? DEFAULT_GET_RETRIES : 0);
+    const baseRetryDelayMs = retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
+    const url = `${this.baseUrl}${path}`;
+    const body = json !== undefined ? JSON.stringify(json) : rest.body;
+
+    let response: Response | null = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const res = await this.fetchWithTimeout(
+          url,
+          {
+            ...rest,
+            method,
+            headers,
+            credentials: this.credentials,
+            body,
+          },
+          effectiveTimeoutMs,
+        );
+
+        if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt < maxRetries && !rest.signal?.aborted) {
+          try {
+            await res.arrayBuffer();
+          } catch {
+            // ignore
+          }
+          await sleep(Math.min(baseRetryDelayMs * (attempt + 1), 3_000));
+          continue;
+        }
+
+        response = res;
+        break;
+      } catch (error) {
+        if (attempt < maxRetries && !rest.signal?.aborted && isRetryableFetchError(error)) {
+          await sleep(Math.min(baseRetryDelayMs * (attempt + 1), 3_000));
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    if (!response) {
+      throw new Error('Request failed without response');
+    }
 
     if (!response.ok) {
-      if (response.status === 401 && !skipAuthRetry && this.shouldAttemptRefresh(path)) {
+      if (
+        response.status === 401 &&
+        !skipAuthRetry &&
+        requestEpoch === this.authEpoch &&
+        this.shouldAttemptRefresh(path)
+      ) {
         const refreshed = await this.refreshSessionSingleFlight();
-        if (refreshed) {
+        if (refreshed && requestEpoch === this.authEpoch) {
           try {
             await response.arrayBuffer();
           } catch {
@@ -700,14 +806,14 @@ export class ApiClient {
         }
       }
 
-      let body: ApiErrorBody | null = null;
+      let errBody: ApiErrorBody | null = null;
       try {
-        body = (await response.json()) as ApiErrorBody;
+        errBody = (await response.json()) as ApiErrorBody;
       } catch {
-        body = null;
+        errBody = null;
       }
-      if (body?.code) {
-        throw new ApiClientError(body);
+      if (errBody?.code) {
+        throw new ApiClientError(errBody);
       }
       throw new Error(`HTTP ${response.status}`);
     }
@@ -717,6 +823,52 @@ export class ApiClient {
     }
 
     return (await response.json()) as T;
+  }
+
+  private async fetchWithTimeout(
+    url: string,
+    init: RequestInit,
+    timeoutMs: number,
+  ): Promise<Response> {
+    if (timeoutMs <= 0 || typeof AbortController === 'undefined') {
+      return this.fetchImpl(url, init);
+    }
+
+    const controller = new AbortController();
+    const externalSignal = init.signal;
+    let timedOut = false;
+
+    const onExternalAbort = () => {
+      controller.abort();
+    };
+
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    try {
+      return await this.fetchImpl(url, {
+        ...init,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (timedOut) {
+        throw new Error('Request timed out');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    }
   }
 
   private shouldAttemptRefresh(path: string): boolean {
@@ -749,4 +901,18 @@ function qs(query?: Record<string, string | number | undefined>): string {
   }
   const s = params.toString();
   return s ? `?${s}` : '';
+}
+
+function isRetryableFetchError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  if (error.name === 'AbortError') {
+    return false;
+  }
+  return true;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

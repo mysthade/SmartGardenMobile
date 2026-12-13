@@ -70,7 +70,9 @@ describe('mobile transport', () => {
       {
         clientType: 'mobile',
         getRefreshToken: () => 'old-refresh-0123456789012345678901234567890',
-        onRefreshToken: (token) => rotated.push(token),
+        onRefreshToken: (token) => {
+          rotated.push(token);
+        },
       },
     );
 

@@ -54,8 +54,8 @@ export function useWeather(customLocation?: ResolvedLocation | null) {
       const online = !computeIsOffline(state);
       setIsOnline(online);
 
-      // Check if network changed and user is on auto IP
-      const currentNetType = `${state.type}_${state.details ? JSON.stringify(state.details) : ''}`;
+      // Check if network transport type changed (e.g. wifi <-> cellular) and user is on auto IP
+      const currentNetType = state.type;
       if (lastNetworkTypeRef.current && lastNetworkTypeRef.current !== currentNetType && online) {
         if (settings.autoDetectIp && (!activeLocation || activeLocation.source === 'ip')) {
           void resolveIpLocation(true).then((newLoc) => {

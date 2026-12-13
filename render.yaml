@@ -23,7 +23,7 @@ services:
       - key: WEB_URL
         value: https://smartgarden.app
       - key: ALLOWED_ORIGINS
-        value: http://localhost:8081,http://localhost:8090,https://smartgarden.app
+        value: https://smartgarden.app
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
@@ -35,6 +35,8 @@ services:
       - key: COOKIE_SECRET
         generateValue: true
       - key: CSRF_SECRET
+        generateValue: true
+      - key: STORAGE_SIGNING_SECRET
         generateValue: true
       - key: EMAIL_FROM
         sync: false

@@ -33,6 +33,19 @@ export function isNetworkError(error: unknown): boolean {
 }
 
 /**
+ * Перевіряє, чи є помилка тимчасовим збоєм сервера / cold start (5xx, 408, 429).
+ */
+export function isTransientServerError(error: unknown): boolean {
+  if (error instanceof ApiClientError) {
+    return error.statusCode >= 500 || error.statusCode === 408 || error.statusCode === 429;
+  }
+  if (error instanceof Error) {
+    return /^HTTP (5\d\d|408|429)\b/.test(error.message);
+  }
+  return false;
+}
+
+/**
  * Форматує помилку API у зрозуміле повідомлення (з урахуванням fieldErrors та мережевих збоїв).
  */
 export function formatApiError(error: unknown, fallback: string): string {

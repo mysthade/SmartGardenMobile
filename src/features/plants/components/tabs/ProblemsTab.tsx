@@ -21,6 +21,7 @@ import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
+import { formatApiError } from '@/src/lib/api-errors';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
 
 interface ProblemsTabProps {
@@ -83,14 +84,14 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
   const createMutation = useMutation({
     mutationFn: (payload: { title: string; severity: ProblemSeverity; description?: string | null; detectedAt: string }) =>
       api.createProblem(plantId, payload, newIdempotencyKey('problem')),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['problems', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants'] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      await queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    onSuccess: () => {
       setIsModalOpen(false);
       resetForm();
+      void queryClient.invalidateQueries({ queryKey: ['problems', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (err) => {
       setServerError(err instanceof ApiClientError ? err.message : t('plant.problems.createErr'));
@@ -104,11 +105,11 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
         status: 'RESOLVED',
         solution: translate('plant.problems.resolvedSolution'),
       }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['problems', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants'] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['problems', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.problems.updateErr'));
@@ -118,11 +119,11 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
   // Delete Problem Mutation
   const deleteMutation = useMutation({
     mutationFn: (problemId: string) => api.deleteProblem(problemId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['problems', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants'] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['problems', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.problems.deleteErr'));
@@ -133,13 +134,16 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
   const setPlantHasProblemMutation = useMutation({
     mutationFn: () =>
       api.updatePlant(plantId, { status: 'HAS_PROBLEM', version: plant.version }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants'] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
       if (plant.zoneId) {
-        await queryClient.invalidateQueries({ queryKey: ['bed-layout', plant.zoneId] });
+        void queryClient.invalidateQueries({ queryKey: ['bed-layout', plant.zoneId] });
       }
       Alert.alert(t('plant.problems.statusUpdatedTitle'), t('plant.problems.statusUpdatedMsg'));
+    },
+    onError: (err) => {
+      Alert.alert(t('common.error'), formatApiError(err, t('plant.problems.updateErr')));
     },
   });
 
@@ -192,7 +196,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
           text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
-            void deleteMutation.mutateAsync(problem.id);
+            deleteMutation.mutate(problem.id);
           },
         },
       ],
@@ -223,7 +227,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
             </Text>
             <Pressable
               disabled={setPlantHasProblemMutation.isPending}
-              onPress={() => void setPlantHasProblemMutation.mutateAsync()}
+              onPress={() => setPlantHasProblemMutation.mutate()}
               style={[styles.suggestActionBtn, { backgroundColor: '#D97706' }]}
             >
               {setPlantHasProblemMutation.isPending ? (
@@ -342,7 +346,7 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
                 {/* Resolve action */}
                 {!isResolved ? (
                   <Pressable
-                    onPress={() => void resolveMutation.mutateAsync(item.id)}
+                    onPress={() => resolveMutation.mutate(item.id)}
                     disabled={resolveMutation.isPending}
                     style={[styles.resolveBtn, { backgroundColor: theme.ac3, borderColor: theme.ac }]}
                   >

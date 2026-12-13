@@ -8,8 +8,10 @@ import { detectImageMime } from '../common/utils/media.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 
-const AVATAR_URL_TTL = 900;
+const AVATAR_URL_TTL = 180;
 const AVATAR_SIZE_PX = 256;
+const AVATAR_KEY_REGEX =
+  /^users\/[a-zA-Z0-9_-]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|webp)$/i;
 
 @Injectable()
 export class ProfileService {
@@ -56,7 +58,7 @@ export class ProfileService {
   }
 
   async confirmAvatar(userId: string, storageKey: string): Promise<UserPublicDto> {
-    if (!storageKey.startsWith(`users/${userId}/`)) {
+    if (!storageKey.startsWith(`users/${userId}/`) || !AVATAR_KEY_REGEX.test(storageKey)) {
       throw forbidden('Недійсний ключ файлу аватара');
     }
 
@@ -85,7 +87,7 @@ export class ProfileService {
       throw new AppHttpException(415, 'UNSUPPORTED_MEDIA_TYPE', 'Дозволені лише JPEG, PNG, WebP');
     }
 
-    const processed = await sharp(raw, { failOn: 'error' })
+    const processed = await sharp(raw, { failOn: 'error', limitInputPixels: 40_000_000 })
       .rotate()
       .resize(AVATAR_SIZE_PX, AVATAR_SIZE_PX, { fit: 'cover' })
       .webp({ quality: 85 })
@@ -136,16 +138,77 @@ export class ProfileService {
       throw notFound('Користувача не знайдено');
     }
 
-    await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: userId },
-        data: { deletedAt: new Date() },
-      }),
-      this.prisma.session.updateMany({
+    const now = new Date();
+    const anonymizedEmail = `deleted_${userId}@deleted.local`;
+
+    await this.prisma.$transaction(async (tx) => {
+      const gardens = await tx.garden.findMany({
+        where: { ownerId: userId, deletedAt: null },
+        select: { id: true },
+      });
+      const gardenIds = gardens.map((g) => g.id);
+
+      if (gardenIds.length > 0) {
+        const zones = await tx.gardenZone.findMany({
+          where: { gardenId: { in: gardenIds }, deletedAt: null },
+          select: { id: true },
+        });
+        const zoneIds = zones.map((z) => z.id);
+        if (zoneIds.length > 0) {
+          await tx.plant.updateMany({
+            where: { zoneId: { in: zoneIds }, deletedAt: null },
+            data: { deletedAt: now },
+          });
+          await tx.gardenZone.updateMany({
+            where: { id: { in: zoneIds }, deletedAt: null },
+            data: { deletedAt: now },
+          });
+        }
+        await tx.gardenPlan.updateMany({
+          where: { gardenId: { in: gardenIds }, deletedAt: null },
+          data: { deletedAt: now },
+        });
+        await tx.garden.updateMany({
+          where: { id: { in: gardenIds }, deletedAt: null },
+          data: { deletedAt: now },
+        });
+      }
+
+      await tx.task.updateMany({
+        where: { userId, deletedAt: null },
+        data: { deletedAt: now },
+      });
+      await tx.attachment.updateMany({
+        where: { ownerId: userId, deletedAt: null },
+        data: { deletedAt: now },
+      });
+      await tx.session.updateMany({
         where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+        data: { revokedAt: now },
+      });
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          name: 'Deleted User',
+          email: anonymizedEmail,
+          normalizedEmail: anonymizedEmail,
+          avatarUrl: null,
+          deletedAt: now,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId,
+          action: 'AUTH_ACCOUNT_DELETED',
+          entityType: 'User',
+          entityId: userId,
+        },
+      });
+    });
+
+    if (existing.avatarUrl && !existing.avatarUrl.startsWith('http')) {
+      await this.storage.deleteObject(existing.avatarUrl);
+    }
 
     return { message: 'Обліковий запис видалено' };
   }

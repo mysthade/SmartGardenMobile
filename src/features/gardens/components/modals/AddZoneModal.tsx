@@ -76,6 +76,11 @@ function AddZoneModalInner({
             </Pressable>
           </View>
 
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
           <Text style={[styles.fieldLabel, { color: theme.mu }]}>
             {t('gardens.modal.addZone.nameLabel')}
           </Text>
@@ -159,6 +164,7 @@ function AddZoneModalInner({
               <Text style={styles.submitModalBtnText}>{t('gardens.modal.addZone.submit')}</Text>
             )}
           </Pressable>
+          </ScrollView>
         </View>
       </View>
       </ModalKeyboardView>
@@ -173,6 +179,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
+    maxHeight: '90%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderWidth: 1,

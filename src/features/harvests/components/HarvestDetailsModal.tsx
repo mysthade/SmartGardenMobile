@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import {
   ActivityIndicator,
@@ -58,6 +58,16 @@ function HarvestDetailsModalInner({
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!harvest) return;
+    setQuality(harvest.quality ?? 'GOOD');
+    setNotes(harvest.notes ?? '');
+    setDamagedQty(harvest.damagedQuantity ?? '');
+    setHarvestedAt(harvest.harvestedAt ? new Date(harvest.harvestedAt) : new Date());
+    setPhotoUri(null);
+    setShowDatePicker(false);
+  }, [harvest]);
 
   if (!harvest) return null;
 
@@ -152,7 +162,11 @@ function HarvestDetailsModalInner({
             </Pressable>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.body}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             {/* Quality selection */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: theme.tx }]}>

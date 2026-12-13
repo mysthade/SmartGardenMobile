@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react-native';
 import type { PlanObjectLayer } from '@smart-garden/types';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { useI18n, type TranslationKey } from '../../../../i18n';
 import { useGardenPlannerStore } from '../../store/use-planner-store';
 import type { CanvasPlanObject } from '../../types';
@@ -106,7 +107,8 @@ export const ObjectListModal = React.memo(function ObjectListModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
           {/* Header */}
@@ -270,6 +272,7 @@ export const ObjectListModal = React.memo(function ObjectListModal({
           </ScrollView>
         </View>
       </View>
+      </ModalKeyboardView>
     </Modal>
   );
 });

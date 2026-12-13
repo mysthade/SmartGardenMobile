@@ -20,7 +20,7 @@ import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey, ApiClientError, resolveAssetUrl } from '@/src/lib/api';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { useI18n } from '@/src/i18n';
-import { normalizeImageMimeType, readUriAsBlob } from '../../lib/photo-upload';
+import { normalizeImageMimeType, readUriAsBlob, uploadBlobWithTimeout } from '../../lib/photo-upload';
 
 interface PhotosTabProps {
   plantId: string;
@@ -72,26 +72,22 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
         newIdempotencyKey('plant-photo')
       );
 
-      const resolvedUploadUrl = resolveAssetUrl(uploadUrl) ?? uploadUrl;
-      const putResponse = await fetch(resolvedUploadUrl, {
-        method: 'PUT',
-        body: blob,
-        headers: { 'Content-Type': mimeType },
-      });
+      const resolvedUrl = resolveAssetUrl(uploadUrl) ?? uploadUrl;
+      const putResponse = await uploadBlobWithTimeout(resolvedUrl, blob, mimeType);
       if (!putResponse.ok) {
         throw new Error(t('plant.photos.uploadStorageErr'));
       }
 
       await api.confirmAttachment(attachment.id);
     },
-    onSuccess: async () => {
+    onSuccess: () => {
       setLocalPhotoUri(null);
       setLocalPhotoMime(null);
       setSource(null);
       setIsAddModalOpen(false);
       setUploading(false);
-      await queryClient.invalidateQueries({ queryKey: ['plant-attachments', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plant-attachments', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
     },
     onError: (err) => {
       setUploading(false);
@@ -103,9 +99,9 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: (attachmentId: string) => api.deleteAttachment(attachmentId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['plant-attachments', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['plant-attachments', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
     },
     onError: (err) => {
       const msg = err instanceof ApiClientError ? err.message : t('plant.photos.deleteErr');

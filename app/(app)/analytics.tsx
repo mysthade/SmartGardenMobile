@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -34,35 +34,55 @@ export default function AnalyticsScreen() {
   const [selectedGardenId, setSelectedGardenId] = useState<string | undefined>(undefined);
 
   const gardensQuery = useQuery({
-    queryKey: ['gardens', 'analytics-filter'],
+    queryKey: ['gardens', 'list'],
     queryFn: () => api.listGardens({ limit: 50 }),
     staleTime: 60_000,
   });
 
+  const gardens = useMemo(() => gardensQuery.data?.data ?? [], [gardensQuery.data?.data]);
+  const effectiveGardenId = useMemo(() => {
+    if (selectedGardenId && gardens.some((g) => g.id === selectedGardenId)) {
+      return selectedGardenId;
+    }
+    return undefined;
+  }, [selectedGardenId, gardens]);
+
   const summaryQuery = useQuery({
-    queryKey: ['analytics', 'summary', selectedGardenId ?? 'all'],
-    queryFn: () => api.getAnalyticsSummary(selectedGardenId),
+    queryKey: ['analytics', 'summary', effectiveGardenId ?? 'all'],
+    queryFn: () => api.getAnalyticsSummary(effectiveGardenId),
     staleTime: 30_000,
   });
 
-  const gardens = gardensQuery.data?.data ?? [];
   const data = summaryQuery.data;
   const analyticsWaiting = isQueryWaiting(summaryQuery);
   const currentYear = new Date().getFullYear();
 
-  const harvestMetrics = computeHarvestMetrics(data, currentYear);
-  const taskCompletionRate = computeTaskCompletionRate(data);
-  const careBreakdown = computeCareBreakdown(data?.careByType ?? []);
-  const statusBreakdown = computeStatusBreakdown(data?.plantsByStatus ?? []);
-  const insights = buildProductivityInsights(
-    data,
-    harvestMetrics.seasonMassKg,
-    harvestMetrics.yieldKgPerSqM,
-  );
-  // language triggers live re-evaluation of helper labels above when toggled
-  void language;
+  const harvestMetrics = useMemo(() => {
+    void language;
+    return computeHarvestMetrics(data, currentYear);
+  }, [data, currentYear, language]);
+  const taskCompletionRate = useMemo(() => computeTaskCompletionRate(data), [data]);
+  const careBreakdown = useMemo(() => {
+    void language;
+    return computeCareBreakdown(data?.careByType ?? []);
+  }, [data?.careByType, language]);
+  const statusBreakdown = useMemo(() => {
+    void language;
+    return computeStatusBreakdown(data?.plantsByStatus ?? []);
+  }, [data?.plantsByStatus, language]);
+  const insights = useMemo(() => {
+    void language;
+    return buildProductivityInsights(
+      data,
+      harvestMetrics.seasonMassKg,
+      harvestMetrics.yieldKgPerSqM,
+    );
+  }, [data, harvestMetrics.seasonMassKg, harvestMetrics.yieldKgPerSqM, language]);
 
-  const maxMonthlyKg = Math.max(0.1, ...harvestMetrics.monthlyMassSeries.map((p) => p.kg));
+  const maxMonthlyKg = useMemo(
+    () => Math.max(0.1, ...harvestMetrics.monthlyMassSeries.map((p) => p.kg)),
+    [harvestMetrics.monthlyMassSeries],
+  );
 
   return (
     <ScrollView
@@ -107,17 +127,17 @@ export default function AnalyticsScreen() {
             style={[
               styles.filterChip,
               {
-                backgroundColor: !selectedGardenId ? theme.ac : theme.pn,
-                borderColor: !selectedGardenId ? theme.ac : theme.bd,
+                backgroundColor: !effectiveGardenId ? theme.ac : theme.pn,
+                borderColor: !effectiveGardenId ? theme.ac : theme.bd,
               },
             ]}
           >
-            <Text style={[styles.filterText, { color: !selectedGardenId ? '#fff' : theme.tx }]}>
+            <Text style={[styles.filterText, { color: !effectiveGardenId ? '#fff' : theme.tx }]}>
               {t('analytics.allGardens')}
             </Text>
           </Pressable>
           {gardens.map((garden) => {
-            const active = selectedGardenId === garden.id;
+            const active = effectiveGardenId === garden.id;
             return (
               <Pressable
                 key={garden.id}

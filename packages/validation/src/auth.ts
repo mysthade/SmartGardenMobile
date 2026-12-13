@@ -11,6 +11,7 @@ export const registerSchema = z.object({
 
 export const verifyEmailSchema = z.object({
   token: z.string().trim().min(6).max(512),
+  email: emailSchema.optional(),
 });
 
 export const resendVerificationSchema = z.object({
@@ -36,6 +37,7 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z.object({
   token: z.string().trim().min(6).max(512),
   password: passwordSchema,
+  email: emailSchema.optional(),
 });
 
 export const avatarUploadUrlSchema = z.object({

@@ -1,7 +1,7 @@
 import { loginSchema, passwordSchema } from '@smart-garden/validation';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   AuthField,
   AuthFormError,
@@ -174,6 +174,12 @@ export default function LoginScreen() {
           <ModalKeyboardView>
             <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+                contentContainerStyle={{ gap: 10 }}
+              >
               <Text style={[styles.modalTitle, { color: theme.tx }]}>
                 {recoveryMode === 'forgot'
                   ? t('auth.recovery.forgotTitle')
@@ -272,11 +278,12 @@ export default function LoginScreen() {
                     }
                     setRecoveryBusy(true);
                     try {
+                      const scopedEmail = recoveryEmail.trim().toLowerCase() || undefined;
                       if (recoveryMode === 'forgot') {
-                        await api.resetPassword(code, recoveryNewPass);
+                        await api.resetPassword(code, recoveryNewPass, scopedEmail);
                         Alert.alert(t('common.success'), t('auth.recovery.passwordUpdated'));
                       } else {
-                        await api.verifyEmail(code);
+                        await api.verifyEmail(code, scopedEmail);
                         Alert.alert(t('common.success'), t('auth.recovery.emailVerified'));
                         setFormError(null);
                       }
@@ -292,6 +299,7 @@ export default function LoginScreen() {
                   <Text style={{ color: '#fff', fontWeight: '700' }}>{t('common.confirm')}</Text>
                 </Pressable>
               </View>
+              </ScrollView>
             </View>
           </View>
           </ModalKeyboardView>
@@ -311,10 +319,10 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalCard: {
+    maxHeight: '90%',
     borderRadius: 18,
     borderWidth: 1,
     padding: 18,
-    gap: 10,
   },
   modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
   modalInput: {

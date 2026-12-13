@@ -8,10 +8,9 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Alert,
 } from 'react-native';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import {
   X,
   Search,
@@ -218,10 +217,8 @@ export function LocationSelectModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.modalOverlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <ModalKeyboardView>
+        <View style={styles.modalOverlay}>
         <View style={[styles.modalContent, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
           {/* Header */}
           <View style={styles.header}>
@@ -490,7 +487,11 @@ export function LocationSelectModal({
 
           {/* TAB 3: COORDINATES */}
           {activeTab === 'coords' && (
-            <ScrollView style={styles.tabContent} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={styles.tabContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               <Text style={[styles.formLabel, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
                 {t('weather.locModal.coordsTitle')}
               </Text>
@@ -655,7 +656,8 @@ export function LocationSelectModal({
             </ScrollView>
           )}
         </View>
-      </KeyboardAvoidingView>
+        </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

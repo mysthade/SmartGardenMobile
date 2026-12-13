@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { AlertCircle, Check, ChevronDown, Minus, Plus, Scale, Sparkles, X } from 'lucide-react-native';
 import type { HarvestUnit, PlantDto, ZoneDto } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
@@ -236,11 +236,9 @@ function QuickHarvestSheetInner({
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
-      >
-        <Pressable style={styles.backdrop} onPress={onClose} />
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
+          <Pressable style={styles.backdrop} onPress={onClose} />
 
         <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           {/* Header */}
@@ -268,7 +266,11 @@ function QuickHarvestSheetInner({
             </Pressable>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.body}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             {/* Zone Selector */}
             <View style={styles.section}>
               <Text style={[styles.sectionLabel, { color: theme.mu }]}>
@@ -518,7 +520,8 @@ function QuickHarvestSheetInner({
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
+        </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }

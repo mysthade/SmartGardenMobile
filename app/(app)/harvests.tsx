@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import {
@@ -10,7 +10,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Box, Plus, Scale, TrendingUp, Undo2 } from 'lucide-react-native';
+import { QueryErrorCard } from '@/src/components/QueryErrorCard';
+import { isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
+import { formatApiError, isNetworkError, isTransientServerError } from '@/src/lib/api-errors';
 import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { QuickHarvestSheet } from '@/src/features/harvests/components/QuickHarvestSheet';
@@ -52,8 +55,16 @@ export default function HarvestsScreen() {
   const [undoToast, setUndoToast] = useState<{
     message: string;
     harvestIds: string[];
-    timerId: ReturnType<typeof setTimeout>;
   } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) {
+        clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   // 1. Data queries
   const harvestsQuery = useQuery({
@@ -94,11 +105,11 @@ export default function HarvestsScreen() {
     });
   }, [queryClient]);
 
-  const rawHarvests = harvestsQuery.data?.data ?? [];
-  const plants = plantsQuery.data?.data ?? [];
-  const zones = zonesQuery.data?.data ?? [];
-  const usages = usagesQuery.data ?? [];
-  const offlineQueue = offlineQueueQuery.data ?? [];
+  const rawHarvests = useMemo(() => harvestsQuery.data?.data ?? [], [harvestsQuery.data?.data]);
+  const plants = useMemo(() => plantsQuery.data?.data ?? [], [plantsQuery.data?.data]);
+  const zones = useMemo(() => zonesQuery.data?.data ?? [], [zonesQuery.data?.data]);
+  const usages = useMemo(() => usagesQuery.data ?? [], [usagesQuery.data]);
+  const offlineQueue = useMemo(() => offlineQueueQuery.data ?? [], [offlineQueueQuery.data]);
 
   const plantMap = useMemo(() => new Map(plants.map((p) => [p.id, p])), [plants]);
   const zoneMap = useMemo(() => new Map(zones.map((z) => [z.id, z])), [zones]);
@@ -196,8 +207,11 @@ export default function HarvestsScreen() {
             idempotencyKey,
           );
           createdIds.push(res.id);
-        } catch {
-          // If network error, add to offline store
+        } catch (err) {
+          if (!isNetworkError(err) && !isTransientServerError(err)) {
+            throw err;
+          }
+          // Offline / cold-start failure: enqueue locally for background sync
           await harvestOfflineStore.addPending({
             idempotencyKey,
             plantId: draft.plantId,
@@ -215,14 +229,15 @@ export default function HarvestsScreen() {
 
       return createdIds;
     },
-    onSuccess: async (createdIds, { drafts }) => {
-      await invalidateAll();
+    onSuccess: (createdIds, { drafts }) => {
+      void invalidateAll();
       void queryClient.invalidateQueries({ queryKey: ['harvest-offline-queue'] });
 
       // Show Undo Toast with 5s expiration
-      if (undoToast?.timerId) clearTimeout(undoToast.timerId);
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
 
-      const timerId = setTimeout(() => {
+      undoTimerRef.current = setTimeout(() => {
+        undoTimerRef.current = null;
         setUndoToast(null);
       }, 5000);
 
@@ -234,11 +249,10 @@ export default function HarvestsScreen() {
       setUndoToast({
         message: countText,
         harvestIds: createdIds,
-        timerId,
       });
     },
     onError: (err) => {
-      Alert.alert(t('common.error'), err instanceof Error ? err.message : t('harvests.createErr'));
+      Alert.alert(t('common.error'), formatApiError(err, t('harvests.createErr')));
     },
   });
 
@@ -251,8 +265,8 @@ export default function HarvestsScreen() {
       }
       return api.deleteHarvest(harvestId);
     },
-    onSuccess: async () => {
-      await invalidateAll();
+    onSuccess: () => {
+      void invalidateAll();
       void queryClient.invalidateQueries({ queryKey: ['harvest-offline-queue'] });
     },
   });
@@ -260,15 +274,18 @@ export default function HarvestsScreen() {
   const recordUsageMutation = useMutation({
     mutationFn: (usageData: Omit<HarvestStockUsage, 'id' | 'isLocalOnly'>) =>
       harvestUsageStore.recordUsage(usageData),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['harvest-stock-usages'] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['harvest-stock-usages'] });
     },
   });
 
   // Undo last harvest
   const handleUndo = useCallback(async () => {
     if (!undoToast) return;
-    clearTimeout(undoToast.timerId);
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
     const ids = undoToast.harvestIds;
     setUndoToast(null);
 
@@ -312,7 +329,7 @@ export default function HarvestsScreen() {
       if (harvestId.startsWith('offline_')) {
         // update local offline
       }
-      await invalidateAll();
+      void invalidateAll();
     },
     [invalidateAll],
   );
@@ -392,21 +409,40 @@ export default function HarvestsScreen() {
       {/* Active Segment Content */}
       <View style={styles.segmentContent}>
         {activeSegment === 'harvests' ? (
-          <HarvestsListTab
-            harvests={combinedHarvests}
-            theme={theme}
-            loading={harvestsQuery.isLoading}
-            refreshing={harvestsQuery.isRefetching}
-            onRefresh={() => {
-              void harvestsQuery.refetch();
-              void plantsQuery.refetch();
-              void zonesQuery.refetch();
-            }}
-            onSelectHarvest={(h) => setDetailHarvest(h)}
-            onDuplicateHarvest={handleDuplicateHarvest}
-            onDeleteHarvest={(id) => deleteHarvestMutation.mutate(id)}
-            onRetrySync={() => void harvestOfflineStore.syncPending()}
-          />
+          harvestsQuery.isError && !harvestsQuery.data && offlineQueue.length === 0 ? (
+            <View style={{ padding: 18 }}>
+              <QueryErrorCard
+                error={harvestsQuery.error}
+                fallbackMessage={t('harvests.createErr')}
+                onRetry={() => {
+                  void harvestsQuery.refetch();
+                  void plantsQuery.refetch();
+                  void zonesQuery.refetch();
+                }}
+              />
+            </View>
+          ) : (
+            <HarvestsListTab
+              harvests={combinedHarvests}
+              theme={theme}
+              loading={isQueryWaiting(harvestsQuery)}
+              refreshing={harvestsQuery.isRefetching}
+              onRefresh={() => {
+                void harvestsQuery.refetch();
+                void plantsQuery.refetch();
+                void zonesQuery.refetch();
+              }}
+              onSelectHarvest={(h) => setDetailHarvest(h)}
+              onDuplicateHarvest={handleDuplicateHarvest}
+              onDeleteHarvest={(id) => deleteHarvestMutation.mutate(id)}
+              onRetrySync={() =>
+                void harvestOfflineStore.syncPending(() => {
+                  void invalidateAll();
+                  void queryClient.invalidateQueries({ queryKey: ['harvest-offline-queue'] });
+                })
+              }
+            />
+          )
         ) : activeSegment === 'stock' ? (
           <StockTab
             stockBalances={stockBalances}

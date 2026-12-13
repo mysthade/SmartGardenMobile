@@ -169,6 +169,7 @@ export interface GardenPlannerState {
   setSaveStatus: (status: SaveStatus, error?: string | null) => void;
   applyIdMap: (idMap: Record<string, string>, newVersion: number) => void;
   getActiveObjects: () => CanvasPlanObject[];
+  reset: () => void;
 }
 
 function toCanvasObject(dto: PlanObjectDto): CanvasPlanObject | null {
@@ -219,76 +220,82 @@ function pushSnapshot(state: GardenPlannerState): { past: PlanSnapshot[]; future
   return { past, future: [] };
 }
 
+function createInitialPlannerData() {
+  return {
+    gardenId: '',
+    gardenName: translate('planner.store.defaultGarden'),
+    plans: [] as GardenPlanDto[],
+    plan: {
+      id: '',
+      name: translate('planner.store.defaultPlan'),
+      widthCm: 2000,
+      heightCm: 1500,
+      boundary: null as Array<{ xCm: number; yCm: number }> | null,
+      northAngleDeg: 0,
+      gridSizeCm: 50,
+      version: 1,
+      isActive: true,
+    },
+    objects: {} as Record<string, CanvasPlanObject>,
+    objectIds: [] as string[],
+    dirtyIds: [] as string[],
+    selectedIds: [] as string[],
+    hoveredId: null as string | null,
+    view: { scale: 0.25, offsetX: 20, offsetY: 20 },
+    grid: { enabled: true, stepCm: 10, snap: true } as GridSettings,
+    settings: {
+      showCollisions: true,
+      showRulers: true,
+      objectSnap: true,
+      lockAspectRatio: false,
+      rotationSnap15: true,
+      measurementUnit: 'm' as const,
+      measurementPrecision: 0.01 as const,
+      slowDrag: false,
+      checkRules: true,
+    },
+    layersVisibility: {
+      BUILDINGS: true,
+      UTILITIES: true,
+      PLANTS: true,
+      PATHS: true,
+      OTHER: true,
+    },
+    layersLocked: {
+      BUILDINGS: false,
+      UTILITIES: false,
+      PLANTS: false,
+      PATHS: false,
+      OTHER: false,
+    },
+    activeTool: 'select' as PlannerTool,
+    selectedPresetForPlacement: null as PlanObjectType | null,
+    selectedBoundaryVertexIdx: null as number | null,
+    lineDrawingState: null as LineDrawingState | null,
+    selectedLineVertex: null as { objectId: string; vertexIdx: number } | null,
+    isDragging: false,
+    activeGuides: [] as SnapGuide[],
+    customGuidelines: [] as CustomGuideline[],
+    measurePoints: [] as Array<{ xCm: number; yCm: number }>,
+    pinnedMeasurements: [] as PinnedMeasurementPin[],
+    areaPoints: [] as Array<{ xCm: number; yCm: number }>,
+    saveStatus: 'idle' as SaveStatus,
+    lastError: null as string | null,
+    isMultiSelectMode: false,
+    history: { past: [] as PlanSnapshot[], future: [] as PlanSnapshot[] },
+    viewMode: '2D' as PlannerViewMode,
+    camera3D: {
+      yawDeg: 0,
+      pitchDeg: 45,
+      distance: 1.0,
+      targetX: 0,
+      targetY: 0,
+    },
+  };
+}
+
 export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
-  gardenId: '',
-  gardenName: translate('planner.store.defaultGarden'),
-  plans: [],
-  plan: {
-    id: '',
-    name: translate('planner.store.defaultPlan'),
-    widthCm: 2000,
-    heightCm: 1500,
-    boundary: null,
-    northAngleDeg: 0,
-    gridSizeCm: 50,
-    version: 1,
-    isActive: true,
-  },
-  objects: {},
-  objectIds: [],
-  dirtyIds: [],
-  selectedIds: [],
-  hoveredId: null,
-  view: { scale: 0.25, offsetX: 20, offsetY: 20 },
-  grid: { enabled: true, stepCm: 10, snap: true },
-  settings: {
-    showCollisions: true,
-    showRulers: true,
-    objectSnap: true,
-    lockAspectRatio: false,
-    rotationSnap15: true,
-    measurementUnit: 'm',
-    measurementPrecision: 0.01,
-    slowDrag: false,
-    checkRules: true,
-  },
-  layersVisibility: {
-    BUILDINGS: true,
-    UTILITIES: true,
-    PLANTS: true,
-    PATHS: true,
-    OTHER: true,
-  },
-  layersLocked: {
-    BUILDINGS: false,
-    UTILITIES: false,
-    PLANTS: false,
-    PATHS: false,
-    OTHER: false,
-  },
-  activeTool: 'select',
-  selectedPresetForPlacement: null,
-  selectedBoundaryVertexIdx: null,
-  lineDrawingState: null,
-  selectedLineVertex: null,
-  isDragging: false,
-  activeGuides: [],
-  customGuidelines: [],
-  measurePoints: [],
-  pinnedMeasurements: [],
-  areaPoints: [],
-  saveStatus: 'idle',
-  lastError: null,
-  isMultiSelectMode: false,
-  history: { past: [], future: [] },
-  viewMode: '2D',
-  camera3D: {
-    yawDeg: 0,
-    pitchDeg: 45,
-    distance: 1.0,
-    targetX: 0,
-    targetY: 0,
-  },
+  ...createInitialPlannerData(),
 
   setViewMode: (mode) => {
     set({ viewMode: mode });
@@ -1614,6 +1621,8 @@ export const useGardenPlannerStore = create<GardenPlannerState>((set, get) => ({
       .map((id) => s.objects[id])
       .filter((o): o is CanvasPlanObject => Boolean(o && !o.deleted));
   },
+
+  reset: () => set(createInitialPlannerData()),
 }));
 
 export const usePlannerStore = useGardenPlannerStore;

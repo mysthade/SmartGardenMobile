@@ -12,6 +12,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search, X } from 'lucide-react-native';
 import { api } from '@/src/lib/api';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { CATEGORY_EMOJI, plantCategoryLabel } from '@/src/lib/zone-labels';
 import { useI18n } from '@/src/i18n';
 import { useZoneEditorStore } from '../store';
@@ -209,8 +210,12 @@ export function PlantCatalogSheet({
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose} />
-      {content}
+      <ModalKeyboardView>
+        <View style={styles.overlay}>
+          <Pressable style={styles.backdrop} onPress={onClose} />
+          {content}
+        </View>
+      </ModalKeyboardView>
     </Modal>
   );
 }
@@ -286,13 +291,10 @@ function CatalogBody({
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)' },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    maxHeight: '80%',
+    maxHeight: '85%',
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     borderWidth: 1,

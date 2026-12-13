@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react-native';
 import { createPlantTypeSchema } from '@smart-garden/validation';
@@ -25,12 +25,12 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
 
   const mutation = useMutation({
     mutationFn: () => api.createPlantType({ name: name.trim(), category }, newIdempotencyKey('plant-type')),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['plant-types'] });
+    onSuccess: () => {
       setName('');
       setCategory('OTHER');
       setError(null);
       onClose();
+      void queryClient.invalidateQueries({ queryKey: ['plant-types'] });
     },
     onError: (err) => setError(formatApiError(err, t('zoneEditor.createType.err'))),
   });
@@ -40,14 +40,21 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <Pressable style={styles.overlay} onPress={onClose} />
-      <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-        <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.tx }]}>{t('zoneEditor.createType.title')}</Text>
-          <Pressable hitSlop={10} onPress={onClose}>
-            <X size={20} color={theme.mu} />
-          </Pressable>
-        </View>
+        <View style={styles.overlay}>
+          <Pressable style={styles.backdrop} onPress={onClose} />
+          <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View style={styles.header}>
+              <Text style={[styles.title, { color: theme.tx }]}>{t('zoneEditor.createType.title')}</Text>
+              <Pressable hitSlop={10} onPress={onClose}>
+                <X size={20} color={theme.mu} />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+            >
 
         <Text style={[styles.label, { color: theme.mu }]}>{t('zoneEditor.createType.nameLabel')}</Text>
         <TextInput
@@ -104,19 +111,19 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
             <Text style={styles.submitText}>{t('zoneEditor.createType.submit')}</Text>
           )}
         </Pressable>
-      </View>
+            </ScrollView>
+          </View>
+        </View>
       </ModalKeyboardView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)' },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    maxHeight: '90%',
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     borderWidth: 1,

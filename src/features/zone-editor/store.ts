@@ -92,6 +92,7 @@ export type ZoneEditorState = {
   applyIdMap: (idMap: Record<string, string>, layout: BedLayoutDto) => void;
   getActivePlants: () => CanvasPlant[];
   getSelectedPlant: () => CanvasPlant | null;
+  reset: () => void;
 };
 
 function toCanvasPlant(plant: BedLayoutPlantDto): CanvasPlant {
@@ -221,24 +222,30 @@ function findFreeSpot(
 }
 
 
+function createInitialZoneEditorData() {
+  return {
+    zoneId: '',
+    gardenId: '',
+    gardenName: '',
+    zoneType: 'BED' as ZoneType,
+    settings: defaultZoneSettings('BED'),
+    zone: { name: '', widthM: 4, heightM: 2, updatedAt: '' },
+    plants: {} as Record<string, CanvasPlant>,
+    selectedId: null as string | null,
+    catalog: { q: '', category: 'ALL' as PlantTypeCategory | 'ALL', tab: 'catalog' as 'catalog' | 'mine' },
+    view: { scale: 1, offsetX: 0, offsetY: 0 },
+    showGrid: true,
+    snapToGrid: true,
+    gridStepM: 0.25,
+    isDragging: false,
+    saveStatus: 'idle' as SaveStatus,
+    lastError: null as string | null,
+    history: { past: [] as Snapshot[], future: [] as Snapshot[] },
+  };
+}
+
 export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
-  zoneId: '',
-  gardenId: '',
-  gardenName: '',
-  zoneType: 'BED',
-  settings: defaultZoneSettings('BED'),
-  zone: { name: '', widthM: 4, heightM: 2, updatedAt: '' },
-  plants: {},
-  selectedId: null,
-  catalog: { q: '', category: 'ALL', tab: 'catalog' },
-  view: { scale: 1, offsetX: 0, offsetY: 0 },
-  showGrid: true,
-  snapToGrid: true,
-  gridStepM: 0.25,
-  isDragging: false,
-  saveStatus: 'idle',
-  lastError: null,
-  history: { past: [], future: [] },
+  ...createInitialZoneEditorData(),
 
   hydrate: (layout) => {
     const prev = get();
@@ -510,6 +517,8 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     }
     return get().plants[id] ?? null;
   },
+
+  reset: () => set(createInitialZoneEditorData()),
 }));
 
 /** Візуальний тон маркера за статусом рослини. */

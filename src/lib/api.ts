@@ -75,9 +75,7 @@ export const api = createApiClient({
   getAccessToken: () => tokenStore.get(),
   getRefreshToken: () => refreshTokenStore.get(),
   onAccessToken: (token) => tokenStore.set(token),
-  onRefreshToken: (token) => {
-    void refreshTokenStore.set(token);
-  },
+  onRefreshToken: (token) => refreshTokenStore.set(token),
   onAuthFailure: () => {
     tokenStore.clear();
     void refreshTokenStore.clear();

@@ -67,4 +67,51 @@ describe('validateEnv', () => {
     expect(env.SMTP_HOST).toBe('localhost');
     expect(env.SMTP_PORT).toBe(587);
   });
+
+  it('rejects AUTO_VERIFY_EMAIL=true in production', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnv,
+        NODE_ENV: 'production',
+        ACCESS_TOKEN_SECRET: 'prod-access-secret-value-at-least-32-chars',
+        REFRESH_TOKEN_SECRET: 'prod-refresh-secret-value-at-least-32-chars',
+        COOKIE_SECRET: 'prod-cookie-secret-value-at-least-32-chars',
+        CSRF_SECRET: 'prod-csrf-secret-value-at-least-32-chars',
+        S3_ACCESS_KEY: 'prod-s3-access-key',
+        S3_SECRET_KEY: 'prod-s3-secret-key',
+        ALLOWED_ORIGINS: 'https://smartgarden.app',
+        AUTO_VERIFY_EMAIL: 'true',
+      }),
+    ).toThrow(/AUTO_VERIFY_EMAIL must be false in production/i);
+  });
+
+  it('rejects localhost origins in production and accepts STORAGE_SIGNING_SECRET', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnv,
+        NODE_ENV: 'production',
+        ACCESS_TOKEN_SECRET: 'prod-access-secret-value-at-least-32-chars',
+        REFRESH_TOKEN_SECRET: 'prod-refresh-secret-value-at-least-32-chars',
+        COOKIE_SECRET: 'prod-cookie-secret-value-at-least-32-chars',
+        CSRF_SECRET: 'prod-csrf-secret-value-at-least-32-chars',
+        S3_ACCESS_KEY: 'prod-s3-access-key',
+        S3_SECRET_KEY: 'prod-s3-secret-key',
+        ALLOWED_ORIGINS: 'https://smartgarden.app,http://localhost:8081',
+      }),
+    ).toThrow(/localhost/i);
+
+    const env = validateEnv({
+      ...baseEnv,
+      NODE_ENV: 'production',
+      ACCESS_TOKEN_SECRET: 'prod-access-secret-value-at-least-32-chars',
+      REFRESH_TOKEN_SECRET: 'prod-refresh-secret-value-at-least-32-chars',
+      COOKIE_SECRET: 'prod-cookie-secret-value-at-least-32-chars',
+      CSRF_SECRET: 'prod-csrf-secret-value-at-least-32-chars',
+      STORAGE_SIGNING_SECRET: 'prod-storage-secret-value-at-least-32-chars',
+      S3_ACCESS_KEY: 'prod-s3-access-key',
+      S3_SECRET_KEY: 'prod-s3-secret-key',
+      ALLOWED_ORIGINS: 'https://smartgarden.app',
+    });
+    expect(env.STORAGE_SIGNING_SECRET).toBe('prod-storage-secret-value-at-least-32-chars');
+  });
 });

@@ -112,15 +112,19 @@ export const harvestOfflineStore = {
     return newIdempotencyKey(prefix);
   },
 
-  // For testing
-  async _reset(): Promise<void> {
+  async clear(): Promise<void> {
     memoryQueue = [];
-    isQueueLoaded = true;
+    isQueueLoaded = false;
     isSyncing = false;
     try {
       await SecureStore.deleteItemAsync(OFFLINE_HARVESTS_KEY);
     } catch {
       // ignore
     }
+  },
+
+  // For testing
+  async _reset(): Promise<void> {
+    await this.clear();
   },
 };

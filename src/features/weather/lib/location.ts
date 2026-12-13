@@ -87,20 +87,34 @@ const NominatimItemSchema = z.object({
 /**
  * Fetch with timeout using AbortController
  */
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 4000): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = 10_000,
+): Promise<Response> {
+  if (timeoutMs <= 0 || typeof AbortController === 'undefined') {
+    return fetch(url, options);
+  }
+
   const controller = new AbortController();
+  const externalSignal = options.signal;
+  const onExternalAbort = () => controller.abort();
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const signal = options.signal
-      ? // Combine signals if caller passed one
-        (options.signal as AbortSignal)
-      : controller.signal;
-
-    const res = await fetch(url, { ...options, signal });
-    return res;
+    return await fetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
   }
 }
 
@@ -266,7 +280,7 @@ export async function searchOpenMeteoGeocoding(
     trimmed
   )}&count=20&language=${lang}&format=json`;
 
-  const res = await fetch(url, { signal });
+  const res = await fetchWithTimeout(url, { signal }, 10_000);
   if (!res.ok) return [];
 
   const json = await res.json();
@@ -305,13 +319,17 @@ export async function searchNominatimGeocoding(
     trimmed
   )}&format=jsonv2&addressdetails=1&accept-language=${lang}`;
 
-  const res = await fetch(url, {
-    signal,
-    headers: {
-      'User-Agent': 'SmartGardenMobile/1.0 (contact@smartgarden.app)',
-      Accept: 'application/json',
+  const res = await fetchWithTimeout(
+    url,
+    {
+      signal,
+      headers: {
+        'User-Agent': 'SmartGardenMobile/1.0 (contact@smartgarden.app)',
+        Accept: 'application/json',
+      },
     },
-  });
+    10_000,
+  );
 
   if (!res.ok) return [];
 
@@ -365,12 +383,16 @@ export async function reverseGeocodeCoordinates(
     await waitForNominatimSlot();
     const lang = getCurrentLanguage();
     const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&zoom=14&addressdetails=1&accept-language=${lang}`;
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'SmartGardenMobile/1.0 (contact@smartgarden.app)',
-        Accept: 'application/json',
+    const res = await fetchWithTimeout(
+      url,
+      {
+        headers: {
+          'User-Agent': 'SmartGardenMobile/1.0 (contact@smartgarden.app)',
+          Accept: 'application/json',
+        },
       },
-    });
+      10_000,
+    );
     if (!res.ok) throw new Error('Nominatim reverse error');
     const json = await res.json();
     const parsed = NominatimItemSchema.safeParse(json);

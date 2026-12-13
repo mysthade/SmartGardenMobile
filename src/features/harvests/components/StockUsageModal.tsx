@@ -4,6 +4,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -113,6 +114,12 @@ function StockUsageModalInner({
             </Pressable>
           </View>
 
+          {/* Body */}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
           {/* Reason Chips */}
           <View style={styles.section}>
             <Text style={[styles.sectionLabel, { color: theme.mu }]}>
@@ -226,6 +233,7 @@ function StockUsageModalInner({
               </>
             )}
           </Pressable>
+          </ScrollView>
         </View>
       </View>
       </ModalKeyboardView>
@@ -242,6 +250,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    maxHeight: '90%',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     borderWidth: 1,

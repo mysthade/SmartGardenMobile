@@ -14,7 +14,13 @@ describe('PasswordService', () => {
     await expect(service.verify(hash1, 'wrong-password')).resolves.toBe(false);
   });
 
-  it('rejects common passwords', () => {
+  it('rejects common passwords and passwords containing email local part', () => {
     expect(() => service.assertPolicy('password1234')).toThrow();
+    expect(() =>
+      service.assertPolicy('MyGardener99!', { email: 'gardener@example.com' }),
+    ).toThrow();
+    expect(() =>
+      service.assertPolicy('UniqueStrong#99', { email: 'gardener@example.com' }),
+    ).not.toThrow();
   });
 });

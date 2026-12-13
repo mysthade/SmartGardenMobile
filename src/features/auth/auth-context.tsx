@@ -1,8 +1,13 @@
 import { useNetwork } from '@/src/features/network/network-context';
+import { harvestOfflineStore } from '@/src/features/harvests/lib/harvest-offline-store';
+import { harvestUsageStore } from '@/src/features/harvests/lib/harvest-usage-store';
+import { useGardenPlannerStore } from '@/src/features/planner/store/use-planner-store';
+import { useZoneEditorStore } from '@/src/features/zone-editor/store';
 import { api } from '@/src/lib/api';
-import { isNetworkError } from '@/src/lib/api-errors';
+import { isNetworkError, isTransientServerError } from '@/src/lib/api-errors';
 import { refreshTokenStore, tokenStore } from '@/src/lib/token-store';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, createContext, type ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UserPublicDto } from '@smart-garden/types';
 
@@ -30,43 +35,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<UserPublicDto | null>(null);
   const [pendingOfflineRestore, setPendingOfflineRestore] = useState(false);
+  const restoringRef = useRef(false);
+  const pendingOfflineRestoreRef = useRef(pendingOfflineRestore);
+  pendingOfflineRestoreRef.current = pendingOfflineRestore;
 
-  const clearClientState = useCallback(() => {
-    tokenStore.clear();
-    void refreshTokenStore.clear();
-    setUser(null);
-    setPendingOfflineRestore(false);
-    setStatus('anonymous');
+  const resetClientCaches = useCallback(async () => {
+    useGardenPlannerStore.getState().reset();
+    useZoneEditorStore.getState().reset();
+    await Promise.all([harvestOfflineStore.clear(), harvestUsageStore.clear()]);
+    await queryClient.cancelQueries();
     queryClient.clear();
   }, [queryClient]);
 
+  const clearClientState = useCallback(async () => {
+    api.resetAuthState();
+    tokenStore.clear();
+    setUser(null);
+    setPendingOfflineRestore(false);
+    setStatus('anonymous');
+    await resetClientCaches();
+    await refreshTokenStore.clear();
+  }, [resetClientCaches]);
+
   /** Restore session from the stored refresh token (mobile JSON transport). */
   const restoreSession = useCallback(async () => {
-    const refreshToken = await refreshTokenStore.get();
-    if (!refreshToken) {
-      setPendingOfflineRestore(false);
-      setStatus('anonymous');
+    if (restoringRef.current) {
       return;
     }
-    if (isOfflineRef.current) {
-      setPendingOfflineRestore(true);
-      setStatus('anonymous');
-      return;
-    }
+    restoringRef.current = true;
     try {
-      const result = await api.refresh({ clientType: 'mobile', refreshToken });
-      tokenStore.set(result.accessToken);
-      setUser(result.user);
-      setPendingOfflineRestore(false);
-      setStatus('authenticated');
-    } catch (error) {
-      if (isOfflineRef.current || isNetworkError(error)) {
-        // Не видаляємо refreshToken при відсутності інтернету — відновимо сесію, коли мережа повернеться
+      const refreshToken = await refreshTokenStore.get();
+      if (!refreshToken) {
+        setPendingOfflineRestore(false);
+        setStatus('anonymous');
+        return;
+      }
+      if (isOfflineRef.current) {
         setPendingOfflineRestore(true);
         setStatus('anonymous');
-      } else {
-        clearClientState();
+        return;
       }
+      try {
+        const result = await api.refresh({ clientType: 'mobile', refreshToken });
+        tokenStore.set(result.accessToken);
+        setUser(result.user);
+        setPendingOfflineRestore(false);
+        setStatus('authenticated');
+      } catch (error) {
+        if (isOfflineRef.current || isNetworkError(error) || isTransientServerError(error)) {
+          // Не видаляємо refreshToken при відсутності інтернету або 5xx/cold-start — відновимо сесію автоматично
+          setPendingOfflineRestore(true);
+          setStatus('anonymous');
+        } else {
+          await clearClientState();
+        }
+      }
+    } finally {
+      restoringRef.current = false;
     }
   }, [clearClientState]);
 
@@ -81,6 +106,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [isOffline, pendingOfflineRestore, restoreSession]);
 
+  // При поверненні з фону перевіряємо, чи потрібно відновити сесію
+  useEffect(() => {
+    let lastState: AppStateStatus = AppState.currentState;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      const returnedToForeground = lastState !== 'active' && nextState === 'active';
+      lastState = nextState;
+      if (returnedToForeground && pendingOfflineRestoreRef.current && !isOfflineRef.current) {
+        void restoreSession();
+      }
+    });
+    return () => sub.remove();
+  }, [restoreSession]);
+
   useEffect(() => {
     return api.bindAuthHandlers({
       onAccessToken: (token) => {
@@ -91,14 +129,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setPendingOfflineRestore(true);
           return;
         }
-        clearClientState();
+        void clearClientState();
       },
     });
   }, [clearClientState]);
 
   const login = useCallback(
     async (email: string, password: string) => {
-      queryClient.clear();
+      api.resetAuthState();
+      await resetClientCaches();
       const result = await api.login({ email, password, clientType: 'mobile' });
       tokenStore.set(result.tokens.accessToken);
       if (result.tokens.refreshToken) {
@@ -108,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPendingOfflineRestore(false);
       setStatus('authenticated');
     },
-    [queryClient],
+    [resetClientCaches],
   );
 
   const register = useCallback(async (name: string, email: string, password: string) => {
@@ -117,12 +156,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await api.logout();
-    } catch {
-      // ignore network errors on logout
+    const currentAccessToken = tokenStore.get();
+    await clearClientState();
+    if (currentAccessToken) {
+      void api.logout({ accessToken: currentAccessToken, timeoutMs: 4_000 }).catch(() => {});
     }
-    clearClientState();
   }, [clearClientState]);
 
   const value = useMemo(

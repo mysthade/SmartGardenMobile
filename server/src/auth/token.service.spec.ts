@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import jwt from 'jsonwebtoken';
 import { TokenService } from './token.service';
 
 describe('TokenService', () => {
@@ -29,7 +30,19 @@ describe('TokenService', () => {
     expect(payload.sid).toBe('22222222-2222-2222-2222-222222222222');
   });
 
-  it('rejects invalid tokens', async () => {
+  it('rejects invalid tokens and tokens with wrong issuer/audience', async () => {
     await expect(service.verifyAccessToken('not-a-jwt')).rejects.toThrow();
+
+    const forgedIssuer = jwt.sign(
+      { email: 'user@example.com', sid: '22222222-2222-2222-2222-222222222222' },
+      'test-access-token-secret-change-me-32chars!!',
+      {
+        subject: '11111111-1111-1111-1111-111111111111',
+        issuer: 'wrong-issuer',
+        audience: 'smart-garden-clients',
+        algorithm: 'HS256',
+      },
+    );
+    await expect(service.verifyAccessToken(forgedIssuer)).rejects.toThrow();
   });
 });

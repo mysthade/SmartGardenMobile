@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { TaskDto } from '@smart-garden/types';
 import {
   Alert,
   FlatList,
@@ -30,6 +31,10 @@ import {
 
 type FilterType = 'all' | 'pending' | 'completed';
 
+function isTaskDone(task: Pick<TaskDto, 'completedAt' | 'status'>): boolean {
+  return Boolean(task.completedAt) || task.status === 'DONE';
+}
+
 export default function TasksScreen() {
   const { theme } = useTheme();
   const { t, locale } = useI18n();
@@ -44,25 +49,30 @@ export default function TasksScreen() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: (taskId: string) =>
-      api.updateTask(taskId, { completedAt: new Date().toISOString() }),
-    onMutate: async (taskId: string) => {
+    mutationFn: ({ taskId, nextDone }: { taskId: string; nextDone: boolean }) =>
+      api.updateTask(taskId, { status: nextDone ? 'DONE' : 'TODO' }),
+    onMutate: async ({ taskId, nextDone }) => {
       await queryClient.cancelQueries({ queryKey: ['tasks', 'list'] });
       const previousTasks = queryClient.getQueryData(['tasks', 'list']);
+      const nowIso = new Date().toISOString();
       queryClient.setQueryData(['tasks', 'list'], (old: typeof tasksQuery.data) => {
         if (!old || !old.data) return old;
         return {
           ...old,
           data: old.data.map((task) =>
             task.id === taskId
-              ? { ...task, completedAt: new Date().toISOString() }
-              : task
+              ? {
+                  ...task,
+                  status: nextDone ? ('DONE' as const) : ('TODO' as const),
+                  completedAt: nextDone ? nowIso : null,
+                }
+              : task,
           ),
         };
       });
       return { previousTasks };
     },
-    onError: (err, _taskId, context) => {
+    onError: (err, _vars, context) => {
       if (context?.previousTasks) {
         queryClient.setQueryData(['tasks', 'list'], context.previousTasks);
       }
@@ -74,26 +84,108 @@ export default function TasksScreen() {
     },
   });
 
-  const allTasks = tasksQuery.data?.data ?? [];
-  const filteredTasks = allTasks.filter((task) => {
-    if (filter === 'pending') return !task.completedAt;
-    if (filter === 'completed') return Boolean(task.completedAt);
-    return true;
-  });
+  const allTasks = useMemo(() => tasksQuery.data?.data ?? [], [tasksQuery.data?.data]);
+  const { pendingCount, completedCount } = useMemo(() => {
+    let completed = 0;
+    for (const item of allTasks) {
+      if (isTaskDone(item)) completed += 1;
+    }
+    return {
+      pendingCount: allTasks.length - completed,
+      completedCount: completed,
+    };
+  }, [allTasks]);
 
-  const getTaskIcon = (type?: string) => {
-    const t = type?.toLowerCase() ?? '';
-    if (t.includes('полив') || t.includes('water')) {
-      return <Droplets size={18} color="#2980B9" />;
-    }
-    if (t.includes('обріз') || t.includes('prun')) {
-      return <Scissors size={18} color="#8E44AD" />;
-    }
-    if (t.includes('збір') || t.includes('harvest')) {
-      return <Wheat size={18} color="#D35400" />;
-    }
-    return <ClipboardList size={18} color={theme.ac} />;
-  };
+  const filteredTasks = useMemo(
+    () =>
+      allTasks.filter((task) => {
+        const done = isTaskDone(task);
+        if (filter === 'pending') return !done;
+        if (filter === 'completed') return done;
+        return true;
+      }),
+    [allTasks, filter],
+  );
+
+  const getTaskIcon = useCallback(
+    (type?: string) => {
+      const normalized = type?.toLowerCase() ?? '';
+      if (normalized.includes('полив') || normalized.includes('water')) {
+        return <Droplets size={18} color="#2980B9" />;
+      }
+      if (normalized.includes('обріз') || normalized.includes('prun')) {
+        return <Scissors size={18} color="#8E44AD" />;
+      }
+      if (normalized.includes('збір') || normalized.includes('harvest')) {
+        return <Wheat size={18} color="#D35400" />;
+      }
+      return <ClipboardList size={18} color={theme.ac} />;
+    },
+    [theme.ac],
+  );
+
+  const keyExtractor = useCallback((item: TaskDto) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: TaskDto }) => {
+      const isDone = isTaskDone(item);
+      return (
+        <Pressable
+          style={[
+            styles.taskCard,
+            {
+              backgroundColor: theme.pn,
+              borderColor: theme.bd,
+              opacity: isDone ? 0.65 : 1,
+            },
+          ]}
+          onPress={() => {
+            completeMutation.mutate({ taskId: item.id, nextDone: !isDone });
+          }}
+        >
+          <View style={styles.taskLeft}>
+            <View style={styles.checkboxWrap}>
+              {isDone ? (
+                <CheckCircle2 size={24} color={theme.ac} />
+              ) : (
+                <Circle size={24} color={theme.mu} />
+              )}
+            </View>
+            <View style={styles.taskTextWrap}>
+              <Text
+                style={[
+                  styles.taskTitle,
+                  {
+                    color: theme.tx,
+                    textDecorationLine: isDone ? 'line-through' : 'none',
+                  },
+                ]}
+              >
+                {item.title}
+              </Text>
+              {item.description ? (
+                <Text style={[styles.taskDesc, { color: theme.mu }]} numberOfLines={2}>
+                  {item.description}
+                </Text>
+              ) : null}
+              {item.dueAt ? (
+                <View style={styles.dateRow}>
+                  <Calendar size={12} color={theme.mu} />
+                  <Text style={[styles.dateText, { color: theme.mu }]}>
+                    {new Date(item.dueAt).toLocaleDateString(locale)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+          <View style={[styles.iconTag, { backgroundColor: theme.mutedSurface }]}>
+            {getTaskIcon(item.title)}
+          </View>
+        </Pressable>
+      );
+    },
+    [theme, locale, getTaskIcon, completeMutation],
+  );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 16 }]}>
@@ -111,7 +203,7 @@ export default function TasksScreen() {
       <View style={styles.filterRow}>
         <FilterChip
           label={t('tasks.filterPending')}
-          count={allTasks.filter((tItem) => !tItem.completedAt).length}
+          count={pendingCount}
           active={filter === 'pending'}
           onPress={() => setFilter('pending')}
           theme={theme}
@@ -125,7 +217,7 @@ export default function TasksScreen() {
         />
         <FilterChip
           label={t('tasks.filterCompleted')}
-          count={allTasks.filter((tItem) => tItem.completedAt).length}
+          count={completedCount}
           active={filter === 'completed'}
           onPress={() => setFilter('completed')}
           theme={theme}
@@ -135,9 +227,12 @@ export default function TasksScreen() {
       {/* Task List */}
       <FlatList
         data={filteredTasks}
-        keyExtractor={(item) => item.id}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={true}
+        initialNumToRender={10}
         refreshControl={
           <RefreshControl
             refreshing={tasksQuery.isRefetching}
@@ -168,65 +263,6 @@ export default function TasksScreen() {
             </View>
           )
         }
-        renderItem={({ item }) => {
-          const isDone = Boolean(item.completedAt);
-          return (
-            <Pressable
-              style={[
-                styles.taskCard,
-                {
-                  backgroundColor: theme.pn,
-                  borderColor: theme.bd,
-                  opacity: isDone ? 0.65 : 1,
-                },
-              ]}
-              onPress={() => {
-                if (!isDone) {
-                  completeMutation.mutate(item.id);
-                }
-              }}
-            >
-              <View style={styles.taskLeft}>
-                <View style={styles.checkboxWrap}>
-                  {isDone ? (
-                    <CheckCircle2 size={24} color={theme.ac} />
-                  ) : (
-                    <Circle size={24} color={theme.mu} />
-                  )}
-                </View>
-                <View style={styles.taskTextWrap}>
-                  <Text
-                    style={[
-                      styles.taskTitle,
-                      {
-                        color: theme.tx,
-                        textDecorationLine: isDone ? 'line-through' : 'none',
-                      },
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-                  {item.description ? (
-                    <Text style={[styles.taskDesc, { color: theme.mu }]} numberOfLines={2}>
-                      {item.description}
-                    </Text>
-                  ) : null}
-                  {item.dueAt ? (
-                    <View style={styles.dateRow}>
-                      <Calendar size={12} color={theme.mu} />
-                      <Text style={[styles.dateText, { color: theme.mu }]}>
-                        {new Date(item.dueAt).toLocaleDateString(locale)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-              <View style={[styles.iconTag, { backgroundColor: theme.mutedSurface }]}>
-                {getTaskIcon(item.title)}
-              </View>
-            </Pressable>
-          );
-        }}
       />
     </View>
   );

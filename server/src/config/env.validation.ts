@@ -22,6 +22,12 @@ export const envSchema = z
     REFRESH_TOKEN_SECRET: secretSchema,
     COOKIE_SECRET: secretSchema,
     CSRF_SECRET: secretSchema,
+    STORAGE_SIGNING_SECRET: secretSchema.optional(),
+    AUTO_VERIFY_EMAIL: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .transform((value) => value === true || value === 'true')
+      .default(false),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).optional(),
     ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
     REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(2_592_000),
     EMAIL_VERIFICATION_TTL_SECONDS: z.coerce.number().int().positive().default(86_400),
@@ -61,6 +67,7 @@ export const envSchema = z
         env.REFRESH_TOKEN_SECRET,
         env.COOKIE_SECRET,
         env.CSRF_SECRET,
+        ...(env.STORAGE_SIGNING_SECRET ? [env.STORAGE_SIGNING_SECRET] : []),
         ...(env.S3_ACCESS_KEY ? [env.S3_ACCESS_KEY] : []),
         ...(env.S3_SECRET_KEY ? [env.S3_SECRET_KEY] : []),
       ];
@@ -73,10 +80,25 @@ export const envSchema = z
           break;
         }
       }
+      if (env.AUTO_VERIFY_EMAIL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'AUTO_VERIFY_EMAIL must be false in production',
+          path: ['AUTO_VERIFY_EMAIL'],
+        });
+      }
       if (env.ALLOWED_ORIGINS.includes('*')) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: 'ALLOWED_ORIGINS must not contain wildcard in production',
+          path: ['ALLOWED_ORIGINS'],
+        });
+      }
+      const origins = getAllowedOrigins(env.ALLOWED_ORIGINS);
+      if (origins.some((o) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o))) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'ALLOWED_ORIGINS must not contain localhost or 127.0.0.1 in production',
           path: ['ALLOWED_ORIGINS'],
         });
       }

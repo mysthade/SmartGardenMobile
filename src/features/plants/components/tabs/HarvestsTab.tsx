@@ -82,12 +82,12 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
   const createMutation = useMutation({
     mutationFn: (payload: { quantity: string; unit: HarvestUnit; quality: HarvestQuality; harvestedAt: string; notes?: string | null }) =>
       api.createHarvest(plantId, payload, newIdempotencyKey('harvest')),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['harvests', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
       setIsModalOpen(false);
       resetForm();
+      void queryClient.invalidateQueries({ queryKey: ['harvests', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       setServerError(err instanceof ApiClientError ? err.message : t('plant.harvests.addErr'));
@@ -97,10 +97,10 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
   // Delete Mutation
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteHarvest(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['harvests', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['harvests', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), err instanceof ApiClientError ? err.message : t('plant.harvests.deleteErr'));
@@ -161,7 +161,7 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
           text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
-            void deleteMutation.mutateAsync(harvest.id);
+            deleteMutation.mutate(harvest.id);
           },
         },
       ],

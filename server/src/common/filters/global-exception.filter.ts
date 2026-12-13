@@ -55,7 +55,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       this.logger.error(
         {
           requestId,
-          path: request.url,
+          path: (request.url ?? '').split('?')[0],
           method: request.method,
           err: exception instanceof Error ? exception.message : 'unknown',
         },

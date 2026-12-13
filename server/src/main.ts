@@ -71,6 +71,7 @@ async function bootstrap(): Promise<void> {
   });
 
   // Express behind reverse proxies (rate-limit / audit IP)
+  const trustProxyHops = config.get('TRUST_PROXY_HOPS', { infer: true }) ?? (isProd ? 1 : 0);
   const httpAdapter = app.getHttpAdapter();
   if (typeof httpAdapter.getInstance === 'function') {
     const instance = httpAdapter.getInstance() as {
@@ -78,7 +79,7 @@ async function bootstrap(): Promise<void> {
       disable?: (setting: string) => void;
     };
     instance.disable?.('x-powered-by');
-    instance.set?.('trust proxy', 1);
+    instance.set?.('trust proxy', trustProxyHops);
   }
   app.useGlobalFilters(new GlobalExceptionFilter());
   app.useGlobalInterceptors(new LoggingInterceptor());

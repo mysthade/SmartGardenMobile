@@ -1,23 +1,22 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
   BackHandler,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiClientError } from '@smart-garden/api-client';
 import type { PlantDto } from '@smart-garden/types';
 import { useTheme } from '@/src/theme/theme-context';
 import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
+import { formatApiError } from '@/src/lib/api-errors';
 import { PlantHeader } from '@/src/features/plants/components/PlantHeader';
 import { PlantTabsBar } from '@/src/features/plants/components/PlantTabsBar';
 import { OverviewTab } from '@/src/features/plants/components/tabs/OverviewTab';
@@ -38,9 +37,9 @@ export default function PlantDetailScreen() {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<PlantTabKey>('overview');
-  const [_visitedTabs, setVisitedTabs] = useState<Set<PlantTabKey>>(new Set(['overview']));
   const [isOverviewDirty, setIsOverviewDirty] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const didFocusRef = useRef(false);
 
   // Fetch Plant
   const {
@@ -52,68 +51,62 @@ export default function PlantDetailScreen() {
   } = useQuery({
     queryKey: ['plants', plantId],
     queryFn: () => api.getPlant(plantId),
+    enabled: Boolean(plantId),
     staleTime: 30_000,
   });
 
-  // Refetch on screen focus to keep synced with web changes
+  // Refetch on subsequent screen focuses to keep synced with web changes
   useFocusEffect(
     useCallback(() => {
-      void refetch();
-    }, [refetch]),
+      if (!didFocusRef.current) {
+        didFocusRef.current = true;
+        return;
+      }
+      if (plantId) {
+        void refetch();
+      }
+    }, [plantId, refetch]),
   );
 
-  // Mark tabs visited for lazy query mounting
   const handleSelectTab = useCallback((tab: PlantTabKey) => {
     setActiveTab(tab);
-    setVisitedTabs((prev) => {
-      if (prev.has(tab)) return prev;
-      const next = new Set(prev);
-      next.add(tab);
-      return next;
-    });
   }, []);
 
   // Save Plant Overview Mutation
   const saveMutation = useMutation({
     mutationFn: (values: Partial<PlantDto> & { version: number }) =>
       api.updatePlant(plantId, values),
-    onSuccess: async (updated) => {
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['plants', plantId], updated);
       setServerError(null);
-      await queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
-      await queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['plants', plantId] });
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
       if (updated.zoneId) {
-        await queryClient.invalidateQueries({ queryKey: ['bed-layout', updated.zoneId] });
+        void queryClient.invalidateQueries({ queryKey: ['bed-layout', updated.zoneId] });
       }
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      await queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
       Alert.alert(t('plant.screen.savedTitle'), t('plant.screen.savedMsg'));
     },
     onError: (err) => {
-      if (err instanceof ApiClientError) {
-        setServerError(err.message);
-      } else if (err instanceof Error) {
-        setServerError(err.message);
-      } else {
-        setServerError(t('plant.screen.saveErr'));
-      }
+      setServerError(formatApiError(err, t('plant.screen.saveErr')));
     },
   });
 
   // Delete Plant Mutation
   const deleteMutation = useMutation({
     mutationFn: () => api.deletePlant(plantId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['plants'] });
-      if (plant?.zoneId) {
-        await queryClient.invalidateQueries({ queryKey: ['bed-layout', plant.zoneId] });
-      }
-      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      await queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    onSuccess: () => {
       router.back();
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      if (plant?.zoneId) {
+        void queryClient.invalidateQueries({ queryKey: ['bed-layout', plant.zoneId] });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (err) => {
-      const msg = err instanceof ApiClientError ? err.message : t('plant.screen.deleteErr');
-      Alert.alert(t('common.error'), msg);
+      Alert.alert(t('common.error'), formatApiError(err, t('plant.screen.deleteErr')));
     },
   });
 
@@ -127,7 +120,7 @@ export default function PlantDetailScreen() {
           text: t('common.delete'),
           style: 'destructive',
           onPress: () => {
-            void deleteMutation.mutateAsync();
+            deleteMutation.mutate();
           },
         },
       ],
@@ -226,11 +219,8 @@ export default function PlantDetailScreen() {
         theme={theme}
       />
 
-      {/* 3. Tab Content Area with KeyboardAvoidingView */}
-      <KeyboardAvoidingView
-        style={styles.flex1}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      {/* 3. Tab Content Area with Keyboard handling */}
+      <ModalKeyboardView style={styles.flex1}>
         {activeTab === 'overview' ? (
           <OverviewTab
             plant={plant}
@@ -267,7 +257,7 @@ export default function PlantDetailScreen() {
         {activeTab === 'tasks' ? (
           <PlantTasksTab plantId={plantId} theme={theme} />
         ) : null}
-      </KeyboardAvoidingView>
+      </ModalKeyboardView>
     </View>
   );
 }

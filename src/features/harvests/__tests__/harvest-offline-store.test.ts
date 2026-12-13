@@ -92,4 +92,20 @@ describe('harvestOfflineStore', () => {
     expect(queue[0].errorMessage).toBe('Network unavailable');
     expect(queue[0].retryCount).toBe(1);
   });
+
+  it('clears all queued offline harvests from memory and storage on logout cleanup', async () => {
+    await harvestOfflineStore.addPending({
+      idempotencyKey: 'key-clear-1',
+      plantId: 'plant-1',
+      plantName: 'Перець',
+      quantity: '2',
+      unit: 'KILOGRAM',
+      quality: 'GOOD',
+      harvestedAt: '2026-10-22T10:00:00Z',
+    });
+
+    expect((await harvestOfflineStore.getQueue()).length).toBe(1);
+    await harvestOfflineStore.clear();
+    expect(await harvestOfflineStore.getQueue()).toEqual([]);
+  });
 });

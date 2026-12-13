@@ -4,6 +4,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -68,6 +69,11 @@ function CareModalInner({
             </Pressable>
           </View>
 
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
           <Text style={[styles.fieldLabel, { color: theme.mu }]}>
             {t('gardens.modal.care.typeLabel')}
           </Text>
@@ -119,6 +125,7 @@ function CareModalInner({
               <Text style={styles.submitModalBtnText}>{t('gardens.modal.care.submit')}</Text>
             )}
           </Pressable>
+          </ScrollView>
         </View>
       </View>
       </ModalKeyboardView>
@@ -133,6 +140,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
+    maxHeight: '90%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderWidth: 1,
