@@ -427,10 +427,6 @@ export class AuthService {
     if (input.currentPassword === input.newPassword) {
       throw validationError({ newPassword: ['Новий пароль має відрізнятися від поточного'] });
     }
-    this.passwords.assertPolicy(input.newPassword, {
-      email: user.normalizedEmail,
-      name: user.name,
-    });
 
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
@@ -438,6 +434,11 @@ export class AuthService {
     if (!user) {
       throw notFound('Користувача не знайдено');
     }
+
+    this.passwords.assertPolicy(input.newPassword, {
+      email: user.normalizedEmail,
+      name: user.name,
+    });
 
     const ok = await this.passwords.verify(user.passwordHash, input.currentPassword);
     if (!ok) {

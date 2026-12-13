@@ -1,6 +1,6 @@
 {
   "name": "smartgardenmobile",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "main": "index.ts",
   "dependencies": {
     "@react-native-community/datetimepicker": "^9.2.1",
