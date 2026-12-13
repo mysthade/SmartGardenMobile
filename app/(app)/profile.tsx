@@ -400,8 +400,9 @@ export default function ProfileScreen() {
               onChangeText={setEmailCode}
               placeholder={t('profile.codePlaceholder')}
               placeholderTextColor={theme.mu}
-              keyboardType="number-pad"
-              autoCapitalize="none"
+              keyboardType="default"
+              autoCapitalize="characters"
+              autoCorrect={false}
               style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             />
 

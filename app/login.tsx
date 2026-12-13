@@ -223,7 +223,8 @@ export default function LoginScreen() {
                 onChangeText={setRecoveryCode}
                 placeholder={t('auth.recovery.codePlaceholder')}
                 placeholderTextColor={theme.mu}
-                autoCapitalize="none"
+                autoCapitalize="characters"
+                autoCorrect={false}
                 style={[styles.modalInput, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
               />
 

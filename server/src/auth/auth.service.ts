@@ -17,7 +17,7 @@ import type {
   ResetPasswordInput,
   VerifyEmailInput,
 } from '@smart-garden/validation';
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
 import {
   conflict,
@@ -27,7 +27,14 @@ import {
   validationError,
 } from '../common/errors/http-errors';
 import { toUserPublicDto } from '../common/mappers/user.mapper';
-import { generateOpaqueToken, hashIp, normalizeEmail, sha256 } from '../common/utils/crypto.util';
+import {
+  generateOpaqueToken,
+  generateVerificationCode,
+  hashIp,
+  normalizeEmail,
+  normalizeVerificationCode,
+  sha256,
+} from '../common/utils/crypto.util';
 import type { AppEnv } from '../config/env.validation';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -136,7 +143,7 @@ export class AuthService {
   }
 
   async verifyEmail(input: VerifyEmailInput): Promise<MessageResponse> {
-    const tokenHash = sha256(input.token);
+    const tokenHash = sha256(normalizeVerificationCode(input.token));
     const record = await this.prisma.emailVerificationToken.findFirst({
       where: {
         tokenHash,
@@ -315,7 +322,7 @@ export class AuthService {
     const normalizedEmail = normalizeEmail(input.email);
     const user = await this.prisma.user.findUnique({ where: { normalizedEmail } });
     if (user && !user.deletedAt) {
-      const token = String(randomInt(100000, 1000000));
+      const token = generateVerificationCode();
       await this.prisma.passwordResetToken.create({
         data: {
           userId: user.id,
@@ -338,7 +345,7 @@ export class AuthService {
       windowSeconds: 3600,
     });
     this.passwords.assertPolicy(input.password);
-    const tokenHash = sha256(input.token);
+    const tokenHash = sha256(normalizeVerificationCode(input.token));
     const record = await this.prisma.passwordResetToken.findFirst({
       where: {
         tokenHash,
@@ -522,7 +529,7 @@ export class AuthService {
   }
 
   private async issueEmailVerification(user: User): Promise<void> {
-    const token = String(randomInt(100000, 1000000));
+    const token = generateVerificationCode();
     await this.prisma.emailVerificationToken.create({
       data: {
         userId: user.id,

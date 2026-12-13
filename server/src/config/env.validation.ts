@@ -27,8 +27,10 @@ export const envSchema = z
     EMAIL_VERIFICATION_TTL_SECONDS: z.coerce.number().int().positive().default(86_400),
     PASSWORD_RESET_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
     EMAIL_FROM: z.string().min(3),
-    SMTP_HOST: z.string().min(1),
-    SMTP_PORT: z.coerce.number().int().positive(),
+    BREVO_API_KEY: z.string().optional().default(''),
+    RESEND_API_KEY: z.string().optional().default(''),
+    SMTP_HOST: z.string().optional().default('localhost'),
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_USER: z.string().optional().default(''),
     SMTP_PASSWORD: z.string().optional().default(''),
     SMTP_SECURE: z

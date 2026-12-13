@@ -56,4 +56,15 @@ describe('validateEnv', () => {
     expect(env.API_URL).toBe('https://smart-garden-api.onrender.com');
     expect(env.REDIS_URL).toBe('memory');
   });
+
+  it('accepts BREVO_API_KEY without explicit SMTP_HOST or SMTP_PORT', () => {
+    const { SMTP_HOST: _h, SMTP_PORT: _p, ...withoutSmtp } = baseEnv;
+    const env = validateEnv({
+      ...withoutSmtp,
+      BREVO_API_KEY: 'xkeysib-sample',
+    });
+    expect(env.BREVO_API_KEY).toBe('xkeysib-sample');
+    expect(env.SMTP_HOST).toBe('localhost');
+    expect(env.SMTP_PORT).toBe(587);
+  });
 });

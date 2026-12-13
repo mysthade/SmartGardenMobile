@@ -182,7 +182,7 @@ export default function RegisterScreen() {
           focused={focusedField === 'verifyCode'}
           onFocus={() => setFocusedField('verifyCode')}
           onBlur={() => setFocusedField((f) => (f === 'verifyCode' ? null : f))}
-          autoCapitalize="none"
+          autoCapitalize="characters"
           testID="register-verify-code"
         />
         <SubmitButton
