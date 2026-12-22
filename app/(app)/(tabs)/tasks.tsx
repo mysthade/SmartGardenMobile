@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { TasksListSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
@@ -39,6 +40,7 @@ export default function TasksScreen() {
   const { theme } = useTheme();
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
+  const { isCompact, horizontalPadding, contentContainerStyle } = useResponsiveLayout();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FilterType>('pending');
 
@@ -189,10 +191,13 @@ export default function TasksScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 16 }]}>
+      <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
         <View>
-          <Text style={[styles.title, { color: theme.tx }]}>{t('tasks.title')}</Text>
+          <Text style={[styles.title, { color: theme.tx, fontSize: isCompact ? 21 : 24 }]}>
+            {t('tasks.title')}
+          </Text>
           <Text style={[styles.subtitle, { color: theme.mu }]}>
             {t('tasks.subtitle')}
           </Text>
@@ -200,7 +205,7 @@ export default function TasksScreen() {
       </View>
 
       {/* Filter Tabs */}
-      <View style={styles.filterRow}>
+      <View style={[styles.filterRow, { paddingHorizontal: horizontalPadding, gap: isCompact ? 6 : 8 }]}>
         <FilterChip
           label={t('tasks.filterPending')}
           count={pendingCount}
@@ -229,7 +234,13 @@ export default function TasksScreen() {
         data={filteredTasks}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          {
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: Math.max(40, insets.bottom + 24),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
         initialNumToRender={10}
@@ -264,6 +275,7 @@ export default function TasksScreen() {
           )
         }
       />
+      </View>
     </View>
   );
 }
@@ -306,6 +318,7 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, marginTop: 4 },
   filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 18,
     gap: 8,
     marginBottom: 16,
@@ -327,9 +340,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 10,
   },
-  taskLeft: { flexDirection: 'row', alignItems: 'flex-start', flex: 1, gap: 12 },
-  checkboxWrap: { paddingTop: 2 },
-  taskTextWrap: { flex: 1 },
+  taskLeft: { flexDirection: 'row', alignItems: 'flex-start', flex: 1, minWidth: 0, gap: 12 },
+  checkboxWrap: { paddingTop: 2, flexShrink: 0 },
+  taskTextWrap: { flex: 1, minWidth: 0 },
   taskTitle: { fontSize: 15, fontWeight: '700' },
   taskDesc: { fontSize: 13, marginTop: 4, lineHeight: 18 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
@@ -341,6 +354,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
+    flexShrink: 0,
   },
   emptyCard: {
     padding: 30,

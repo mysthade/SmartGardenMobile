@@ -16,6 +16,7 @@ import {
 } from 'lucide-react-native';
 import type { ZoneType } from '@smart-garden/types';
 import { zoneTypeLabel } from '@/src/lib/zone-labels';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import type { SaveStatus } from '../store';
 
@@ -52,6 +53,7 @@ const STATUS_COLOR: Record<SaveStatus, string> = {
 
 function EditorToolbarInner(props: Props) {
   const { t } = useI18n();
+  const { isCompact } = useResponsiveLayout();
   const { theme } = props;
 
   return (
@@ -77,8 +79,8 @@ function EditorToolbarInner(props: Props) {
             {props.zoneName}
           </Text>
           <View style={styles.subRow}>
-            <View style={[styles.badge, { backgroundColor: theme.bd }]}>
-              <Text maxFontSizeMultiplier={1.3} style={[styles.badgeText, { color: theme.tx }]}>
+            <View style={[styles.badge, { backgroundColor: theme.bd, flexShrink: 1 }]}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.badgeText, { color: theme.tx }]}>
                 {zoneTypeLabel(props.zoneType)}
               </Text>
             </View>
@@ -122,15 +124,17 @@ function EditorToolbarInner(props: Props) {
           ]}
         >
           <Save size={16} color={props.saveStatus === 'dirty' ? '#fff' : theme.tx} />
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={[
-              styles.saveText,
-              { color: props.saveStatus === 'dirty' ? '#fff' : theme.tx },
-            ]}
-          >
-            {props.saveStatus === 'saving' ? '…' : t('zoneEditor.toolbar.saveBtn')}
-          </Text>
+          {!isCompact && (
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={[
+                styles.saveText,
+                { color: props.saveStatus === 'dirty' ? '#fff' : theme.tx },
+              ]}
+            >
+              {props.saveStatus === 'saving' ? '…' : t('zoneEditor.toolbar.saveBtn')}
+            </Text>
+          )}
         </Pressable>
       </View>
 

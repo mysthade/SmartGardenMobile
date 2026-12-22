@@ -1,4 +1,5 @@
 import { useDashboardSummary } from '@/src/hooks/use-dashboard-summary';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -36,6 +37,7 @@ export default function DashboardScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const { isCompact, isTablet, horizontalPadding, cardPadding, contentContainerStyle } = useResponsiveLayout();
   const summary = useDashboardSummary();
 
   const gardens = useQuery({
@@ -70,10 +72,24 @@ export default function DashboardScreen() {
       ? t('dashboard.weatherDefaultAdvice')
       : t('dashboard.weatherOfflineAdvice'));
 
+  const metricCardDynamicStyle = {
+    flexBasis: isTablet ? ('23%' as const) : ('47%' as const),
+    flexGrow: 1,
+    minWidth: isCompact ? 130 : 145,
+    padding: cardPadding,
+  };
+
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: theme.bg }]}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: insets.top + 16,
+          paddingHorizontal: horizontalPadding,
+          paddingBottom: Math.max(40, insets.bottom + 24),
+        },
+      ]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
@@ -86,10 +102,11 @@ export default function DashboardScreen() {
         />
       }
     >
+      <View style={contentContainerStyle}>
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.greeting, { color: theme.tx }]}>
+          <Text style={[styles.greeting, { color: theme.tx, fontSize: isCompact ? 21 : 24 }]}>
             {t('dashboard.greeting', { name: firstName })}
           </Text>
           <Text style={[styles.subtitle, { color: theme.mu }]}>
@@ -105,6 +122,7 @@ export default function DashboardScreen() {
           {
             backgroundColor: theme.name === 'dark' ? '#17281f' : '#eaf6ee',
             borderColor: theme.bd,
+            padding: cardPadding,
           },
         ]}
         onPress={() => router.push('/weather')}
@@ -114,7 +132,7 @@ export default function DashboardScreen() {
         <View style={styles.bannerHeader}>
           <View style={styles.bannerBadge}>
             <Sparkles size={14} color={theme.ac} />
-            <Text style={[styles.badgeText, { color: theme.ac }]}>
+            <Text style={[styles.badgeText, { color: theme.ac }]} numberOfLines={1}>
               {weather
                 ? (weather.location.customLabel || weather.location.name)
                 : t('dashboard.gardenStatus')}
@@ -122,7 +140,7 @@ export default function DashboardScreen() {
           </View>
           <View style={styles.bannerRow}>
             <Sun size={18} color="#E67E22" />
-            <Text style={[styles.weatherText, { color: theme.tx }]}>
+            <Text style={[styles.weatherText, { color: theme.tx }]} numberOfLines={1}>
               {weatherTemp} {weatherCondition}
             </Text>
           </View>
@@ -133,33 +151,72 @@ export default function DashboardScreen() {
       </Pressable>
 
       {/* Quick Action Chips */}
-      <View style={styles.quickActions}>
+      <View style={[styles.quickActions, { gap: isCompact ? 8 : 10 }]}>
         <Pressable
-          style={[styles.actionChip, { backgroundColor: theme.pn, borderColor: theme.bd }]}
+          style={[
+            styles.actionChip,
+            {
+              backgroundColor: theme.pn,
+              borderColor: theme.bd,
+              minWidth: isCompact ? 96 : 100,
+              paddingHorizontal: isCompact ? 8 : 12,
+            },
+          ]}
           onPress={() => router.push('/tasks')}
         >
           <Droplets size={16} color={theme.ac} />
-          <Text style={[styles.actionChipText, { color: theme.tx }]}>
+          <Text
+            style={[styles.actionChipText, { color: theme.tx }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
             {t('dashboard.quickWatering')}
           </Text>
         </Pressable>
 
         <Pressable
-          style={[styles.actionChip, { backgroundColor: theme.pn, borderColor: theme.bd }]}
+          style={[
+            styles.actionChip,
+            {
+              backgroundColor: theme.pn,
+              borderColor: theme.bd,
+              minWidth: isCompact ? 96 : 100,
+              paddingHorizontal: isCompact ? 8 : 12,
+            },
+          ]}
           onPress={() => router.push('/tasks')}
         >
           <Calendar size={16} color={theme.ac} />
-          <Text style={[styles.actionChipText, { color: theme.tx }]}>
+          <Text
+            style={[styles.actionChipText, { color: theme.tx }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
             {t('dashboard.quickTasks')}
           </Text>
         </Pressable>
 
         <Pressable
-          style={[styles.actionChip, { backgroundColor: theme.pn, borderColor: theme.bd }]}
+          style={[
+            styles.actionChip,
+            {
+              backgroundColor: theme.pn,
+              borderColor: theme.bd,
+              minWidth: isCompact ? 96 : 100,
+              paddingHorizontal: isCompact ? 8 : 12,
+            },
+          ]}
           onPress={() => router.push('/gardens')}
         >
           <PlusCircle size={16} color={theme.ac} />
-          <Text style={[styles.actionChipText, { color: theme.tx }]}>
+          <Text
+            style={[styles.actionChipText, { color: theme.tx }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
             {t('dashboard.quickNewPlant')}
           </Text>
         </Pressable>
@@ -178,6 +235,7 @@ export default function DashboardScreen() {
             loading={summaryWaiting}
             icon={<Trees size={20} color={theme.ac} />}
             theme={theme}
+            cardStyle={metricCardDynamicStyle}
             onPress={() => router.push('/gardens')}
           />
           <MetricCard
@@ -186,6 +244,7 @@ export default function DashboardScreen() {
             loading={summaryWaiting}
             icon={<Map size={20} color={theme.ac} />}
             theme={theme}
+            cardStyle={metricCardDynamicStyle}
             onPress={() => router.push('/gardens')}
           />
           <MetricCard
@@ -194,6 +253,7 @@ export default function DashboardScreen() {
             loading={summaryWaiting}
             icon={<Leaf size={20} color={theme.ac} />}
             theme={theme}
+            cardStyle={metricCardDynamicStyle}
             onPress={() => router.push('/gardens')}
           />
           <MetricCard
@@ -202,6 +262,7 @@ export default function DashboardScreen() {
             loading={summaryWaiting}
             icon={<ClipboardList size={20} color={theme.ac} />}
             theme={theme}
+            cardStyle={metricCardDynamicStyle}
             onPress={() => router.push('/tasks')}
           />
         </View>
@@ -241,10 +302,12 @@ export default function DashboardScreen() {
           >
             <View style={styles.gardenCardHeader}>
               <View style={styles.gardenTitleRow}>
-                <Trees size={18} color={theme.ac} />
-                <Text style={[styles.gardenName, { color: theme.tx }]}>{garden.name}</Text>
+                <Trees size={18} color={theme.ac} style={styles.noShrink} />
+                <Text style={[styles.gardenName, { color: theme.tx }]} numberOfLines={1}>
+                  {garden.name}
+                </Text>
               </View>
-              <ArrowRight size={16} color={theme.mu} />
+              <ArrowRight size={16} color={theme.mu} style={styles.noShrink} />
             </View>
             {garden.description ? (
               <Text style={[styles.muted, { color: theme.mu }]} numberOfLines={2}>
@@ -254,6 +317,7 @@ export default function DashboardScreen() {
           </Pressable>
         ))
       )}
+      </View>
     </ScrollView>
   );
 }
@@ -264,6 +328,7 @@ function MetricCard({
   loading,
   icon,
   theme,
+  cardStyle,
   onPress,
 }: {
   label: string;
@@ -271,11 +336,12 @@ function MetricCard({
   loading: boolean;
   icon: React.ReactNode;
   theme: ThemeTokens;
+  cardStyle?: object;
   onPress: () => void;
 }) {
   return (
     <Pressable
-      style={[styles.metricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}
+      style={[styles.metricCard, cardStyle, { backgroundColor: theme.pn, borderColor: theme.bd }]}
       onPress={onPress}
     >
       <View style={styles.metricIconRow}>
@@ -316,45 +382,52 @@ const styles = StyleSheet.create({
   },
   bannerHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 8,
   },
   bannerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    maxWidth: '100%',
     gap: 6,
   },
-  badgeText: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
-  bannerRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  weatherText: { fontSize: 13, fontWeight: '600' },
+  badgeText: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', flexShrink: 1 },
+  bannerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0 },
+  weatherText: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
   bannerAdvice: { fontSize: 14, fontWeight: '500', lineHeight: 20 },
   quickActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 20,
   },
   actionChip: {
     flex: 1,
+    minWidth: 100,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: 1,
   },
-  actionChipText: { fontSize: 12, fontWeight: '600' },
+  actionChipText: { fontSize: 12, fontWeight: '600', flexShrink: 1 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginTop: 10,
     marginBottom: 12,
   },
-  sectionTitle: { fontSize: 17, fontWeight: '700' },
-  seeAll: { fontSize: 13, fontWeight: '600' },
+  sectionTitle: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  seeAll: { fontSize: 13, fontWeight: '600', flexShrink: 0 },
   metricsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -362,7 +435,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   metricCard: {
-    width: '48%',
+    flexBasis: '47%',
+    flexGrow: 1,
+    minWidth: 135,
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
@@ -392,12 +467,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   gardenTitleRow: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  gardenName: { fontSize: 16, fontWeight: '700' },
+  gardenName: { fontSize: 16, fontWeight: '700', flex: 1 },
+  noShrink: { flexShrink: 0 },
   muted: { fontSize: 13, marginTop: 6, lineHeight: 18 },
 });

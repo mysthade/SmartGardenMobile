@@ -15,6 +15,7 @@ import {
   Sun,
 } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import type { SaveStatus } from '../../types';
 import { ViewModeSwitcher } from './ViewModeSwitcher';
@@ -46,6 +47,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
   theme,
 }: PlannerTopBarProps) {
   const { t } = useI18n();
+  const { isCompact } = useResponsiveLayout();
   const viewMode = useGardenPlannerStore((s) => s.viewMode);
   const setViewMode = useGardenPlannerStore((s) => s.setViewMode);
 
@@ -82,6 +84,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={({ pressed }) => [
               styles.iconBtn,
+              isCompact && styles.iconBtnCompact,
               {
                 backgroundColor: theme.bg,
                 borderColor: theme.bd,
@@ -142,6 +145,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               style={({ pressed }) => [
                 styles.iconBtn,
+                isCompact && styles.iconBtnCompact,
                 {
                   backgroundColor: theme.bg,
                   borderColor: theme.bd,
@@ -165,6 +169,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
               hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               style={({ pressed }) => [
                 styles.iconBtn,
+                isCompact && styles.iconBtnCompact,
                 {
                   backgroundColor: theme.bg,
                   borderColor: theme.bd,
@@ -184,6 +189,7 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
             style={({ pressed }) => [
               styles.saveBtn,
+              isCompact && styles.saveBtnCompact,
               {
                 backgroundColor: isDirty ? theme.ac : theme.bg,
                 borderColor: isDirty ? theme.ac : theme.bd,
@@ -200,16 +206,18 @@ export const PlannerTopBar = React.memo(function PlannerTopBar({
             ) : (
               <Save size={16} color={isDirty ? '#fff' : theme.tx} />
             )}
-            <Text
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.2}
-              style={[
-                styles.saveBtnText,
-                { color: isDirty ? '#fff' : theme.tx },
-              ]}
-            >
-              {t('planner.topBar.saveBtn')}
-            </Text>
+            {!isCompact && (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+                style={[
+                  styles.saveBtnText,
+                  { color: isDirty ? '#fff' : theme.tx },
+                ]}
+              >
+                {t('planner.topBar.saveBtn')}
+              </Text>
+            )}
           </Pressable>
         </View>
       </View>
@@ -269,6 +277,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconBtnCompact: {
+    width: 34,
+    height: 34,
+  },
   planSelectorBtn: {
     flex: 1,
     minWidth: 0,
@@ -313,6 +325,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  saveBtnCompact: {
+    height: 34,
+    paddingHorizontal: 10,
   },
   saveBtnText: {
     fontSize: 12,

@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
 import type { ResolvedLocation, WeatherSettings } from '../types';
 
@@ -45,6 +46,7 @@ export const WeatherHeader = memo(function WeatherHeader({
 }: WeatherHeaderProps) {
   const { theme } = useTheme();
   const { t } = useI18n();
+  const { isCompact } = useResponsiveLayout();
 
   // Location source label and icon
   const getSourceBadge = () => {
@@ -121,7 +123,10 @@ export const WeatherHeader = memo(function WeatherHeader({
             </Text>
           </View>
           <Text
-            style={[styles.locationSubtitle, { color: theme.mu }]}
+            style={[
+              styles.locationSubtitle,
+              { color: theme.mu, marginLeft: isCompact ? 0 : 28 },
+            ]}
             numberOfLines={1}
             ellipsizeMode="tail"
             maxFontSizeMultiplier={1.3}
@@ -145,7 +150,7 @@ export const WeatherHeader = memo(function WeatherHeader({
       </View>
 
       {/* Location Source Badge & "Змінити місце" CTA */}
-      <View style={styles.badgeRow}>
+      <View style={[styles.badgeRow, { marginLeft: isCompact ? 0 : 28 }]}>
         {badge && (
           <View style={[styles.sourceBadge, { backgroundColor: badge.bg }]}>
             {badge.icon}
@@ -175,7 +180,7 @@ export const WeatherHeader = memo(function WeatherHeader({
 
       {/* Different Timezone Alert */}
       {isDifferentTimezone && timezoneName && (
-        <View style={styles.tzNoticeRow}>
+        <View style={[styles.tzNoticeRow, { marginLeft: isCompact ? 0 : 28 }]}>
           <Text style={[styles.tzNoticeText, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
             {t('weather.header.timezoneNotice', { tz: timezoneName })}
           </Text>
@@ -241,6 +246,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   offlineText: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -248,10 +255,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
   },
   titleArea: {
     flex: 1,
-    marginRight: 10,
+    minWidth: 0,
   },
   locationRow: {
     flexDirection: 'row',
@@ -262,6 +270,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     flex: 1,
+    minWidth: 0,
   },
   locationSubtitle: {
     fontSize: 13,
@@ -272,6 +281,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   iconButton: {
     width: 44,
@@ -283,8 +293,10 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginTop: 10,
     marginLeft: 28,
   },
@@ -296,11 +308,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     flexShrink: 1,
-    marginRight: 8,
   },
   sourceBadgeText: {
     fontSize: 11,
     fontWeight: '700',
+    flexShrink: 1,
   },
   changeLocationButton: {
     paddingHorizontal: 12,
@@ -310,6 +322,7 @@ const styles = StyleSheet.create({
     minHeight: 34,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   changeLocationText: {
     fontSize: 12,

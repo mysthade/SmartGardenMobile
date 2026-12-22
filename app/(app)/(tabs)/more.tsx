@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LanguageSegmentControl } from '@/src/components/LanguageSwitcher';
 import { useAuth } from '@/src/features/auth/auth-context';
 import { useSyncedLanguage } from '@/src/hooks/use-synced-language';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { resolveAssetUrl } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import {
@@ -27,6 +28,7 @@ export default function MoreMenuScreen() {
   const { theme, toggleTheme } = useTheme();
   const { language, changeLanguage, t } = useSyncedLanguage();
   const insets = useSafeAreaInsets();
+  const { isCompact, horizontalPadding, narrowContainerStyle } = useResponsiveLayout();
 
   const handleLogout = () => {
     Alert.alert(t('more.logout'), t('more.logoutConfirmMsg'), [
@@ -46,13 +48,23 @@ export default function MoreMenuScreen() {
   return (
     <ScrollView
       style={[styles.screen, { backgroundColor: theme.bg }]}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: insets.top + 16,
+          paddingHorizontal: horizontalPadding,
+          paddingBottom: Math.max(40, insets.bottom + 24),
+        },
+      ]}
       showsVerticalScrollIndicator={false}
     >
+      <View style={narrowContainerStyle}>
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={[styles.title, { color: theme.tx }]}>{t('more.title')}</Text>
+          <Text style={[styles.title, { color: theme.tx, fontSize: isCompact ? 21 : 24 }]}>
+            {t('more.title')}
+          </Text>
           <Text style={[styles.subtitle, { color: theme.mu }]}>
             {t('more.subtitle')}
           </Text>
@@ -81,12 +93,14 @@ export default function MoreMenuScreen() {
           )}
         </View>
         <View style={styles.userInfo}>
-          <Text style={[styles.userName, { color: theme.tx }]}>
+          <Text style={[styles.userName, { color: theme.tx }]} numberOfLines={1}>
             {user?.name || t('more.defaultUser')}
           </Text>
-          <Text style={[styles.userEmail, { color: theme.mu }]}>{user?.email || ''}</Text>
+          <Text style={[styles.userEmail, { color: theme.mu }]} numberOfLines={1}>
+            {user?.email || ''}
+          </Text>
         </View>
-        <ChevronRight size={18} color={theme.mu} />
+        <ChevronRight size={18} color={theme.mu} style={styles.noShrink} />
       </Pressable>
 
       {/* Section: Звітність та аналітика */}
@@ -184,6 +198,7 @@ export default function MoreMenuScreen() {
         <LogOut size={18} color="#C0392B" />
         <Text style={styles.logoutText}>{t('more.logout')}</Text>
       </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -205,10 +220,12 @@ function MenuItem({
     <Pressable style={styles.menuItem} onPress={onPress}>
       <View style={styles.menuItemIcon}>{icon}</View>
       <View style={styles.menuItemContent}>
-        <Text style={[styles.menuItemTitle, { color: theme.tx }]}>{title}</Text>
+        <Text style={[styles.menuItemTitle, { color: theme.tx }]} numberOfLines={1}>
+          {title}
+        </Text>
         <Text style={[styles.menuItemSubtitle, { color: theme.mu }]}>{subtitle}</Text>
       </View>
-      <ChevronRight size={18} color={theme.mu} />
+      <ChevronRight size={18} color={theme.mu} style={styles.noShrink} />
     </Pressable>
   );
 }
@@ -235,9 +252,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  userInfo: { flex: 1 },
+  userInfo: { flex: 1, minWidth: 0 },
   userName: { fontSize: 17, fontWeight: '700' },
   userEmail: { fontSize: 13, marginTop: 2 },
+  noShrink: { flexShrink: 0 },
   sectionTitle: { fontSize: 12, fontWeight: '700', marginBottom: 8, marginTop: 12, letterSpacing: 0.5 },
   menuBlock: {
     borderRadius: 18,
@@ -260,8 +278,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  menuItemIcon: { width: 28, alignItems: 'center' },
-  menuItemContent: { flex: 1 },
+  menuItemIcon: { width: 28, alignItems: 'center', flexShrink: 0 },
+  menuItemContent: { flex: 1, minWidth: 0 },
   menuItemTitle: { fontSize: 15, fontWeight: '700' },
   menuItemSubtitle: { fontSize: 12, marginTop: 2 },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 56 },

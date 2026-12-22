@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import type { HarvestMonthlyPoint } from '../lib/harvest-calculations';
 
@@ -15,6 +16,7 @@ type ChartMetric = 'mass' | 'pieces' | 'liters';
 
 function HarvestChartsSvgInner({ monthlyData, theme, year }: HarvestChartsSvgProps) {
   const { t } = useI18n();
+  const { width, horizontalPadding } = useResponsiveLayout();
   const [metric, setMetric] = useState<ChartMetric>('mass');
 
   const unitLabel =
@@ -29,7 +31,7 @@ function HarvestChartsSvgInner({ monthlyData, theme, year }: HarvestChartsSvgPro
   const maxVal = Math.ceil(rawMax * 1.15);
 
   const chartHeight = 180;
-  const chartWidth = 320;
+  const chartWidth = Math.max(260, Math.min(640, width - horizontalPadding * 2 - 32));
   const paddingLeft = 36;
   const paddingRight = 16;
   const paddingTop = 24;
@@ -64,7 +66,7 @@ function HarvestChartsSvgInner({ monthlyData, theme, year }: HarvestChartsSvgPro
     <View style={[styles.card, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
       {/* Metric Selector Tabs */}
       <View style={styles.headerRow}>
-        <View>
+        <View style={{ flex: 1, minWidth: 140 }}>
           <Text style={[styles.title, { color: theme.tx }]}>
             {t('harvests.charts.title', { year })}
           </Text>
@@ -231,6 +233,10 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   headerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 14,
     gap: 10,
   },
@@ -245,6 +251,7 @@ const styles = StyleSheet.create({
   segmentWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    flexShrink: 0,
     gap: 6,
   },
   segmentBtn: {

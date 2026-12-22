@@ -16,6 +16,7 @@ import {
   Sprout,
 } from 'lucide-react-native';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
 import type { WeatherData, WeatherSettings } from '../types';
 import { getWeatherCodeInfo } from '../lib/weather-codes';
@@ -33,6 +34,7 @@ interface CurrentWeatherCardProps {
 export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, settings }: CurrentWeatherCardProps) {
   const { theme } = useTheme();
   const { t, language } = useI18n();
+  const { isCompact } = useResponsiveLayout();
   void language;
   const current = weather.current;
   const today = weather.daily[0];
@@ -41,7 +43,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
 
   // Render matching lucide icon
   const renderWeatherIcon = () => {
-    const size = 64;
+    const size = isCompact ? 50 : 64;
     const color = codeInfo.color;
     switch (codeInfo.iconName) {
       case 'sun':
@@ -83,16 +85,22 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
         {
           backgroundColor: theme.name === 'dark' ? '#142219' : '#eaf6ee',
           borderColor: theme.bd,
+          padding: isCompact ? 14 : 20,
         },
       ]}
     >
       {/* Top Main Section */}
       <View style={styles.topRow}>
         <View style={styles.tempCol}>
-          <Text style={[styles.locationLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
+          <Text style={[styles.locationLabel, { color: theme.mu }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {weather.location.name}
           </Text>
-          <Text style={[styles.temp, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
+          <Text
+            style={[styles.temp, { color: theme.tx, fontSize: isCompact ? 36 : 44 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.3}
+          >
             {currentTemp}
           </Text>
           <Text style={[styles.condition, { color: theme.ac }]} maxFontSizeMultiplier={1.3}>
@@ -103,7 +111,9 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
           </Text>
         </View>
 
-        <View style={styles.iconWrap}>{renderWeatherIcon()}</View>
+        <View style={[styles.iconWrap, isCompact && { width: 62, height: 62 }]}>
+          {renderWeatherIcon()}
+        </View>
       </View>
 
       {/* Primary Stats Divider & Row */}
@@ -111,30 +121,48 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
           <Droplets size={16} color="#2980B9" />
-          <Text style={[styles.statValue, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
+          <Text
+            style={[styles.statValue, { color: theme.tx }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            maxFontSizeMultiplier={1.3}
+          >
             {current.relativeHumidity}%
           </Text>
-          <Text style={[styles.statLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
+          <Text style={[styles.statLabel, { color: theme.mu }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {t('weather.current.humidity')}
           </Text>
         </View>
 
         <View style={styles.statItem}>
           <Wind size={16} color="#16A085" />
-          <Text style={[styles.statValue, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
+          <Text
+            style={[styles.statValue, { color: theme.tx }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            maxFontSizeMultiplier={1.3}
+          >
             {formatWindSpeed(current.windSpeed, settings.windUnit)}
           </Text>
-          <Text style={[styles.statLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
+          <Text style={[styles.statLabel, { color: theme.mu }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {t('weather.current.wind')}
           </Text>
         </View>
 
         <View style={styles.statItem}>
           <Thermometer size={16} color="#C0392B" />
-          <Text style={[styles.statValue, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
+          <Text
+            style={[styles.statValue, { color: theme.tx }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            maxFontSizeMultiplier={1.3}
+          >
             {minTemp}…{maxTemp}
           </Text>
-          <Text style={[styles.statLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
+          <Text style={[styles.statLabel, { color: theme.mu }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {t('weather.current.minMax')}
           </Text>
         </View>
@@ -217,10 +245,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 16,
   },
   tempCol: {
     flex: 1,
+    minWidth: 0,
   },
   locationLabel: {
     fontSize: 13,
@@ -245,6 +275,7 @@ const styles = StyleSheet.create({
     height: 80,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   divider: {
     height: 1,
@@ -253,11 +284,13 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 6,
   },
   statItem: {
     alignItems: 'center',
     gap: 4,
     flex: 1,
+    minWidth: 0,
   },
   statValue: {
     fontSize: 15,
@@ -268,8 +301,10 @@ const styles = StyleSheet.create({
   },
   secondaryStatsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,

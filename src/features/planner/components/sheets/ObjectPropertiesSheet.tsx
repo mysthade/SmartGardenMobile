@@ -821,7 +821,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
   },
   sheet: {
-    maxHeight: '84%',
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    maxHeight: '88%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: 'hidden',

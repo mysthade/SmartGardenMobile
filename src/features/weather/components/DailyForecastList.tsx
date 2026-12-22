@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'lucide-react-native';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
 import type { DailyForecastItem, WeatherSettings } from '../types';
 import { getWeatherCodeInfo } from '../lib/weather-codes';
@@ -15,6 +16,7 @@ interface DailyForecastListProps {
 export const DailyForecastList = memo(function DailyForecastList({ daily, settings }: DailyForecastListProps) {
   const { theme } = useTheme();
   const { t } = useI18n();
+  const { isCompact } = useResponsiveLayout();
 
   if (!daily || daily.length === 0) return null;
 
@@ -45,6 +47,7 @@ export const DailyForecastList = memo(function DailyForecastList({ daily, settin
               {
                 backgroundColor: theme.pn,
                 borderColor: theme.bd,
+                paddingHorizontal: isCompact ? 12 : 16,
               },
             ]}
           >
@@ -68,17 +71,17 @@ export const DailyForecastList = memo(function DailyForecastList({ daily, settin
 
             <View style={styles.rainCol}>
               {hasRain ? (
-                <Text style={styles.forecastRain} maxFontSizeMultiplier={1.3}>
+                <Text style={styles.forecastRain} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   💧 {rainLabel}
                 </Text>
               ) : (
-                <Text style={[styles.forecastNoRain, { color: theme.mu }]} maxFontSizeMultiplier={1.3}>
+                <Text style={[styles.forecastNoRain, { color: theme.mu }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {t('weather.daily.noRain')}
                 </Text>
               )}
             </View>
 
-            <Text style={[styles.forecastTemp, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.forecastTemp, { color: theme.tx }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {maxTemp} / {minTemp}
             </Text>
           </View>
@@ -106,6 +109,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 14,
@@ -113,7 +117,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   dayCol: {
-    width: 95,
+    flex: 1.2,
+    minWidth: 68,
   },
   forecastDay: {
     fontSize: 15,
@@ -127,9 +132,13 @@ const styles = StyleSheet.create({
   },
   forecastIcon: {
     fontSize: 22,
+    width: 28,
+    textAlign: 'center',
+    flexShrink: 0,
   },
   rainCol: {
-    width: 85,
+    flex: 1,
+    minWidth: 58,
     alignItems: 'flex-start',
   },
   forecastRain: {
@@ -143,5 +152,8 @@ const styles = StyleSheet.create({
   forecastTemp: {
     fontSize: 14,
     fontWeight: '700',
+    minWidth: 64,
+    textAlign: 'right',
+    flexShrink: 0,
   },
 });

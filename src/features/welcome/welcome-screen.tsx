@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthBackground, PrimaryButton } from '@/src/components/auth/auth-chrome';
 import { BackButton, ThemeToggleButton } from '@/src/components/auth/icon-buttons';
 import { LanguageTogglePill } from '@/src/components/LanguageSwitcher';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { ThemeTokens } from '@/src/theme/tokens';
@@ -15,7 +16,8 @@ export default function WelcomeScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight, isCompact, isWide } = useResponsiveLayout();
+  const wideCardStyle = isWide ? { width: '100%' as const, maxWidth: 560, alignSelf: 'center' as const } : undefined;
 
   const heroWidth = Math.min(windowWidth * 0.82, 340);
   const heroHeight = (heroWidth * 190) / 300;
@@ -37,7 +39,7 @@ export default function WelcomeScreen() {
         showsVerticalScrollIndicator={false}
         bounces={false}
       >
-        <View style={s.topZone}>
+        <View style={[s.topZone, wideCardStyle]}>
           <View style={styles.topRow}>
             <View style={styles.spacer} />
             <View style={styles.topActions}>
@@ -61,6 +63,7 @@ export default function WelcomeScreen() {
         <View
           style={[
             s.sheet,
+            wideCardStyle,
             {
               backgroundColor: theme.pn,
               borderColor: theme.bd,
@@ -69,7 +72,7 @@ export default function WelcomeScreen() {
             },
           ]}
         >
-          <Text style={[s.title, { color: theme.tx }]}>
+          <Text style={[s.title, { color: theme.tx, fontSize: isCompact ? 24 : 28, lineHeight: isCompact ? 30 : 34 }]}>
             {t('welcome.titleLine1')}{'\n'}
             <Text style={{ color: theme.ac2 }}>{t('welcome.titleAccent')}</Text>
           </Text>
@@ -79,7 +82,7 @@ export default function WelcomeScreen() {
 
           <View style={s.features}>
             {features.map((f) => (
-              <View key={f.label} style={[s.feature, { backgroundColor: theme.ac3 }]}>
+              <View key={f.label} style={[s.feature, { backgroundColor: theme.ac3, minWidth: isCompact ? 88 : 96 }]}>
                 <Text style={s.featureIcon}>{f.icon}</Text>
                 <Text style={[s.featureLabel, { color: theme.tx }]}>{f.label}</Text>
               </View>

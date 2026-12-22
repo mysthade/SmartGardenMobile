@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { ArrowUpDown, Box, Minus, Search, ShieldCheck } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { getUnitShortLabel } from '../lib/harvest-defaults';
 import type { CropStockBalance } from '../types';
@@ -23,6 +24,7 @@ type SortMode = 'QUANTITY' | 'DATE' | 'NAME';
 
 function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
   const { t, locale } = useI18n();
+  const { isCompact, horizontalPadding } = useResponsiveLayout();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('QUANTITY');
 
@@ -52,7 +54,12 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
   return (
     <View style={styles.container}>
       {/* Search and Sort Toolbar */}
-      <View style={styles.toolbar}>
+      <View
+        style={[
+          styles.toolbar,
+          { paddingHorizontal: horizontalPadding, flexWrap: isCompact ? 'wrap' : 'nowrap' },
+        ]}
+      >
         <View style={[styles.searchBox, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <Search size={16} color={theme.mu} />
           <TextInput
@@ -88,7 +95,7 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
       </View>
 
       {/* Info notice badge */}
-      <View style={[styles.noticeBadge, { backgroundColor: theme.name === 'dark' ? '#17251c' : '#eaf6ee', borderColor: theme.bd }]}>
+      <View style={[styles.noticeBadge, { backgroundColor: theme.name === 'dark' ? '#17251c' : '#eaf6ee', borderColor: theme.bd, marginHorizontal: horizontalPadding }]}>
         <ShieldCheck size={16} color={theme.ac} />
         <Text style={[styles.noticeText, { color: theme.tx }]}>
           {t('harvests.stock.notice')}
@@ -99,7 +106,7 @@ function StockTabInner({ stockBalances, theme, onOpenUsage }: StockTabProps) {
       <FlatList
         data={filteredBalances}
         keyExtractor={(item) => `${item.plantName}_${item.unit}`}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingHorizontal: horizontalPadding }]}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
@@ -235,6 +242,7 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     flex: 1,
+    minWidth: 160,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -245,12 +253,14 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
     paddingVertical: 0,
   },
   sortBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 6,
     paddingHorizontal: 12,
     borderRadius: 12,
@@ -290,10 +300,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 12,
   },
   cardHeaderLeft: {
     flex: 1,
+    minWidth: 0,
   },
   cropName: {
     fontSize: 16,
@@ -306,6 +318,7 @@ const styles = StyleSheet.create({
   quickUseBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
     paddingVertical: 8,
     paddingHorizontal: 12,

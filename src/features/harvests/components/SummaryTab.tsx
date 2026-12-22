@@ -17,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import type { HarvestDto, PlantDto, ZoneDto } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import {
   buildMonthlySeries,
@@ -45,6 +46,7 @@ function SummaryTabInner({
   onFilterByCrop,
 }: SummaryTabProps) {
   const { t, language } = useI18n();
+  const { isCompact, horizontalPadding } = useResponsiveLayout();
   const availableYears = useMemo(() => getAvailableHarvestYears(harvests), [harvests]);
   const [selectedYear, setSelectedYear] = useState<number>(
     availableYears[0] ?? new Date().getFullYear(),
@@ -73,7 +75,11 @@ function SummaryTabInner({
       : 0;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingHorizontal: horizontalPadding }]}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Year Chips */}
       <View style={styles.yearChipsRow}>
         {availableYears.map((yr) => {
@@ -107,16 +113,20 @@ function SummaryTabInner({
       </View>
 
       {/* Main Metric Cards Grid */}
-      <View style={styles.metricsGrid}>
+      <View style={[styles.metricsGrid, isCompact && styles.metricsGridWrap]}>
         {/* Mass Card */}
-        <View style={[styles.metricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+        <View style={[styles.metricCard, isCompact && styles.metricCardWrap, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.metricCardHeader}>
             <Scale size={18} color="#D35400" />
-            <Text style={[styles.metricCardLabel, { color: theme.mu }]}>
+            <Text style={[styles.metricCardLabel, { color: theme.mu }]} numberOfLines={1}>
               {t('harvests.summary.totalMass')}
             </Text>
           </View>
-          <Text style={[styles.metricCardValue, { color: theme.tx }]}>
+          <Text
+            style={[styles.metricCardValue, { color: theme.tx, fontSize: isCompact ? 21 : 26 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {comparison.currentTotalMassKg}{' '}
             <Text style={{ fontSize: 16 }}>{t('harvests.unitShort.KILOGRAM')}</Text>
           </Text>
@@ -131,7 +141,7 @@ function SummaryTabInner({
             <Text
               style={[
                 styles.deltaText,
-                { color: comparison.massDiffKg >= 0 ? '#27AE60' : '#E74C3C' },
+                { color: comparison.massDiffKg >= 0 ? '#27AE60' : '#E74C3C', flexShrink: 1 },
               ]}
             >
               {comparison.massDiffKg >= 0 ? `+${comparison.massDiffKg}` : comparison.massDiffKg}{' '}
@@ -145,26 +155,30 @@ function SummaryTabInner({
         </View>
 
         {/* Yield per m2 Card */}
-        <View style={[styles.metricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+        <View style={[styles.metricCard, isCompact && styles.metricCardWrap, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.metricCardHeader}>
             <TrendingUp size={18} color={theme.ac} />
-            <Text style={[styles.metricCardLabel, { color: theme.mu }]}>
+            <Text style={[styles.metricCardLabel, { color: theme.mu }]} numberOfLines={1}>
               {t('harvests.summary.yield')}
             </Text>
           </View>
-          <Text style={[styles.metricCardValue, { color: theme.tx }]}>
+          <Text
+            style={[styles.metricCardValue, { color: theme.tx, fontSize: isCompact ? 21 : 26 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {gardenYieldKgPerM2}{' '}
             <Text style={{ fontSize: 16 }}>{t('harvests.summary.kgPerM2')}</Text>
           </Text>
-          <Text style={[styles.deltaText, { color: theme.mu }]}>
+          <Text style={[styles.deltaText, { color: theme.mu, flexShrink: 1 }]}>
             {t('harvests.summary.fromArea', { area: totalGardenArea })}
           </Text>
         </View>
       </View>
 
       {/* Secondary Metrics: Pieces & Liters */}
-      <View style={styles.metricsGrid}>
-        <View style={[styles.miniMetricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+      <View style={[styles.metricsGrid, isCompact && styles.metricsGridWrap]}>
+        <View style={[styles.miniMetricCard, isCompact && styles.metricCardWrap, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <Text style={[styles.miniMetricLabel, { color: theme.mu }]}>
             {t('harvests.summary.piecesHarvest')}
           </Text>
@@ -178,7 +192,7 @@ function SummaryTabInner({
           </Text>
         </View>
 
-        <View style={[styles.miniMetricCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+        <View style={[styles.miniMetricCard, isCompact && styles.metricCardWrap, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <Text style={[styles.miniMetricLabel, { color: theme.mu }]}>
             {t('harvests.summary.litersHarvest')}
           </Text>
@@ -198,8 +212,8 @@ function SummaryTabInner({
 
       {/* Best & Worst Zones Callout */}
       {comparison.bestZone ? (
-        <View style={styles.zonesHighlightRow}>
-          <View style={[styles.highlightBox, { backgroundColor: theme.pn, borderColor: '#27AE60' }]}>
+        <View style={[styles.zonesHighlightRow, isCompact && styles.metricsGridWrap]}>
+          <View style={[styles.highlightBox, isCompact && styles.metricCardWrap, { backgroundColor: theme.pn, borderColor: '#27AE60' }]}>
             <View style={styles.highlightHeader}>
               <Award size={16} color="#27AE60" />
               <Text style={[styles.highlightTitle, { color: '#27AE60' }]}>
@@ -216,7 +230,7 @@ function SummaryTabInner({
           </View>
 
           {comparison.worstZone ? (
-            <View style={[styles.highlightBox, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View style={[styles.highlightBox, isCompact && styles.metricCardWrap, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <View style={styles.highlightHeader}>
                 <Layers size={16} color={theme.mu} />
                 <Text style={[styles.highlightTitle, { color: theme.mu }]}>
@@ -251,8 +265,8 @@ function SummaryTabInner({
                 <View style={styles.topCropRank}>
                   <Text style={[styles.rankNumber, { color: theme.ac }]}>#{idx + 1}</Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.topCropName, { color: theme.tx }]}>{c.name}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={[styles.topCropName, { color: theme.tx }]} numberOfLines={1}>{c.name}</Text>
                   <Text style={[styles.topCropSub, { color: theme.mu }]}>
                     {c.massKg
                       ? `${c.massKg} ${t('harvests.unitShort.KILOGRAM')}`
@@ -279,13 +293,13 @@ function SummaryTabInner({
             style={styles.zoneYieldRow}
             onPress={() => onFilterZoneSafe(zy.zoneId, onFilterByZone)}
           >
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.zoneYieldName, { color: theme.tx }]}>{zy.zoneName}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.zoneYieldName, { color: theme.tx }]} numberOfLines={1}>{zy.zoneName}</Text>
               <Text style={[styles.zoneYieldMeta, { color: theme.mu }]}>
                 {t('harvests.summary.zoneMeta', { area: zy.areaM2, count: zy.cropsCount })}
               </Text>
             </View>
-            <View style={{ alignItems: 'flex-end' }}>
+            <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
               <Text style={[styles.zoneYieldVal, { color: theme.ac }]}>
                 {zy.yieldKgPerM2} {t('harvests.summary.kgPerM2')}
               </Text>
@@ -343,12 +357,19 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 12,
   },
+  metricsGridWrap: {
+    flexWrap: 'wrap',
+  },
   metricCard: {
     flex: 1,
+    minWidth: 0,
     padding: 16,
     borderRadius: 18,
     borderWidth: 1,
     gap: 4,
+  },
+  metricCardWrap: {
+    minWidth: '46%',
   },
   metricCardHeader: {
     flexDirection: 'row',
@@ -465,11 +486,13 @@ const styles = StyleSheet.create({
   topCropQty: {
     fontSize: 14,
     fontWeight: '800',
+    flexShrink: 0,
   },
   zoneYieldRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     paddingVertical: 8,
     borderTopWidth: 1,
     borderTopColor: 'rgba(128,128,128,0.1)',

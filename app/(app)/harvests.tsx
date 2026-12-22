@@ -15,6 +15,7 @@ import { isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
 import { formatApiError, isNetworkError, isTransientServerError } from '@/src/lib/api-errors';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
 import { QuickHarvestSheet } from '@/src/features/harvests/components/QuickHarvestSheet';
 import { HarvestDetailsModal } from '@/src/features/harvests/components/HarvestDetailsModal';
@@ -39,6 +40,7 @@ export default function HarvestsScreen() {
   const { theme } = useTheme();
   const { t, language } = useI18n();
   const insets = useSafeAreaInsets();
+  const { isCompact, horizontalPadding, contentMaxWidth, contentContainerStyle } = useResponsiveLayout();
   const queryClient = useQueryClient();
 
   const [activeSegment, setActiveSegment] = useState<HarvestsTabSegment>('harvests');
@@ -336,8 +338,9 @@ export default function HarvestsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 10 }]}>
+      <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Top Bar */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
         <Pressable
           style={[styles.backBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
           onPress={() => router.back()}
@@ -347,7 +350,9 @@ export default function HarvestsScreen() {
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
 
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('harvests.title')}</Text>
+        <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
+          {t('harvests.title')}
+        </Text>
 
         <Pressable
           style={[styles.quickAddTopBtn, { backgroundColor: theme.ac }]}
@@ -356,12 +361,19 @@ export default function HarvestsScreen() {
           accessibilityLabel={t('harvests.quickAddA11y')}
         >
           <Plus size={16} color="#ffffff" />
-          <Text style={styles.quickAddTopBtnText}>{t('harvests.quickAddBtn')}</Text>
+          <Text style={styles.quickAddTopBtnText} numberOfLines={1}>
+            {t('harvests.quickAddBtn')}
+          </Text>
         </Pressable>
       </View>
 
       {/* Segment Switcher: Збори | Запаси | Підсумки */}
-      <View style={[styles.segmentContainer, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+      <View
+        style={[
+          styles.segmentContainer,
+          { backgroundColor: theme.pn, borderColor: theme.bd, marginHorizontal: horizontalPadding },
+        ]}
+      >
         {(
           [
             { key: 'harvests', label: t('harvests.tab.harvests'), icon: Scale },
@@ -376,6 +388,10 @@ export default function HarvestsScreen() {
               key={seg.key}
               style={[
                 styles.segmentItem,
+                {
+                  paddingHorizontal: isCompact ? 4 : 8,
+                  gap: isCompact ? 4 : 6,
+                },
                 isSelected && { backgroundColor: theme.ac },
               ]}
               onPress={() => setActiveSegment(seg.key)}
@@ -383,11 +399,16 @@ export default function HarvestsScreen() {
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={t('harvests.tabA11y', { label: seg.label })}
             >
-              <Icon size={15} color={isSelected ? '#ffffff' : theme.mu} />
+              <Icon size={isCompact ? 14 : 15} color={isSelected ? '#ffffff' : theme.mu} />
               <Text
+                numberOfLines={1}
                 style={[
                   styles.segmentLabel,
-                  { color: isSelected ? '#ffffff' : theme.tx, fontWeight: isSelected ? '700' : '600' },
+                  {
+                    color: isSelected ? '#ffffff' : theme.tx,
+                    fontWeight: isSelected ? '700' : '600',
+                    fontSize: isCompact ? 12 : 13,
+                  },
                 ]}
               >
                 {seg.label}
@@ -474,7 +495,19 @@ export default function HarvestsScreen() {
 
       {/* Undo Toast */}
       {undoToast ? (
-        <View style={[styles.toastContainer, { bottom: insets.bottom + 80, backgroundColor: theme.name === 'dark' ? '#17251c' : '#2C3E50' }]}>
+        <View
+          style={[
+            styles.toastContainer,
+            {
+              bottom: insets.bottom + 80,
+              left: horizontalPadding,
+              right: horizontalPadding,
+              maxWidth: contentMaxWidth,
+              alignSelf: 'center',
+              backgroundColor: theme.name === 'dark' ? '#17251c' : '#2C3E50',
+            },
+          ]}
+        >
           <Text style={styles.toastText} numberOfLines={1}>
             {undoToast.message}
           </Text>
@@ -499,6 +532,7 @@ export default function HarvestsScreen() {
         </View>
       ) : null}
 
+      </View>
       {/* Quick Harvest Bottom Sheet */}
       <QuickHarvestSheet
         open={quickSheetOpen}
@@ -551,6 +585,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 18,
     marginBottom: 12,
   },
@@ -561,14 +596,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   screenTitle: {
+    flex: 1,
+    textAlign: 'center',
     fontSize: 18,
     fontWeight: '800',
   },
   quickAddTopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -589,15 +628,18 @@ const styles = StyleSheet.create({
   },
   segmentItem: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 9,
+    paddingHorizontal: 8,
     borderRadius: 10,
   },
   segmentLabel: {
     fontSize: 13,
+    flexShrink: 1,
   },
   segmentContent: {
     flex: 1,
@@ -631,8 +673,10 @@ const styles = StyleSheet.create({
     left: 18,
     right: 18,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 16,
@@ -648,11 +692,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     flex: 1,
+    minWidth: 120,
   },
   toastActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   toastDetailBtn: {
     paddingVertical: 4,

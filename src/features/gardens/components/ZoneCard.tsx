@@ -70,50 +70,92 @@ function ZoneCardInner({
     <View style={[styles.zoneBlock, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
       {/* Zone Header Bar */}
       <View style={styles.zoneHeaderBar}>
-        <Pressable
-          style={styles.zoneHeaderLeft}
-          onPress={onToggleExpand}
-          onLongPress={onLongPress}
-        >
-          <View
-            style={[
-              styles.zoneIconWrap,
-              { backgroundColor: theme.ac3 ?? (theme.name === 'dark' ? '#17251c' : '#eaf6ee') },
-            ]}
+        <View style={styles.zoneHeaderTop}>
+          <Pressable
+            style={styles.zoneHeaderLeft}
+            onPress={onToggleExpand}
+            onLongPress={onLongPress}
           >
-            <Sprout size={18} color={theme.ac} />
-          </View>
-          <View style={styles.zoneInfo}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <Text style={[styles.zoneName, { color: theme.tx }]}>{zone.name}</Text>
-              {hasHarvestable ? (
-                <View
-                  style={[
-                    styles.harvestableBadge,
-                    { backgroundColor: theme.warnBg ?? (theme.name === 'dark' ? '#332814' : '#fdebd0') },
-                  ]}
-                >
-                  <Text
+            <View
+              style={[
+                styles.zoneIconWrap,
+                { backgroundColor: theme.ac3 ?? (theme.name === 'dark' ? '#17251c' : '#eaf6ee') },
+              ]}
+            >
+              <Sprout size={18} color={theme.ac} />
+            </View>
+            <View style={styles.zoneInfo}>
+              <View style={styles.zoneTitleRow}>
+                <Text style={[styles.zoneName, { color: theme.tx }]} numberOfLines={2}>
+                  {zone.name}
+                </Text>
+                {hasHarvestable ? (
+                  <View
                     style={[
-                      styles.harvestableText,
-                      { color: theme.warnText ?? (theme.name === 'dark' ? '#fcd34d' : '#D35400') },
+                      styles.harvestableBadge,
+                      { backgroundColor: theme.warnBg ?? (theme.name === 'dark' ? '#332814' : '#fdebd0') },
                     ]}
                   >
-                    {t('gardens.zone.harvestable')}
-                  </Text>
-                </View>
-              ) : null}
+                    <Text
+                      style={[
+                        styles.harvestableText,
+                        { color: theme.warnText ?? (theme.name === 'dark' ? '#fcd34d' : '#D35400') },
+                      ]}
+                    >
+                      {t('gardens.zone.harvestable')}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={[styles.zoneMeta, { color: theme.mu }]} numberOfLines={2}>
+                {t('gardens.zone.metaType', { type: getZoneTypeLabel(zone.type) })}
+                {zone.area ? ` • ${zone.area} ${t('units.sqM')}` : ''}
+                {t('gardens.zone.metaPlants', { count: plants.length })}
+              </Text>
             </View>
-            <Text style={[styles.zoneMeta, { color: theme.mu }]}>
-              {t('gardens.zone.metaType', { type: getZoneTypeLabel(zone.type) })}
-              {zone.area ? ` • ${zone.area} ${t('units.sqM')}` : ''}
-              {t('gardens.zone.metaPlants', { count: plants.length })}
-            </Text>
-          </View>
-        </Pressable>
+          </Pressable>
 
-        {/* Actions on Zone */}
-        <View style={styles.zoneActions}>
+          <View style={styles.zoneIconActions}>
+            <Pressable
+              hitSlop={8}
+              style={styles.actionIconBtn}
+              accessibilityLabel={t('gardens.zone.openEditorA11y')}
+              onPress={onOpenEditor}
+            >
+              <Maximize2 size={16} color={theme.ac} />
+            </Pressable>
+
+            <Pressable
+              hitSlop={8}
+              style={styles.deleteZoneBtn}
+              onPress={onDeleteZone}
+            >
+              <Trash2 size={16} color="#C0392B" />
+            </Pressable>
+
+            <Pressable
+              hitSlop={8}
+              style={styles.toggleChevronBtn}
+              onPress={onToggleExpand}
+            >
+              {expanded ? (
+                <ChevronUp size={20} color={theme.mu} />
+              ) : (
+                <ChevronDown size={20} color={theme.mu} />
+              )}
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.zoneActionRow}>
+          <Pressable
+            style={[styles.plantInZoneBtn, { backgroundColor: theme.ac }]}
+            onPress={onAddPlant}
+          >
+            <Plus size={14} color="#fff" />
+            <Text style={styles.plantInZoneText}>{t('gardens.zone.plantBtn')}</Text>
+          </Pressable>
+
           {onQuickHarvestZone && plants.length > 0 ? (
             <Pressable
               style={[styles.harvestInZoneBtn, { backgroundColor: '#D35400' }]}
@@ -125,43 +167,6 @@ function ZoneCardInner({
               <Text style={styles.harvestInZoneText}>{t('gardens.zone.harvestBtn')}</Text>
             </Pressable>
           ) : null}
-
-          <Pressable
-            style={[styles.plantInZoneBtn, { backgroundColor: theme.ac }]}
-            onPress={onAddPlant}
-          >
-            <Plus size={14} color="#fff" />
-            <Text style={styles.plantInZoneText}>{t('gardens.zone.plantBtn')}</Text>
-          </Pressable>
-
-          <Pressable
-            hitSlop={8}
-            style={styles.actionIconBtn}
-            accessibilityLabel={t('gardens.zone.openEditorA11y')}
-            onPress={onOpenEditor}
-          >
-            <Maximize2 size={16} color={theme.ac} />
-          </Pressable>
-
-          <Pressable
-            hitSlop={8}
-            style={styles.deleteZoneBtn}
-            onPress={onDeleteZone}
-          >
-            <Trash2 size={16} color="#C0392B" />
-          </Pressable>
-
-          <Pressable
-            hitSlop={8}
-            style={styles.toggleChevronBtn}
-            onPress={onToggleExpand}
-          >
-            {expanded ? (
-              <ChevronUp size={20} color={theme.mu} />
-            ) : (
-              <ChevronDown size={20} color={theme.mu} />
-            )}
-          </Pressable>
         </View>
       </View>
 
@@ -224,26 +229,32 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   zoneHeaderBar: {
+    padding: 14,
+    gap: 10,
+  },
+  zoneHeaderTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    gap: 12,
+    gap: 10,
   },
   zoneHeaderLeft: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   zoneIconWrap: {
     width: 38,
     height: 38,
+    flexShrink: 0,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  zoneInfo: { flex: 1 },
-  zoneName: { fontSize: 16, fontWeight: '700' },
+  zoneInfo: { flex: 1, minWidth: 0 },
+  zoneTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  zoneName: { fontSize: 16, fontWeight: '700', flexShrink: 1 },
   zoneMeta: { fontSize: 12, marginTop: 2 },
   harvestableBadge: {
     paddingHorizontal: 6,
@@ -254,7 +265,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
-  zoneActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  zoneIconActions: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 },
+  zoneActionRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   harvestInZoneBtn: {
     flexDirection: 'row',
     alignItems: 'center',

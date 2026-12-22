@@ -6,7 +6,6 @@ import {
   Text,
   View,
   Pressable,
-  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react-native';
 
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
 import { api } from '@/src/lib/api';
 import { useWeather } from '@/src/features/weather/hooks/use-weather';
@@ -36,8 +36,8 @@ export default function WeatherScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 600;
+  const { isCompact, isWide, horizontalPadding, contentContainerStyle } = useResponsiveLayout();
+  const isTablet = isWide;
 
   const [locationModalVisible, setLocationModalVisible] = useState(false);
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
@@ -131,7 +131,11 @@ export default function WeatherScreen() {
       style={[styles.screen, { backgroundColor: theme.bg }]}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 40 },
+        {
+          paddingTop: insets.top + 16,
+          paddingHorizontal: horizontalPadding,
+          paddingBottom: Math.max(40, insets.bottom + 24),
+        },
       ]}
       showsVerticalScrollIndicator={false}
       refreshControl={
@@ -142,12 +146,14 @@ export default function WeatherScreen() {
         />
       }
     >
+      <View style={contentContainerStyle}>
       {/* Garden / My Location Mode Switcher (if user has a garden) */}
       {firstGarden && (
         <View style={[styles.modeSwitcherContainer, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <Pressable
             style={[
               styles.modeTab,
+              { paddingHorizontal: isCompact ? 8 : 12 },
               locationMode === 'my_location' && [styles.modeTabActive, { backgroundColor: theme.ac }],
             ]}
             onPress={() => setLocationMode('my_location')}
@@ -160,6 +166,7 @@ export default function WeatherScreen() {
                 styles.modeTabText,
                 { color: locationMode === 'my_location' ? '#ffffff' : theme.tx },
               ]}
+              numberOfLines={1}
               maxFontSizeMultiplier={1.3}
             >
               {t('weather.screen.myLocation')}
@@ -169,6 +176,7 @@ export default function WeatherScreen() {
           <Pressable
             style={[
               styles.modeTab,
+              { paddingHorizontal: isCompact ? 8 : 12 },
               locationMode === 'my_garden' && [styles.modeTabActive, { backgroundColor: theme.ac }],
             ]}
             onPress={() => {
@@ -288,6 +296,7 @@ export default function WeatherScreen() {
         visible={settingsModalVisible}
         onClose={() => setSettingsModalVisible(false)}
       />
+      </View>
     </ScrollView>
   );
 }
@@ -308,11 +317,13 @@ const styles = StyleSheet.create({
   },
   modeTab: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 8,
+    paddingHorizontal: 12,
     borderRadius: 11,
     minHeight: 38,
   },
@@ -325,6 +336,7 @@ const styles = StyleSheet.create({
   modeTabText: {
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 1,
   },
   errorCard: {
     padding: 24,
@@ -348,6 +360,7 @@ const styles = StyleSheet.create({
   },
   errorActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     width: '100%',
   },

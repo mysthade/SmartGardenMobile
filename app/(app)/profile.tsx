@@ -31,6 +31,7 @@ import { LanguageSegmentControl } from '@/src/components/LanguageSwitcher';
 import { useAuth } from '@/src/features/auth/auth-context';
 import { normalizeImageMimeType, readUriAsBlob, uploadBlobWithTimeout } from '@/src/features/plants/lib/photo-upload';
 import { useSyncedLanguage } from '@/src/hooks/use-synced-language';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage } from '@/src/i18n';
 import { api, resolveAssetUrl } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -41,6 +42,7 @@ export default function ProfileScreen() {
   const { theme } = useTheme();
   const { language, changeLanguage, t } = useSyncedLanguage();
   const insets = useSafeAreaInsets();
+  const { horizontalPadding, narrowContainerStyle } = useResponsiveLayout();
 
   const [tab, setTab] = useState<'profile' | 'password'>('profile');
 
@@ -220,11 +222,16 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 12, paddingBottom: Math.max(40, insets.bottom + 24) },
+          {
+            paddingTop: insets.top + 12,
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: Math.max(40, insets.bottom + 24),
+          },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={narrowContainerStyle}>
         {/* Top Bar */}
         <View style={styles.topBar}>
           <Pressable
@@ -233,8 +240,10 @@ export default function ProfileScreen() {
           >
             <ArrowLeft size={18} color={theme.tx} />
           </Pressable>
-          <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('profile.title')}</Text>
-          <View style={{ width: 40 }} />
+          <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
+            {t('profile.title')}
+          </Text>
+          <View style={{ width: 40, flexShrink: 0 }} />
         </View>
 
         {/* Tabs */}
@@ -244,7 +253,7 @@ export default function ProfileScreen() {
             style={[styles.tabBtn, tab === 'profile' && { backgroundColor: theme.ac }]}
           >
             <User size={16} color={tab === 'profile' ? '#fff' : theme.mu} />
-            <Text style={[styles.tabText, { color: tab === 'profile' ? '#fff' : theme.tx }]}>
+            <Text style={[styles.tabText, { color: tab === 'profile' ? '#fff' : theme.tx }]} numberOfLines={1}>
               {t('profile.tabProfile')}
             </Text>
           </Pressable>
@@ -253,7 +262,7 @@ export default function ProfileScreen() {
             style={[styles.tabBtn, tab === 'password' && { backgroundColor: theme.ac }]}
           >
             <KeyRound size={16} color={tab === 'password' ? '#fff' : theme.mu} />
-            <Text style={[styles.tabText, { color: tab === 'password' ? '#fff' : theme.tx }]}>
+            <Text style={[styles.tabText, { color: tab === 'password' ? '#fff' : theme.tx }]} numberOfLines={1}>
               {t('profile.tabPassword')}
             </Text>
           </Pressable>
@@ -442,6 +451,7 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
         )}
+        </View>
       </ScrollView>
     </ModalKeyboardView>
   );
@@ -454,6 +464,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 16,
   },
   backBtn: {
@@ -463,8 +474,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  screenTitle: { fontSize: 19, fontWeight: '700' },
+  screenTitle: { fontSize: 19, fontWeight: '700', flex: 1, textAlign: 'center' },
   tabsWrap: {
     flexDirection: 'row',
     borderRadius: 14,
@@ -475,14 +487,16 @@ const styles = StyleSheet.create({
   },
   tabBtn: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
+    paddingHorizontal: 8,
     borderRadius: 10,
   },
-  tabText: { fontSize: 13, fontWeight: '700' },
+  tabText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
   card: {
     borderRadius: 18,
     borderWidth: 1,
@@ -502,7 +516,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   avatarImg: { width: '100%', height: '100%' },
-  avatarActions: { flexDirection: 'row', gap: 8 },
+  avatarActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   smallBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -533,7 +547,7 @@ const styles = StyleSheet.create({
   langSection: {
     marginBottom: 18,
   },
-  emailText: { fontSize: 13, fontWeight: '500' },
+  emailText: { fontSize: 13, fontWeight: '500', flexShrink: 1 },
   verifiedBadge: {
     flexDirection: 'row',
     alignItems: 'center',

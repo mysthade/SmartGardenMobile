@@ -4,6 +4,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react-native';
 import type { PlantDto } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { getStatusMeta } from '../lib/plant-helpers';
 
 interface PlantHeaderProps {
@@ -22,6 +23,7 @@ function PlantHeaderInner({
   isDeleting,
 }: PlantHeaderProps) {
   const { t } = useI18n();
+  const { isCompact } = useResponsiveLayout();
   const statusMeta = plant ? getStatusMeta(plant.status) : null;
 
   return (
@@ -60,7 +62,12 @@ function PlantHeaderInner({
 
         <View style={styles.rightActions}>
           {statusMeta ? (
-            <View style={[styles.statusBadge, { backgroundColor: statusMeta.badgeBg }]}>
+            <View
+              style={[
+                styles.statusBadge,
+                { backgroundColor: statusMeta.badgeBg, maxWidth: isCompact ? 96 : 130 },
+              ]}
+            >
               <Text
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.3}
@@ -113,6 +120,7 @@ const styles = StyleSheet.create({
   },
   titleWrapper: {
     flex: 1,
+    minWidth: 0,
   },
   titleText: {
     fontSize: 18,
@@ -127,6 +135,7 @@ const styles = StyleSheet.create({
   rightActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 8,
   },
   statusBadge: {

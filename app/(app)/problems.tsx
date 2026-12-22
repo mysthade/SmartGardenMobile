@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { ArrowLeft, CheckCircle2, ShieldAlert } from 'lucide-react-native';
@@ -22,6 +23,7 @@ export default function ProblemsScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const { horizontalPadding, contentContainerStyle } = useResponsiveLayout();
 
   const problemsQuery = useQuery({
     queryKey: ['problems', 'all'],
@@ -80,16 +82,19 @@ export default function ProblemsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 12 }]}>
+      <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Top Bar */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
         <Pressable
           style={[styles.backBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
           onPress={() => router.back()}
         >
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('problems.title')}</Text>
-        <View style={{ width: 40 }} />
+        <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
+          {t('problems.title')}
+        </Text>
+        <View style={{ width: 40, flexShrink: 0 }} />
       </View>
 
       <FlatList
@@ -98,7 +103,7 @@ export default function ProblemsScreen() {
         renderItem={renderItem}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: Math.max(40, insets.bottom + 24) },
+          { paddingHorizontal: horizontalPadding, paddingBottom: Math.max(40, insets.bottom + 24) },
         ]}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
@@ -132,6 +137,7 @@ export default function ProblemsScreen() {
           )
         }
       />
+      </View>
     </View>
   );
 }
@@ -142,6 +148,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 18,
     marginBottom: 16,
   },
@@ -152,8 +159,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  screenTitle: { fontSize: 18, fontWeight: '700' },
+  screenTitle: { fontSize: 18, fontWeight: '700', flex: 1, textAlign: 'center' },
   listContent: { paddingHorizontal: 18, paddingBottom: 40 },
   card: {
     padding: 16,
@@ -165,15 +173,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 6,
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  problemTitle: { fontSize: 15, fontWeight: '700' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
+  problemTitle: { fontSize: 15, fontWeight: '700', flex: 1, minWidth: 0 },
   plantLabel: { fontSize: 12, fontWeight: '600', marginBottom: 2 },
   statusBadge: {
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 8,
+    flexShrink: 0,
   },
   statusText: { fontSize: 11, fontWeight: '700' },
   desc: { fontSize: 13, lineHeight: 18, marginTop: 4 },

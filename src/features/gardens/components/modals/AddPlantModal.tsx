@@ -196,6 +196,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     maxHeight: '90%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -207,9 +210,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 16,
   },
-  modalTitle: { fontSize: 18, fontWeight: '700' },
+  modalTitle: { flex: 1, minWidth: 0, fontSize: 18, fontWeight: '700' },
   fieldLabel: { fontSize: 13, fontWeight: '600', marginBottom: 6, marginTop: 8 },
   input: {
     borderWidth: 1,

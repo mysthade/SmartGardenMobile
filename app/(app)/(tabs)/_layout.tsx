@@ -5,12 +5,22 @@ import { LayoutDashboard, Trees, ClipboardList, CloudSun, Menu } from 'lucide-re
 import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { useDashboardSummary } from '@/src/hooks/use-dashboard-summary';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 
 export default function TabLayout() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const summary = useDashboardSummary();
+  const { width, isCompact, isTablet, isShortViewport } = useResponsiveLayout();
+
+  const iconSize = isCompact ? 20 : 22;
+  const tabBarHeight = isShortViewport
+    ? 54 + Math.max(insets.bottom, 4)
+    : Platform.OS === 'ios'
+      ? 88
+      : 70 + (insets.bottom > 0 ? insets.bottom : 4);
+  const tabBarHorizontalPad = isTablet ? Math.max(24, Math.round((width - 640) / 2)) : 0;
 
   const tasksBadge = summary.data?.tasksTodayCount && summary.data.tasksTodayCount > 0
     ? summary.data.tasksTodayCount
@@ -26,9 +36,10 @@ export default function TabLayout() {
           backgroundColor: theme.pn,
           borderTopColor: theme.bd,
           borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 88 : 70 + (insets.bottom > 0 ? insets.bottom : 4),
-          paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-          paddingTop: 8,
+          height: tabBarHeight,
+          paddingBottom: insets.bottom > 0 ? insets.bottom : isShortViewport ? 4 : 8,
+          paddingTop: isShortViewport ? 4 : 8,
+          paddingHorizontal: tabBarHorizontalPad,
           elevation: 8,
           shadowColor: '#000',
           shadowOffset: { width: 0, height: -2 },
@@ -41,7 +52,7 @@ export default function TabLayout() {
           paddingVertical: 2,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: isCompact ? 10 : 11,
           fontWeight: '600',
           marginTop: 2,
         },
@@ -51,14 +62,14 @@ export default function TabLayout() {
         name="dashboard"
         options={{
           title: t('tabs.dashboard'),
-          tabBarIcon: ({ color }) => <LayoutDashboard size={22} color={color} strokeWidth={2.2} />,
+          tabBarIcon: ({ color }) => <LayoutDashboard size={iconSize} color={color} strokeWidth={2.2} />,
         }}
       />
       <Tabs.Screen
         name="gardens"
         options={{
           title: t('tabs.gardens'),
-          tabBarIcon: ({ color }) => <Trees size={22} color={color} strokeWidth={2.2} />,
+          tabBarIcon: ({ color }) => <Trees size={iconSize} color={color} strokeWidth={2.2} />,
         }}
       />
       <Tabs.Screen
@@ -72,21 +83,21 @@ export default function TabLayout() {
             fontSize: 10,
             fontWeight: '700',
           },
-          tabBarIcon: ({ color }) => <ClipboardList size={22} color={color} strokeWidth={2.2} />,
+          tabBarIcon: ({ color }) => <ClipboardList size={iconSize} color={color} strokeWidth={2.2} />,
         }}
       />
       <Tabs.Screen
         name="weather"
         options={{
           title: t('tabs.weather'),
-          tabBarIcon: ({ color }) => <CloudSun size={22} color={color} strokeWidth={2.2} />,
+          tabBarIcon: ({ color }) => <CloudSun size={iconSize} color={color} strokeWidth={2.2} />,
         }}
       />
       <Tabs.Screen
         name="more"
         options={{
           title: t('tabs.more'),
-          tabBarIcon: ({ color }) => <Menu size={22} color={color} strokeWidth={2.2} />,
+          tabBarIcon: ({ color }) => <Menu size={iconSize} color={color} strokeWidth={2.2} />,
         }}
       />
     </Tabs>

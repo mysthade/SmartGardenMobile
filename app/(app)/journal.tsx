@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { ArrowLeft, Calendar, Camera, Wheat } from 'lucide-react-native';
@@ -22,6 +23,7 @@ export default function JournalScreen() {
   const { theme } = useTheme();
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
+  const { horizontalPadding, contentContainerStyle } = useResponsiveLayout();
 
   const journalQuery = useQuery({
     queryKey: ['journal', 'all'],
@@ -50,7 +52,7 @@ export default function JournalScreen() {
               {new Date(item.observedAt).toLocaleDateString(locale)}
             </Text>
           </View>
-          <Text style={[styles.plantTag, { color: theme.ac }]}>
+          <Text style={[styles.plantTag, { color: theme.ac }]} numberOfLines={1}>
             {item.plantName || t('journal.entryTag')}
           </Text>
         </View>
@@ -65,15 +67,18 @@ export default function JournalScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 12 }]}>
+      <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Top Bar */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
         <Pressable
           style={[styles.backBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
           onPress={() => router.back()}
         >
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('journal.title')}</Text>
+        <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
+          {t('journal.title')}
+        </Text>
         <Pressable
           style={[styles.harvestQuickBtn, { backgroundColor: '#D35400' }]}
           onPress={() => router.push('/harvests' as never)}
@@ -81,7 +86,9 @@ export default function JournalScreen() {
           accessibilityLabel={t('journal.harvestBtnA11y')}
         >
           <Wheat size={14} color="#ffffff" />
-          <Text style={styles.harvestQuickBtnText}>{t('journal.harvestBtn')}</Text>
+          <Text style={styles.harvestQuickBtnText} numberOfLines={1}>
+            {t('journal.harvestBtn')}
+          </Text>
         </Pressable>
       </View>
 
@@ -91,7 +98,7 @@ export default function JournalScreen() {
         renderItem={renderItem}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: Math.max(40, insets.bottom + 24) },
+          { paddingHorizontal: horizontalPadding, paddingBottom: Math.max(40, insets.bottom + 24) },
         ]}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
@@ -125,6 +132,7 @@ export default function JournalScreen() {
           )
         }
       />
+      </View>
     </View>
   );
 }
@@ -135,6 +143,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 18,
     marginBottom: 16,
   },
@@ -145,11 +154,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  screenTitle: { fontSize: 18, fontWeight: '700' },
+  screenTitle: { fontSize: 18, fontWeight: '700', flex: 1, textAlign: 'center' },
   harvestQuickBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 4,
     paddingVertical: 7,
     paddingHorizontal: 12,
@@ -169,13 +180,15 @@ const styles = StyleSheet.create({
   },
   cardHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 8,
   },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   dateText: { fontSize: 13, fontWeight: '500' },
-  plantTag: { fontSize: 13, fontWeight: '600' },
+  plantTag: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
   cardTitle: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
   cardText: { fontSize: 13, lineHeight: 18 },
   emptyCard: {

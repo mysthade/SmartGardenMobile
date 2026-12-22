@@ -113,11 +113,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: 8,
   },
-  plantTitleWrap: { flex: 1 },
+  plantTitleWrap: { flex: 1, minWidth: 0 },
   plantNameText: { fontSize: 15, fontWeight: '700' },
   plantVarietyText: { fontSize: 12, marginTop: 2 },
   statusBadge: {
+    flexShrink: 0,
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 8,
@@ -127,6 +129,8 @@ const styles = StyleSheet.create({
   plantQty: { fontSize: 12 },
   plantButtonsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
     borderTopWidth: 1,
     paddingTop: 8,
     justifyContent: 'space-around',

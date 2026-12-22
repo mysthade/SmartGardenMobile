@@ -23,6 +23,7 @@ import {
   computeTaskCompletionRate,
 } from '@/src/features/analytics/lib/analytics-metrics';
 import { useI18n } from '@/src/i18n';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import { type ThemeTokens } from '@/src/theme/tokens';
@@ -31,6 +32,7 @@ export default function AnalyticsScreen() {
   const { theme } = useTheme();
   const { t, language } = useI18n();
   const insets = useSafeAreaInsets();
+  const { isCompact, isTablet, horizontalPadding, contentContainerStyle } = useResponsiveLayout();
   const [selectedGardenId, setSelectedGardenId] = useState<string | undefined>(undefined);
 
   const gardensQuery = useQuery({
@@ -89,7 +91,11 @@ export default function AnalyticsScreen() {
       style={[styles.screen, { backgroundColor: theme.bg }]}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + 12, paddingBottom: Math.max(40, insets.bottom + 24) },
+        {
+          paddingTop: insets.top + 12,
+          paddingHorizontal: horizontalPadding,
+          paddingBottom: Math.max(40, insets.bottom + 24),
+        },
       ]}
       showsVerticalScrollIndicator={false}
       refreshControl={
@@ -103,6 +109,7 @@ export default function AnalyticsScreen() {
         />
       }
     >
+      <View style={contentContainerStyle}>
       {/* Top Bar */}
       <View style={styles.topBar}>
         <Pressable
@@ -111,8 +118,10 @@ export default function AnalyticsScreen() {
         >
           <ArrowLeft size={18} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('analytics.title')}</Text>
-        <View style={{ width: 40 }} />
+        <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
+          {t('analytics.title')}
+        </Text>
+        <View style={{ width: 40, flexShrink: 0 }} />
       </View>
 
       {/* Garden Filter */}
@@ -184,7 +193,7 @@ export default function AnalyticsScreen() {
               <View style={styles.harvestIconWrap}>
                 <Wheat size={22} color="#D35400" />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[styles.harvestBannerTitle, { color: theme.tx }]}>
                   {t('analytics.harvestYearTitle', {
                     year: currentYear,
@@ -207,12 +216,22 @@ export default function AnalyticsScreen() {
                 </Text>
               </View>
             </View>
-            <ChevronRight size={18} color="#D35400" />
+            <ChevronRight size={18} color="#D35400" style={{ flexShrink: 0 }} />
           </Pressable>
 
           {/* 2x2 Real KPI Grid */}
           <View style={styles.statsGrid}>
-            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.pn,
+                  borderColor: theme.bd,
+                  flexBasis: isTablet ? '23%' : '47%',
+                  minWidth: isCompact ? 130 : 145,
+                },
+              ]}
+            >
               <Sprout size={20} color="#27AE60" />
               <Text style={[styles.statNumber, { color: theme.tx }]}>{data?.plantsCount ?? 0}</Text>
               <Text style={[styles.statLabel, { color: theme.mu }]}>
@@ -220,7 +239,17 @@ export default function AnalyticsScreen() {
               </Text>
             </View>
 
-            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.pn,
+                  borderColor: theme.bd,
+                  flexBasis: isTablet ? '23%' : '47%',
+                  minWidth: isCompact ? 130 : 145,
+                },
+              ]}
+            >
               <CheckCircle2 size={20} color={theme.ac} />
               <Text style={[styles.statNumber, { color: theme.tx }]}>
                 {taskCompletionRate !== null ? `${taskCompletionRate}%` : '—'}
@@ -233,7 +262,17 @@ export default function AnalyticsScreen() {
               </Text>
             </View>
 
-            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.pn,
+                  borderColor: theme.bd,
+                  flexBasis: isTablet ? '23%' : '47%',
+                  minWidth: isCompact ? 130 : 145,
+                },
+              ]}
+            >
               <Droplets size={20} color="#2980B9" />
               <Text style={[styles.statNumber, { color: theme.tx }]}>
                 {data?.careLast30DaysCount ?? 0}
@@ -243,7 +282,17 @@ export default function AnalyticsScreen() {
               </Text>
             </View>
 
-            <View style={[styles.statCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <View
+              style={[
+                styles.statCard,
+                {
+                  backgroundColor: theme.pn,
+                  borderColor: theme.bd,
+                  flexBasis: isTablet ? '23%' : '47%',
+                  minWidth: isCompact ? 130 : 145,
+                },
+              ]}
+            >
               <AlertTriangle
                 size={20}
                 color={(data?.openProblemsCount ?? 0) > 0 ? '#D35400' : '#27AE60'}
@@ -279,7 +328,7 @@ export default function AnalyticsScreen() {
                   return (
                     <View key={point.period} style={styles.chartCol}>
                       <Text style={[styles.chartVal, { color: theme.tx }]}>{point.kg}</Text>
-                      <View style={styles.chartTrack}>
+                      <View style={[styles.chartTrack, isCompact && { width: 16 }]}>
                         <View
                           style={[
                             styles.chartBar,
@@ -372,6 +421,7 @@ export default function AnalyticsScreen() {
           })}
         </>
       )}
+      </View>
     </ScrollView>
   );
 }
@@ -407,6 +457,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 14,
   },
   backBtn: {
@@ -416,8 +467,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
-  screenTitle: { fontSize: 19, fontWeight: '700' },
+  screenTitle: { fontSize: 19, fontWeight: '700', flex: 1, textAlign: 'center' },
   filterRow: {
     gap: 8,
     paddingBottom: 14,
@@ -441,7 +493,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
   },
-  harvestBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  harvestBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
   harvestIconWrap: {
     width: 42,
     height: 42,
@@ -449,6 +501,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(211, 84, 0, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   harvestBannerTitle: { fontSize: 15, fontWeight: '700' },
   harvestBannerSub: { fontSize: 12, marginTop: 2 },
@@ -459,8 +512,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   statCard: {
-    width: '48%',
+    flexBasis: '47%',
     flexGrow: 1,
+    minWidth: 135,
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
@@ -476,8 +530,10 @@ const styles = StyleSheet.create({
   },
   cardHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 14,
   },
   cardTitle: { fontSize: 16, fontWeight: '700', marginBottom: 14 },
@@ -515,8 +571,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     gap: 8,
   },
-  progressLabel: { fontSize: 13, fontWeight: '600', flex: 1 },
-  progressVal: { fontSize: 13, fontWeight: '700' },
+  progressLabel: { fontSize: 13, fontWeight: '600', flex: 1, minWidth: 0 },
+  progressVal: { fontSize: 13, fontWeight: '700', flexShrink: 0 },
   barBg: {
     height: 8,
     borderRadius: 4,

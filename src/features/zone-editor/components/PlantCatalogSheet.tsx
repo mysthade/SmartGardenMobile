@@ -14,6 +14,7 @@ import { Plus, Search, X } from 'lucide-react-native';
 import { api } from '@/src/lib/api';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { CATEGORY_EMOJI, plantCategoryLabel } from '@/src/lib/zone-labels';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { useZoneEditorStore } from '../store';
 
@@ -47,6 +48,8 @@ export function PlantCatalogSheet({
   asSidePanel = false,
 }: Props) {
   const { t } = useI18n();
+  const { width, modalSheetStyle } = useResponsiveLayout();
+  const sidePanelWidth = Math.min(280, Math.max(220, Math.round(width * 0.36)));
   const catalog = useZoneEditorStore((s) => s.catalog);
   const setCatalog = useZoneEditorStore((s) => s.setCatalog);
   const add = useZoneEditorStore((s) => s.addPlantFromType);
@@ -102,7 +105,7 @@ export function PlantCatalogSheet({
   const content = (
     <View
       style={[
-        asSidePanel ? styles.sidePanel : styles.sheet,
+        asSidePanel ? [styles.sidePanel, { width: sidePanelWidth }] : [styles.sheet, modalSheetStyle],
         { backgroundColor: theme.pn, borderColor: theme.bd },
       ]}
     >
@@ -325,7 +328,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   searchInput: { flex: 1, fontSize: 14, padding: 0 },
-  tabs: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 8 },
   tab: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
   tabText: { fontSize: 13, fontWeight: '700' },
   count: { fontSize: 12, marginLeft: 'auto' },
@@ -343,8 +346,8 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 8,
   },
-  icon: { fontSize: 22 },
-  rowInfo: { flex: 1 },
+  icon: { fontSize: 22, flexShrink: 0 },
+  rowInfo: { flex: 1, minWidth: 0 },
   rowName: { fontSize: 14, fontWeight: '700' },
   rowCat: { fontSize: 12, marginTop: 2 },
   addBtn: {
@@ -353,6 +356,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   createBtn: {
     borderWidth: 1,

@@ -18,6 +18,7 @@ import {
   Wheat,
 } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { getQualityLabel, getUnitShortLabel } from '../lib/harvest-defaults';
 import type { HarvestExtendedItem, HarvestFilterType } from '../types';
@@ -46,6 +47,7 @@ function HarvestsListTabInner({
   onRetrySync,
 }: HarvestsListTabProps) {
   const { t, locale } = useI18n();
+  const { horizontalPadding } = useResponsiveLayout();
   const [activeFilter, setActiveFilter] = useState<HarvestFilterType>('ALL');
 
   // Filter items
@@ -126,7 +128,7 @@ function HarvestsListTabInner({
   return (
     <View style={styles.container}>
       {/* Filter Chips */}
-      <View style={styles.filtersRow}>
+      <View style={[styles.filtersRow, { paddingHorizontal: horizontalPadding }]}>
         {(
           [
             { key: 'ALL', label: t('harvests.list.filter.all') },
@@ -173,7 +175,7 @@ function HarvestsListTabInner({
       <FlatList
         data={flatData}
         keyExtractor={(elem, idx) => (elem.type === 'HEADER' ? `hdr_${elem.title}` : `item_${elem.item.id}_${idx}`)}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingHorizontal: horizontalPadding }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.ac} />
@@ -230,7 +232,7 @@ function HarvestsListTabInner({
               })}
             >
               <View style={styles.cardHeader}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={styles.titleRow}>
                     <Text style={[styles.cropName, { color: theme.tx }]}>{h.plantName}</Text>
                     {h.zoneName ? (
@@ -468,6 +470,7 @@ const styles = StyleSheet.create({
   weightTag: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 6,
     paddingVertical: 6,
     paddingHorizontal: 12,
@@ -484,8 +487,10 @@ const styles = StyleSheet.create({
   },
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
@@ -496,6 +501,7 @@ const styles = StyleSheet.create({
   actionsRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 12,
   },
   addDetailsBtn: {

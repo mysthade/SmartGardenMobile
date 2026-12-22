@@ -9,13 +9,13 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Calendar, Check, ChevronDown, Save, X } from 'lucide-react-native';
 import { updatePlantSchema } from '@smart-garden/validation';
 import type { PlantDto, PlantStatus } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, useI18n } from '@/src/i18n';
 import {
   formatDateToYMD,
@@ -44,8 +44,7 @@ function OverviewTabInner({
   onDirtyChange,
 }: OverviewTabProps) {
   const { t } = useI18n();
-  const { width } = useWindowDimensions();
-  const isWide = width >= 600;
+  const { isWide, horizontalPadding, contentContainerStyle } = useResponsiveLayout();
 
   // Form State
   const [name, setName] = useState(plant.name);
@@ -123,10 +122,11 @@ function OverviewTabInner({
     <ScrollView
       contentContainerStyle={[
         styles.container,
-        { backgroundColor: theme.bg },
+        { backgroundColor: theme.bg, paddingHorizontal: horizontalPadding },
       ]}
       keyboardShouldPersistTaps="handled"
     >
+      <View style={contentContainerStyle}>
       {serverError ? (
         <View style={[styles.errorBanner, { backgroundColor: theme.errorBg, borderColor: theme.danger }]}>
           <Text maxFontSizeMultiplier={1.3} style={[styles.errorBannerText, { color: theme.danger }]}>
@@ -138,7 +138,7 @@ function OverviewTabInner({
       <View style={[styles.formCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
         <View style={isWide ? styles.gridTwoCols : styles.gridOneCol}>
           {/* Name Field */}
-          <View style={styles.fieldGroup}>
+          <View style={[styles.fieldGroup, isWide && styles.fieldGroupWide]}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
               {t('plant.overview.nameLabel')} <Text style={{ color: theme.danger }}>*</Text>
             </Text>
@@ -160,7 +160,7 @@ function OverviewTabInner({
           </View>
 
           {/* Variety Field */}
-          <View style={styles.fieldGroup}>
+          <View style={[styles.fieldGroup, isWide && styles.fieldGroupWide]}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
               {t('plant.overview.varietyLabel')}
             </Text>
@@ -177,7 +177,7 @@ function OverviewTabInner({
           </View>
 
           {/* Quantity Field */}
-          <View style={styles.fieldGroup}>
+          <View style={[styles.fieldGroup, isWide && styles.fieldGroupWide]}>
             <Text maxFontSizeMultiplier={1.3} style={[styles.fieldLabel, { color: theme.tx }]}>
               {t('plant.overview.qtyLabel')} <Text style={{ color: theme.danger }}>*</Text>
             </Text>
@@ -384,6 +384,7 @@ function OverviewTabInner({
           </View>
         </Pressable>
       </Modal>
+      </View>
     </ScrollView>
   );
 }
@@ -420,7 +421,10 @@ const styles = StyleSheet.create({
   },
   fieldGroup: {
     flex: 1,
-    minWidth: 260,
+    minWidth: 0,
+  },
+  fieldGroupWide: {
+    minWidth: 220,
   },
   fieldLabel: {
     fontSize: 14,
