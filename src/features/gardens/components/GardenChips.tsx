@@ -14,6 +14,7 @@ type Theme = {
 type GardenChipsProps = {
   gardens: GardenDto[];
   activeGardenId?: string;
+  horizontalPadding?: number;
   theme: Theme;
   onSelectGarden: (id: string) => void;
   onDeleteGarden: (id: string, name: string) => void;
@@ -22,6 +23,7 @@ type GardenChipsProps = {
 function GardenChipsInner({
   gardens,
   activeGardenId,
+  horizontalPadding = 18,
   theme,
   onSelectGarden,
   onDeleteGarden,
@@ -35,7 +37,7 @@ function GardenChipsInner({
         showsHorizontalScrollIndicator={false}
         data={gardens}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.gardensList}
+        contentContainerStyle={[styles.gardensList, { paddingHorizontal: horizontalPadding }]}
         renderItem={({ item }) => {
           const isSelected = item.id === activeGardenId;
           return (
@@ -70,7 +72,7 @@ function GardenChipsInner({
 }
 
 const styles = StyleSheet.create({
-  selectorWrap: { marginBottom: 14 },
+  selectorWrap: { marginBottom: 0 },
   gardensList: { paddingHorizontal: 18, gap: 8 },
   gardenChip: {
     flexDirection: 'row',
