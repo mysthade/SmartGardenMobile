@@ -5,9 +5,11 @@ import {
   computePxPerMeter,
   maxRowsForAxis,
   metersToPixels,
+  parseCoordInput,
   pixelsToMeters,
   placePoint,
   resolveVisibleGridStep,
+  roundCoordM,
   rowStripLengthM,
   screenToWorld,
   shouldSnapToRows,
@@ -308,5 +310,22 @@ describe('resolveVisibleGridStep', () => {
     expect(resolveVisibleGridStep(0, 40)).toBe(0.25);
     expect(resolveVisibleGridStep(0.5, 0)).toBe(0.5);
     expect(resolveVisibleGridStep(Number.NaN, -5)).toBe(0.25);
+  });
+});
+
+describe('roundCoordM / parseCoordInput', () => {
+  it('округлює координати до 0.01 м без похибок float та -0', () => {
+    expect(roundCoordM(1.1 + 0.2)).toBe(1.3);
+    expect(roundCoordM(-0)).toBe(0);
+    expect(roundCoordM(Number.NaN)).toBe(0);
+  });
+
+  it('парсить координати з крапкою та комою, відхиляє некоректні/від’ємні', () => {
+    expect(parseCoordInput('2.35')).toBe(2.35);
+    expect(parseCoordInput(' 1,456 ')).toBe(1.46);
+    expect(parseCoordInput('0')).toBe(0);
+    expect(parseCoordInput('')).toBeNull();
+    expect(parseCoordInput('abc')).toBeNull();
+    expect(parseCoordInput('-0.5')).toBeNull();
   });
 });

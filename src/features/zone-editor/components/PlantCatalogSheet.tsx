@@ -80,6 +80,7 @@ export function PlantCatalogSheet({
       }),
     staleTime: 15 * 60_000,
     gcTime: 60 * 60_000,
+    enabled: open,
   });
 
   const items = useMemo(() => query.data?.data ?? [], [query.data]);

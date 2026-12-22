@@ -245,6 +245,22 @@ describe('commitPlantPosition — крайні верхні та нижні ря
     useZoneEditorStore.getState().commitPlantPosition('p-edge', 1, 4.95);
     expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeGreaterThanOrEqual(4.75);
   });
+
+  it('підтримує точний зсув { snap: false } з кроком 0.05м навіть при увімкненому snapToGrid', () => {
+    const store = useZoneEditorStore.getState();
+    store.commitPlantPosition('p-edge', 1.0, 2.5);
+    expect(useZoneEditorStore.getState().snapToGrid).toBe(true);
+
+    // Зсув на +0.05 м має зберігтися рівно 1.05 м і 2.55 м, а не притягнутися назад до 1.0 / 2.5
+    useZoneEditorStore.getState().commitPlantPosition('p-edge', 1.05, 2.55, { snap: false });
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionX).toBeCloseTo(1.05, 5);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(2.55, 5);
+
+    // Кламп за межами грядки (5×5, радіус 0.2м) лишається активним
+    useZoneEditorStore.getState().commitPlantPosition('p-edge', 99, -5, { snap: false });
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionX).toBeCloseTo(4.8, 5);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(0.2, 5);
+  });
 });
 
 

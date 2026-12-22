@@ -32,7 +32,12 @@ function GridLayerInner({
   originY = 0,
 }: GridLayerProps) {
   const { minorPath, majorPath } = useMemo(() => {
-    const effectiveStepM = resolveVisibleGridStep(gridStepM, pxPerMeter);
+    const effectiveStepM = resolveVisibleGridStep(
+      gridStepM,
+      pxPerMeter,
+      10,
+      Math.max(widthM, heightM),
+    );
     const stepPx = effectiveStepM * pxPerMeter;
     const w = widthM * pxPerMeter;
     const h = heightM * pxPerMeter;

@@ -6,6 +6,10 @@ import { useZoneEditorStore } from '../store';
 
 const AUTOSAVE_DELAY_MS = 1500;
 
+function safeCoord(val: number, fallback: number): string {
+  return String(Number.isFinite(val) ? val : fallback);
+}
+
 export function useZoneAutosave(zoneId: string) {
   const queryClient = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -15,6 +19,10 @@ export function useZoneAutosave(zoneId: string) {
   const mutation = useMutation({
     mutationFn: async () => {
       const state = useZoneEditorStore.getState();
+      const sentRevision = state.editRevision;
+      const defaultX = state.zone.widthM / 2;
+      const defaultY = state.zone.heightM / 2;
+
       const plants = Object.values(state.plants).map((plant) => {
         if (plant.deleted) {
           return { op: 'delete' as const, id: plant.id };
@@ -30,10 +38,10 @@ export function useZoneAutosave(zoneId: string) {
           status: plant.status,
           plantedAt: plant.plantedAt,
           description: plant.description,
-          positionX: String(plant.positionX),
-          positionY: String(plant.positionY),
-          size: String(plant.size),
-          rotation: String(plant.rotation),
+          positionX: safeCoord(plant.positionX, defaultX),
+          positionY: safeCoord(plant.positionY, defaultY),
+          size: safeCoord(plant.size, 0.4),
+          rotation: safeCoord(plant.rotation, 0),
           version: plant.isNew ? undefined : plant.version,
         };
       });
@@ -42,8 +50,8 @@ export function useZoneAutosave(zoneId: string) {
         zoneUpdatedAt: state.zone.updatedAt,
         bed: {
           name: state.zone.name,
-          width: String(state.zone.widthM),
-          height: String(state.zone.heightM),
+          width: safeCoord(state.zone.widthM, 4),
+          height: safeCoord(state.zone.heightM, 2),
         },
         settings: state.settings,
         plants,
@@ -51,7 +59,7 @@ export function useZoneAutosave(zoneId: string) {
 
       const payloadStr = JSON.stringify(payload);
       if (payloadStr === lastSavedPayload.current) {
-        return null;
+        return { res: null, sentRevision };
       }
 
       const res = await api.saveBedLayout(
@@ -60,22 +68,34 @@ export function useZoneAutosave(zoneId: string) {
         newIdempotencyKey('zone-layout'),
       );
       lastSavedPayload.current = payloadStr;
-      return res;
+      return { res, sentRevision };
     },
     onMutate: () => {
       inflight.current = true;
       useZoneEditorStore.getState().setSaveStatus('saving');
     },
-    onSuccess: async (result) => {
-      if (!result) {
-        useZoneEditorStore.getState().setSaveStatus('saved');
+    onSuccess: async ({ res, sentRevision }) => {
+      const store = useZoneEditorStore.getState();
+      if (!res) {
+        if (store.editRevision === sentRevision) {
+          store.setSaveStatus('saved');
+        } else {
+          store.setSaveStatus('dirty');
+        }
         return;
       }
-      queryClient.setQueryData(['bed-layout', zoneId], result.layout);
-      useZoneEditorStore.getState().applyIdMap(result.idMap, result.layout);
-      useZoneEditorStore.getState().setSaveStatus('saved');
+
+      queryClient.setQueryData(['bed-layout', zoneId], res.layout);
+
+      if (store.editRevision === sentRevision) {
+        store.applyIdMap(res.idMap, res.layout);
+        useZoneEditorStore.getState().setSaveStatus('saved');
+      } else {
+        // Під час запиту користувач зробив нові правки — не затираємо їх, лише оновлюємо ID і updatedAt
+        store.mergeSavedLayout(res.idMap, res.layout);
+      }
+
       void Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['bed-layout', zoneId] }),
         queryClient.invalidateQueries({ queryKey: ['plants', 'zone', zoneId] }),
         queryClient.invalidateQueries({ queryKey: ['plants'] }),
         queryClient.invalidateQueries({ queryKey: ['zones'] }),
@@ -105,6 +125,7 @@ export function useZoneAutosave(zoneId: string) {
   }, [mutation]);
 
   const saveStatus = useZoneEditorStore((s) => s.saveStatus);
+  const editRevision = useZoneEditorStore((s) => s.editRevision);
   const isDragging = useZoneEditorStore((s) => s.isDragging);
 
   useEffect(() => {
@@ -122,7 +143,7 @@ export function useZoneAutosave(zoneId: string) {
         clearTimeout(timer.current);
       }
     };
-  }, [saveStatus, isDragging, saveNow]);
+  }, [saveStatus, editRevision, isDragging, saveNow]);
 
   return { saveNow, saving: mutation.isPending };
 }

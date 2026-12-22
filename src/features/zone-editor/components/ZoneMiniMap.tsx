@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { ClipPath, Defs, G, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { computePxPerMeter } from '@/src/features/zone-editor/lib/geometry';
 import { api } from '@/src/lib/api';
@@ -81,6 +81,8 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
     [layout],
   );
 
+  const miniRadius = Math.min(10, drawW * 0.04, drawH * 0.04);
+
   if (availableWidth <= 0) return null;
 
   return (
@@ -101,33 +103,32 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
           <ActivityIndicator size="small" color={theme.mu} />
         </View>
       ) : layout ? (
-        <Svg width={availableWidth} height={slotHeight} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <LinearGradient id={`mm-${zoneId}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={theme.name === 'dark' ? '#2a3a2c' : '#c7a17a'} />
-              <Stop offset="1" stopColor={theme.name === 'dark' ? '#1d2a1f' : '#a97e52'} />
-            </LinearGradient>
-            <ClipPath id={`mm-clip-${zoneId}`}>
-              <Rect
-                x={originX}
-                y={originY}
-                width={drawW}
-                height={drawH}
-                rx={Math.min(10, drawW * 0.04, drawH * 0.04)}
-              />
-            </ClipPath>
-          </Defs>
-          <Rect
-            x={originX}
-            y={originY}
-            width={drawW}
-            height={drawH}
-            rx={Math.min(10, drawW * 0.04, drawH * 0.04)}
-            fill={`url(#mm-${zoneId})`}
-            stroke={theme.bd}
-            strokeWidth={1}
-          />
-          <G clipPath={`url(#mm-clip-${zoneId})`}>
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: originX,
+            top: originY,
+            width: drawW,
+            height: drawH,
+            borderRadius: miniRadius,
+            overflow: 'hidden',
+          }}
+        >
+          <Svg width={drawW} height={drawH} style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id={`mm-${zoneId}`} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={theme.name === 'dark' ? '#2a3a2c' : '#c7a17a'} />
+                <Stop offset="1" stopColor={theme.name === 'dark' ? '#1d2a1f' : '#a97e52'} />
+              </LinearGradient>
+            </Defs>
+            <Rect
+              x={0}
+              y={0}
+              width={drawW}
+              height={drawH}
+              fill={`url(#mm-${zoneId})`}
+            />
             <GridLayer
               widthM={widthM}
               heightM={heightM}
@@ -135,51 +136,77 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
               gridStepM={0.25}
               minorColor={theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
               majorColor={theme.name === 'dark' ? 'rgba(63,174,109,0.35)' : 'rgba(47,143,87,0.35)'}
-              originX={originX}
-              originY={originY}
+              originX={0}
+              originY={0}
             />
-          </G>
-          {plants.map((plant) => {
-            const rawPlantSize = Number(plant.size) || 0.4;
-            const r = Math.max(MIN_MARKER_RADIUS_DP, (rawPlantSize * pxPerMeter) / 2);
-            // Центр маркера клампиться з урахуванням радіуса, щоб не обрізався на краях
-            const cx = Math.min(
-              Math.max(originX + Number(plant.positionX) * pxPerMeter, originX + r),
-              originX + drawW - r,
-            );
-            const cy = Math.min(
-              Math.max(originY + Number(plant.positionY) * pxPerMeter, originY + r),
-              originY + drawH - r,
-            );
-            const active = highlightedId === plant.id;
-            const emoji =
-              CATEGORY_EMOJI[plant.plantType.category] ?? plant.plantType.name.slice(0, 1);
+            <Rect
+              x={0.5}
+              y={0.5}
+              width={Math.max(0, drawW - 1)}
+              height={Math.max(0, drawH - 1)}
+              rx={Math.max(0, miniRadius - 0.5)}
+              fill="none"
+              stroke={theme.bd}
+              strokeWidth={1}
+            />
+            {plants.map((plant) => {
+              const rawPlantSize = Number(plant.size) || 0.4;
+              const r = Math.max(MIN_MARKER_RADIUS_DP, (rawPlantSize * pxPerMeter) / 2);
+              const boundR = Math.min(r, drawW / 2, drawH / 2);
+              // Центр маркера клампиться з урахуванням радіуса, щоб не обрізався на краях
+              const cx = Math.min(
+                Math.max(Number(plant.positionX) * pxPerMeter, boundR),
+                drawW - boundR,
+              );
+              const cy = Math.min(
+                Math.max(Number(plant.positionY) * pxPerMeter, boundR),
+                drawH - boundR,
+              );
+              const active = highlightedId === plant.id;
 
-            return (
-              <Fragment key={plant.id}>
-                {/* Круглий білий маркер з помаранчевою рамкою */}
-                <Rect
-                  x={cx - r}
-                  y={cy - r}
-                  width={r * 2}
-                  height={r * 2}
-                  rx={r}
-                  fill="#ffffff"
-                  stroke={active ? theme.ac : '#e67e22'}
-                  strokeWidth={active ? 2.5 : 1.5}
-                />
-                <SvgText
-                  x={cx}
-                  y={cy + r * 0.38}
-                  fontSize={Math.max(8, r * 1.1)}
-                  textAnchor="middle"
-                >
-                  {emoji}
-                </SvgText>
-              </Fragment>
-            );
-          })}
-        </Svg>
+              if (plants.length > 40 && !active) {
+                return (
+                  <Circle
+                    key={plant.id}
+                    cx={cx}
+                    cy={cy}
+                    r={Math.min(5, boundR)}
+                    fill="#ffffff"
+                    stroke="#e67e22"
+                    strokeWidth={1.2}
+                  />
+                );
+              }
+
+              const emoji =
+                CATEGORY_EMOJI[plant.plantType.category] ?? plant.plantType.name.slice(0, 1);
+
+              return (
+                <Fragment key={plant.id}>
+                  {/* Круглий білий маркер з помаранчевою рамкою */}
+                  <Rect
+                    x={cx - boundR}
+                    y={cy - boundR}
+                    width={boundR * 2}
+                    height={boundR * 2}
+                    rx={boundR}
+                    fill="#ffffff"
+                    stroke={active ? theme.ac : '#e67e22'}
+                    strokeWidth={active ? 2.5 : 1.5}
+                  />
+                  <SvgText
+                    x={cx}
+                    y={cy + boundR * 0.38}
+                    fontSize={Math.max(8, boundR * 1.1)}
+                    textAnchor="middle"
+                  >
+                    {emoji}
+                  </SvgText>
+                </Fragment>
+              );
+            })}
+          </Svg>
+        </View>
       ) : (
         <View style={styles.center}>
           <Pressable onPress={onPress} hitSlop={8}>

@@ -58,6 +58,32 @@ export const MIN_PLANT_SIZE_M = 0.03;
 export const MIN_CANVAS_SCALE = 1;
 /** Максимальний масштаб полотна редактора. */
 export const MAX_CANVAS_SCALE = 4;
+/** Доступні кроки точного зсуву рослини (метри). */
+export const NUDGE_STEPS_M = [0.05, 0.1, 0.25, 0.5] as const;
+
+/** Округлює координату в метрах до 0.01 м (1 см), прибираючи похибку float і -0. */
+export function roundCoordM(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.round(value * 100) / 100 || 0;
+}
+
+/**
+ * Безпечно парсить введену координату (підтримує крапку і кому).
+ * Повертає null для порожніх, невалідних або від'ємних значень.
+ */
+export function parseCoordInput(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (!normalized) {
+    return null;
+  }
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num < 0) {
+    return null;
+  }
+  return roundCoordM(num);
+}
 
 /**
  * Клампить зсув грядки на полотні так, щоб вона не виходила за лінії рамки.
@@ -109,23 +135,37 @@ export function clampCanvasOffset(params: {
   };
 }
 
+/** Максимальна кількість ліній сітки на одну вісь (захист SVG під великі зони). */
+export const MAX_GRID_LINES_PER_AXIS = 80;
+
 /**
  * Адаптивно збільшує крок сітки (×2), якщо при поточному масштабі лінії
- * опиняються ближче ніж minStepPx, щоб уникати сотень субпіксельних ліній.
+ * опиняються ближче ніж minStepPx або їх забагато на вісь (maxAxisM / step > maxLinesPerAxis).
  */
 export function resolveVisibleGridStep(
   gridStepM: number,
   pxPerMeter: number,
   minStepPx = 10,
+  maxAxisM?: number,
+  maxLinesPerAxis: number = MAX_GRID_LINES_PER_AXIS,
 ): number {
   const baseStep = Number.isFinite(gridStepM) && gridStepM > 0 ? gridStepM : 0.25;
   if (!Number.isFinite(pxPerMeter) || pxPerMeter <= 0) {
     return baseStep;
   }
   const threshold = Number.isFinite(minStepPx) && minStepPx > 0 ? minStepPx : 10;
+  const axisCap =
+    typeof maxAxisM === 'number' && Number.isFinite(maxAxisM) && maxAxisM > 0 ? maxAxisM : 0;
+  const maxLines =
+    Number.isFinite(maxLinesPerAxis) && maxLinesPerAxis >= 1
+      ? maxLinesPerAxis
+      : MAX_GRID_LINES_PER_AXIS;
   let step = baseStep;
   let guard = 0;
-  while (step * pxPerMeter < threshold && guard < 12) {
+  while (
+    (step * pxPerMeter < threshold || (axisCap > 0 && axisCap / step > maxLines)) &&
+    guard < 16
+  ) {
     step *= 2;
     guard += 1;
   }

@@ -174,7 +174,10 @@ function ZoneCardInner({
       {expanded ? (
         <View
           style={[styles.plantsContainer, { borderTopColor: theme.bd }]}
-          onLayout={(e) => setContentWidth(e.nativeEvent.layout.width - 24)}
+          onLayout={(e) => {
+            const next = e.nativeEvent.layout.width - 24;
+            setContentWidth((prev) => (Math.abs(prev - next) < 1 ? prev : next));
+          }}
         >
           {contentWidth > 0 ? (
             <ZoneMiniMap

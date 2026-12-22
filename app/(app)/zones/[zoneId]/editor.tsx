@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -46,13 +48,14 @@ export default function ZoneEditorScreen() {
 
   const zone = useZoneEditorStore((s) => s.zone);
   const zoneType = useZoneEditorStore((s) => s.zoneType);
-  const plants = useZoneEditorStore((s) => s.plants);
   const selectedId = useZoneEditorStore((s) => s.selectedId);
+  const selected = useZoneEditorStore((s) => (s.selectedId ? (s.plants[s.selectedId] ?? null) : null));
   const showGrid = useZoneEditorStore((s) => s.showGrid);
   const snapToGrid = useZoneEditorStore((s) => s.snapToGrid);
   const saveStatus = useZoneEditorStore((s) => s.saveStatus);
   const lastError = useZoneEditorStore((s) => s.lastError);
-  const history = useZoneEditorStore((s) => s.history);
+  const canUndo = useZoneEditorStore((s) => s.history.past.length > 0);
+  const canRedo = useZoneEditorStore((s) => s.history.future.length > 0);
 
   const hydrate = useZoneEditorStore((s) => s.hydrate);
   const select = useZoneEditorStore((s) => s.select);
@@ -66,10 +69,6 @@ export default function ZoneEditorScreen() {
   const redo = useZoneEditorStore((s) => s.redo);
 
   const { saveNow } = useZoneAutosave(zoneId);
-
-  const selected = selectedId ? (plants[selectedId] ?? null) : null;
-  const canUndo = history.past.length > 0;
-  const canRedo = history.future.length > 0;
 
   const layoutQuery = useQuery({
     queryKey: ['bed-layout', zoneId],
@@ -95,9 +94,18 @@ export default function ZoneEditorScreen() {
   );
 
   useEffect(() => {
-    if (layoutQuery.data) {
-      hydrate(layoutQuery.data);
+    if (!layoutQuery.data) {
+      return;
     }
+    const cur = useZoneEditorStore.getState();
+    // Не перезаписуємо незбережені локальні зміни фоновим рефетчем
+    if (
+      cur.zoneId === layoutQuery.data.zone.id &&
+      (cur.saveStatus === 'dirty' || cur.saveStatus === 'saving')
+    ) {
+      return;
+    }
+    hydrate(layoutQuery.data);
   }, [layoutQuery.data, hydrate]);
 
   // Відкривати деталі рослини при новому виборі.
@@ -112,7 +120,23 @@ export default function ZoneEditorScreen() {
     prevSelected.current = selectedId;
   }, [selectedId]);
 
-  const goBack = () => {
+  const handleZoomIn = useCallback(() => zoomBy(1.2), [zoomBy]);
+  const handleZoomOut = useCallback(() => zoomBy(1 / 1.2), [zoomBy]);
+  const handleCloseCatalog = useCallback(() => setCatalogOpen(false), []);
+  const handleCreateCustom = useCallback(() => {
+    setCatalogOpen(false);
+    setCreateTypeOpen(true);
+  }, []);
+  const handleCloseDetail = useCallback(() => {
+    setDetailOpen(false);
+    select(null);
+  }, [select]);
+  const centerMeters = useMemo(
+    () => ({ x: zone.widthM / 2, y: zone.heightM / 2 }),
+    [zone.widthM, zone.heightM],
+  );
+
+  const goBack = useCallback(() => {
     if (saveStatus === 'dirty' || saveStatus === 'error') {
       Alert.alert(t('zoneEditor.unsavedTitle'), t('zoneEditor.unsavedMsg'), [
         { text: t('zoneEditor.stay'), style: 'cancel' },
@@ -123,12 +147,19 @@ export default function ZoneEditorScreen() {
             router.back();
           },
         },
-        { text: t('zoneEditor.leaveWithoutSaving'), style: 'destructive', onPress: () => router.back() },
+        {
+          text: t('zoneEditor.leaveWithoutSaving'),
+          style: 'destructive',
+          onPress: () => {
+            useZoneEditorStore.getState().reset();
+            router.back();
+          },
+        },
       ]);
     } else {
       router.back();
     }
-  };
+  }, [saveStatus, t, saveNow, router]);
 
   if (layoutQuery.isLoading) {
     return (
@@ -166,7 +197,8 @@ export default function ZoneEditorScreen() {
   }
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[
         styles.root,
         { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
@@ -184,8 +216,8 @@ export default function ZoneEditorScreen() {
         onBack={goBack}
         onUndo={undo}
         onRedo={redo}
-        onZoomIn={() => zoomBy(1.2)}
-        onZoomOut={() => zoomBy(1 / 1.2)}
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
         onFit={resetView}
         onToggleGrid={toggleGrid}
         onToggleSnap={toggleSnap}
@@ -211,12 +243,9 @@ export default function ZoneEditorScreen() {
           <PlantCatalogSheet
             open={catalogOpen}
             asSidePanel
-            onClose={() => setCatalogOpen(false)}
-            onCreateCustom={() => {
-              setCatalogOpen(false);
-              setCreateTypeOpen(true);
-            }}
-            centerMeters={{ x: zone.widthM / 2, y: zone.heightM / 2 }}
+            onClose={handleCloseCatalog}
+            onCreateCustom={handleCreateCustom}
+            centerMeters={centerMeters}
             theme={theme}
           />
         ) : null}
@@ -224,9 +253,16 @@ export default function ZoneEditorScreen() {
         <View style={styles.canvasArea}>
           <ZoneCanvas theme={theme} />
         </View>
+
+        <PlantDetailSheet
+          plant={detailOpen ? selected : null}
+          asSidePanel={isWide}
+          onClose={handleCloseDetail}
+          theme={theme}
+        />
       </View>
 
-      {!catalogOpen ? (
+      {!catalogOpen && !(detailOpen && Boolean(selected)) ? (
         <Pressable
           accessibilityLabel={t('zoneEditor.openCatalogA11y')}
           onPress={() => setCatalogOpen(true)}
@@ -241,31 +277,19 @@ export default function ZoneEditorScreen() {
         <PlantCatalogSheet
           open={catalogOpen}
           asSidePanel={false}
-          onClose={() => setCatalogOpen(false)}
-          onCreateCustom={() => {
-            setCatalogOpen(false);
-            setCreateTypeOpen(true);
-          }}
-          centerMeters={{ x: zone.widthM / 2, y: zone.heightM / 2 }}
+          onClose={handleCloseCatalog}
+          onCreateCustom={handleCreateCustom}
+          centerMeters={centerMeters}
           theme={theme}
         />
       ) : null}
-
-      <PlantDetailSheet
-        plant={detailOpen ? selected : null}
-        onClose={() => {
-          setDetailOpen(false);
-          select(null);
-        }}
-        theme={theme}
-      />
 
       <CreatePlantTypeModal
         open={createTypeOpen}
         onClose={() => setCreateTypeOpen(false)}
         theme={theme}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

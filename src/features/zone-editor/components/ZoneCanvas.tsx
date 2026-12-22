@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import Svg, { ClipPath, Defs, G, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   clampCanvasOffset,
   computePxPerMeter,
@@ -24,10 +24,6 @@ const MIN_MARKER_RADIUS_DP = 7; // Візуальний мінімум 14 dp
 type CanvasTheme = { bd: string; mu: string; ac: string; name: string; pn?: string };
 
 type BedSvgLayerProps = {
-  stageW: number;
-  stageH: number;
-  originX: number;
-  originY: number;
   zoneW: number;
   zoneH: number;
   bedRadius: number;
@@ -47,10 +43,6 @@ type BedSvgLayerProps = {
 };
 
 const BedSvgLayer = memo(function BedSvgLayer({
-  stageW,
-  stageH,
-  originX,
-  originY,
   zoneW,
   zoneH,
   bedRadius,
@@ -69,62 +61,64 @@ const BedSvgLayer = memo(function BedSvgLayer({
   guideY,
 }: BedSvgLayerProps) {
   return (
-    <Svg width={stageW} height={stageH} style={StyleSheet.absoluteFill}>
+    <Svg width={zoneW} height={zoneH} style={StyleSheet.absoluteFill}>
       <Defs>
         <LinearGradient id="zoneGrad" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={fillColor} />
           <Stop offset="1" stopColor={fillEnd} />
         </LinearGradient>
-        <ClipPath id="zoneClip">
-          <Rect x={originX} y={originY} width={zoneW} height={zoneH} rx={bedRadius} />
-        </ClipPath>
       </Defs>
       <Rect
-        x={originX}
-        y={originY}
+        x={0}
+        y={0}
         width={zoneW}
         height={zoneH}
-        rx={bedRadius}
         fill="url(#zoneGrad)"
+      />
+      {showGrid ? (
+        <GridLayer
+          widthM={widthM}
+          heightM={heightM}
+          pxPerMeter={pxPerMeter}
+          gridStepM={gridStepM}
+          minorColor={minorGrid}
+          majorColor={majorGrid}
+          originX={0}
+          originY={0}
+        />
+      ) : null}
+      {guideX !== null && guideY !== null ? (
+        <>
+          <Line
+            x1={guideX}
+            y1={0}
+            x2={guideX}
+            y2={zoneH}
+            stroke={accentColor}
+            strokeWidth={1}
+            strokeDasharray="5 4"
+          />
+          <Line
+            x1={0}
+            y1={guideY}
+            x2={zoneW}
+            y2={guideY}
+            stroke={accentColor}
+            strokeWidth={1}
+            strokeDasharray="5 4"
+          />
+        </>
+      ) : null}
+      <Rect
+        x={0.75}
+        y={0.75}
+        width={Math.max(0, zoneW - 1.5)}
+        height={Math.max(0, zoneH - 1.5)}
+        rx={Math.max(0, bedRadius - 0.75)}
+        fill="none"
         stroke={borderColor}
         strokeWidth={1.5}
       />
-      <G clipPath="url(#zoneClip)">
-        {showGrid ? (
-          <GridLayer
-            widthM={widthM}
-            heightM={heightM}
-            pxPerMeter={pxPerMeter}
-            gridStepM={gridStepM}
-            minorColor={minorGrid}
-            majorColor={majorGrid}
-            originX={originX}
-            originY={originY}
-          />
-        ) : null}
-        {guideX !== null && guideY !== null ? (
-          <>
-            <Line
-              x1={guideX}
-              y1={originY}
-              x2={guideX}
-              y2={originY + zoneH}
-              stroke={accentColor}
-              strokeWidth={1}
-              strokeDasharray="5 4"
-            />
-            <Line
-              x1={originX}
-              y1={guideY}
-              x2={originX + zoneW}
-              y2={guideY}
-              stroke={accentColor}
-              strokeWidth={1}
-              strokeDasharray="5 4"
-            />
-          </>
-        ) : null}
-      </G>
     </Svg>
   );
 });
@@ -153,7 +147,11 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    setSize({ width, height });
+    setSize((prev) =>
+      Math.abs(prev.width - width) < 0.5 && Math.abs(prev.height - height) < 0.5
+        ? prev
+        : { width, height },
+    );
   }, []);
 
   const safeZoneWidthM = Math.max(0.1, Number(zone.widthM) || 4);
@@ -330,15 +328,15 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
     const radius = Math.max(physRadius, MIN_MARKER_RADIUS_DP);
     const boundR = Math.min(radius, zoneW / 2, zoneH / 2);
     const guideX = Math.min(
-      Math.max(originX + selectedPlant.positionX * pxPerMeter, originX + boundR),
-      originX + zoneW - boundR,
+      Math.max(selectedPlant.positionX * pxPerMeter, boundR),
+      zoneW - boundR,
     );
     const guideY = Math.min(
-      Math.max(originY + selectedPlant.positionY * pxPerMeter, originY + boundR),
-      originY + zoneH - boundR,
+      Math.max(selectedPlant.positionY * pxPerMeter, boundR),
+      zoneH - boundR,
     );
     return { guideX, guideY };
-  }, [selectedId, plantsMap, pxPerMeter, originX, originY, zoneW, zoneH]);
+  }, [selectedId, plantsMap, pxPerMeter, zoneW, zoneH]);
 
   return (
     <GestureDetector gesture={canvasGesture}>
@@ -348,28 +346,37 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
       >
         {size.width > 0 && size.height > 0 ? (
           <Animated.View style={[StyleSheet.absoluteFill, canvasAnimatedStyle]}>
-            <BedSvgLayer
-              stageW={size.width}
-              stageH={size.height}
-              originX={originX}
-              originY={originY}
-              zoneW={zoneW}
-              zoneH={zoneH}
-              bedRadius={bedRadius}
-              widthM={safeZoneWidthM}
-              heightM={safeZoneHeightM}
-              pxPerMeter={pxPerMeter}
-              showGrid={showGrid}
-              gridStepM={gridStepM}
-              fillColor={fillColor}
-              fillEnd={fillEnd}
-              borderColor={theme.bd}
-              minorGrid={minorGrid}
-              majorGrid={majorGrid}
-              accentColor={theme.ac}
-              guideX={selectedGuides.guideX}
-              guideY={selectedGuides.guideY}
-            />
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: originX,
+                top: originY,
+                width: zoneW,
+                height: zoneH,
+                borderRadius: bedRadius,
+                overflow: 'hidden',
+              }}
+            >
+              <BedSvgLayer
+                zoneW={zoneW}
+                zoneH={zoneH}
+                bedRadius={bedRadius}
+                widthM={safeZoneWidthM}
+                heightM={safeZoneHeightM}
+                pxPerMeter={pxPerMeter}
+                showGrid={showGrid}
+                gridStepM={gridStepM}
+                fillColor={fillColor}
+                fillEnd={fillEnd}
+                borderColor={theme.bd}
+                minorGrid={minorGrid}
+                majorGrid={majorGrid}
+                accentColor={theme.ac}
+                guideX={selectedGuides.guideX}
+                guideY={selectedGuides.guideY}
+              />
+            </View>
 
             {plants.map((plant) => {
               const plantSize = Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4;
@@ -399,7 +406,7 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
                   strokeColor={selected ? theme.ac : '#e67e22'}
                   fillColor="#ffffff"
                   inkColor="#1c2418"
-                  showLabel={safeScale >= 0.7}
+                  showLabel={plants.length > 40 && safeScale < 1.5 ? selected : true}
                   labelAbove={labelAbove}
                   minDx={minX - clampedX}
                   maxDx={maxX - clampedX}

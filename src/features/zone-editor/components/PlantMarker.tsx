@@ -177,6 +177,8 @@ function PlantMarkerInner({
   const safeY = Number.isFinite(y) ? y : 0;
   const labelOffset = (wrapSize + diameter) / 2 + 2;
 
+  const useShadow = selected || validRadius >= 12;
+
   return (
     <GestureDetector gesture={composed}>
       <Animated.View
@@ -202,11 +204,15 @@ function PlantMarkerInner({
               backgroundColor: fillColor,
               borderWidth: selected ? Math.max(2.5, validRadius * 0.35) : Math.max(1.8, validRadius * 0.22),
               borderColor: selected ? '#2f8f57' : strokeColor,
-              shadowColor: '#000',
-              shadowOpacity: selected ? 0.25 : 0.12,
-              shadowRadius: selected ? 5 : 2,
-              shadowOffset: { width: 0, height: 1 },
-              elevation: selected ? 4 : 2,
+              ...(useShadow
+                ? {
+                    shadowColor: '#000',
+                    shadowOpacity: selected ? 0.25 : 0.12,
+                    shadowRadius: selected ? 5 : 2,
+                    shadowOffset: { width: 0, height: 1 },
+                    elevation: selected ? 4 : 2,
+                  }
+                : null),
             },
           ]}
         >
