@@ -19,6 +19,7 @@ import { createHarvestSchema } from '@smart-garden/validation';
 import type { HarvestDto, HarvestQuality, HarvestUnit } from '@smart-garden/types';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
@@ -53,6 +54,7 @@ function getQualityMeta(q: HarvestQuality) {
 
 function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
   const { t, language } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -295,8 +297,13 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
       {/* Add Harvest Modal */}
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
         <ModalKeyboardView>
-          <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+          <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.harvests.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>

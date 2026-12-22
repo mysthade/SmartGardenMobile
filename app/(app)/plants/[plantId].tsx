@@ -162,7 +162,12 @@ export default function PlantDetailScreen() {
 
   if (isLoading) {
     return (
-      <View style={[styles.loadingCenter, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+      <View
+        style={[
+          styles.loadingCenter,
+          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+        ]}
+      >
         <ActivityIndicator size="large" color={theme.ac} />
         <Text maxFontSizeMultiplier={1.3} style={[styles.loadingText, { color: theme.mu }]}>
           {t('plant.screen.loading')}
@@ -173,7 +178,12 @@ export default function PlantDetailScreen() {
 
   if (isError || !plant) {
     return (
-      <View style={[styles.errorCenter, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+      <View
+        style={[
+          styles.errorCenter,
+          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+        ]}
+      >
         <Text maxFontSizeMultiplier={1.3} style={[styles.errorTitle, { color: theme.danger }]}>
           {t('plant.screen.loadErrTitle')}
         </Text>

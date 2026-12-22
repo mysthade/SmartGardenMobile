@@ -38,7 +38,7 @@ export function LayersSheet({ visible, onClose, isDark }: LayersSheetProps) {
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
+        <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
           <View style={[styles.header, { borderBottomColor: border }]}>
             <Text style={[styles.title, { color: text }]}>{t('planner.layers.title')}</Text>
             <Pressable

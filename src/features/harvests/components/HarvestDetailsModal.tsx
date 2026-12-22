@@ -18,6 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Camera, Check, Clock, Image as ImageIcon, Trash2, X } from 'lucide-react-native';
 import type { HarvestQuality } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { getHarvestQualityOptions, getUnitShortLabel } from '../lib/harvest-defaults';
 import type { HarvestExtendedItem } from '../types';
@@ -49,6 +50,7 @@ function HarvestDetailsModalInner({
   onDeleteHarvest,
 }: HarvestDetailsModalProps) {
   const { t, locale } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const [quality, setQuality] = useState<HarvestQuality>(harvest?.quality ?? 'GOOD');
   const [notes, setNotes] = useState<string>(harvest?.notes ?? '');
   const [damagedQty, setDamagedQty] = useState<string>(harvest?.damagedQuantity ?? '');
@@ -140,7 +142,7 @@ function HarvestDetailsModalInner({
   return (
     <Modal visible={Boolean(harvest)} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { paddingTop: topPadding }]}>
         <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           {/* Header */}
           <View style={styles.header}>
@@ -303,7 +305,7 @@ function HarvestDetailsModalInner({
           </ScrollView>
 
           {/* Footer */}
-          <View style={[styles.footer, { borderTopColor: theme.bd }]}>
+          <View style={[styles.footer, { borderTopColor: theme.bd, paddingBottom: bottomPadding }]}>
             {onDeleteHarvest ? (
               <Pressable
                 style={[styles.deleteBtn, { borderColor: theme.bd }]}

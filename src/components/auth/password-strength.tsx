@@ -128,12 +128,12 @@ export function PasswordStrengthMeter({
 
 const styles = StyleSheet.create({
   container: {
-    marginTop: 6,
+    marginTop: 4,
   },
   meterRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 4,
     gap: 10,
   },
   barsContainer: {
@@ -147,13 +147,13 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   strengthLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     minWidth: 64,
     textAlign: 'right',
   },
   hintText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
   },
 });

@@ -1,4 +1,4 @@
-import { computeResponsiveLayout } from '../use-responsive';
+import { computeModalBottomPadding, computeResponsiveLayout } from '../use-responsive';
 
 describe('computeResponsiveLayout', () => {
   it('handles compact narrow phone (320x568)', () => {
@@ -68,6 +68,24 @@ describe('computeResponsiveLayout', () => {
     expect(layout.isShortViewport).toBe(false);
     expect(layout.horizontalPadding).toBe(24);
     expect(layout.metricColumns).toBe(4);
+  });
+});
+
+describe('computeModalBottomPadding', () => {
+  it('enforces minimum padding when bottom inset is 0', () => {
+    expect(computeModalBottomPadding(0)).toBe(24);
+  });
+
+  it('adds breathing room above gesture bar (24dp)', () => {
+    expect(computeModalBottomPadding(24)).toBe(40);
+  });
+
+  it('adds breathing room above iOS home indicator (34dp)', () => {
+    expect(computeModalBottomPadding(34)).toBe(50);
+  });
+
+  it('adds breathing room above Android 3-button nav bar (48dp)', () => {
+    expect(computeModalBottomPadding(48)).toBe(64);
   });
 });
 

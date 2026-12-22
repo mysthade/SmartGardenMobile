@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { Check, Minus, Plus, X } from 'lucide-react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { getStockUsageReasons } from '../lib/harvest-usage-store';
 import { getStepperStep, getUnitShortLabel } from '../lib/harvest-defaults';
@@ -41,6 +42,7 @@ function StockUsageModalInner({
   onRecordUsage,
 }: StockUsageModalProps) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const [reason, setReason] = useState<StockUsageReason>('EATEN');
   const [qty, setQty] = useState<number>(1);
   const [notes, setNotes] = useState<string>('');
@@ -90,8 +92,13 @@ function StockUsageModalInner({
   return (
     <Modal visible={Boolean(stockItem)} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.overlay}>
-        <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+        <View style={[styles.overlay, { paddingTop: topPadding }]}>
+        <View
+          style={[
+            styles.sheet,
+            { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+          ]}
+        >
           {/* Header */}
           <View style={styles.header}>
             <View>

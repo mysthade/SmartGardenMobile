@@ -49,7 +49,7 @@ function blobStyle(theme: ThemeTokens, size: number, top: number, left?: number,
 /** Верхній ряд екрана: місце під кнопки. Відступи — від safe-area. */
 export function AuthTopBar({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>{children}</View>;
+  return <View style={[styles.topBar, { paddingTop: insets.top + 4 }]}>{children}</View>;
 }
 
 /**
@@ -70,7 +70,7 @@ export function AuthSheet({ children }: { children: ReactNode }) {
         {
           backgroundColor: theme.pn,
           borderColor: theme.bd,
-          paddingBottom: Math.max(insets.bottom, 24) + 16,
+          paddingBottom: Math.max(insets.bottom, 12) + 8,
           ...(isTablet ? styles.sheetTablet : {}),
           ...sheetShadow(theme),
         },
@@ -142,12 +142,12 @@ const styles = StyleSheet.create({
   },
   sheet: {
     flex: 1,
-    marginTop: 12,
+    marginTop: 6,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 24,
-    paddingTop: 24,
+    paddingHorizontal: 20,
+    paddingTop: 16,
   },
   sheetTablet: {
     width: '100%',
@@ -155,20 +155,20 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   primary: {
-    minHeight: MIN_TAP_HEIGHT,
+    minHeight: 46,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 20,
-    paddingVertical: 14,
+    marginTop: 14,
+    paddingVertical: 12,
   },
   ghost: {
-    minHeight: MIN_TAP_HEIGHT,
+    minHeight: 46,
     borderRadius: 14,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 12,
-    paddingVertical: 14,
+    marginTop: 8,
+    paddingVertical: 12,
   },
 });

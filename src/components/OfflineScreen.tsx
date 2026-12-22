@@ -91,7 +91,7 @@ export function OfflineScreen({
             styles.bottomContainer,
             {
               backgroundColor: theme.bg,
-              paddingBottom: Math.max(insets.bottom, 16),
+              paddingBottom: Math.max(insets.bottom + 12, 20),
             },
           ]}
         >

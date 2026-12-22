@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, StyleSheet, View, type AppStateStatus } from 'react-native';
@@ -12,6 +13,10 @@ import { NetworkProvider, useNetwork } from '@/src/features/network/network-cont
 import { I18nProvider, useI18n } from '@/src/i18n';
 import { ApiClientError, api } from '@/src/lib/api';
 import { ThemeProvider, useTheme } from '@/src/theme/theme-context';
+
+if (Platform.OS !== 'web') {
+  void SplashScreen.preventAutoHideAsync().catch(() => {});
+}
 
 function ThemedStatusBar() {
   const { theme } = useTheme();
@@ -72,6 +77,7 @@ function AppLifecycleBridge() {
 }
 
 function OfflineGate({ children }: { children: ReactNode }) {
+  const { theme } = useTheme();
   const {
     isOffline,
     isChecking,
@@ -81,6 +87,28 @@ function OfflineGate({ children }: { children: ReactNode }) {
     retryConnection,
   } = useNetwork();
   const { status, retryRestoreSession } = useAuth();
+  const splashHiddenRef = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || splashHiddenRef.current) {
+      return;
+    }
+    const hideSplash = () => {
+      if (splashHiddenRef.current) {
+        return;
+      }
+      splashHiddenRef.current = true;
+      void SplashScreen.hideAsync().catch(() => {});
+    };
+
+    if (isInitialized) {
+      hideSplash();
+      return;
+    }
+
+    const fallbackTimer = setTimeout(hideSplash, 1500);
+    return () => clearTimeout(fallbackTimer);
+  }, [isInitialized]);
 
   let overlayContent: ReactNode = null;
   if (!isInitialized) {
@@ -103,7 +131,7 @@ function OfflineGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
       {children}
       {overlayContent ? <View style={[StyleSheet.absoluteFill, styles.overlay]}>{overlayContent}</View> : null}
     </View>

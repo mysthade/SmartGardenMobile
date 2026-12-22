@@ -54,6 +54,83 @@ export const MIN_ROW_SPACING_M = 0.05;
 export const MAX_ROW_COUNT = 200;
 /** Найменший діаметр маркера, що ще вміщується у щільний ряд (метри). */
 export const MIN_PLANT_SIZE_M = 0.03;
+/** Мінімальний масштаб полотна редактора (1 = fit-to-frame). */
+export const MIN_CANVAS_SCALE = 1;
+/** Максимальний масштаб полотна редактора. */
+export const MAX_CANVAS_SCALE = 4;
+
+/**
+ * Клампить зсув грядки на полотні так, щоб вона не виходила за лінії рамки.
+ * - Коли грядка вміщується у внутрішню область (zoneW <= innerW), її краї
+ *   лишаються строго в межах [padding, stageW - padding].
+ * - Коли грядка збільшена (zoneW > innerW), її краї не відриваються від
+ *   відповідних рамок полотна (немає порожнього простору поза грядкою).
+ */
+export function clampCanvasOffset(params: {
+  offsetX: number;
+  offsetY: number;
+  stageW: number;
+  stageH: number;
+  zoneW: number;
+  zoneH: number;
+  padding?: number;
+}): { offsetX: number; offsetY: number; maxOffsetX: number; maxOffsetY: number } {
+  const padding =
+    typeof params.padding === 'number' && Number.isFinite(params.padding) && params.padding >= 0
+      ? params.padding
+      : 16;
+
+  if (
+    !Number.isFinite(params.stageW) ||
+    !Number.isFinite(params.stageH) ||
+    !Number.isFinite(params.zoneW) ||
+    !Number.isFinite(params.zoneH) ||
+    params.stageW <= 0 ||
+    params.stageH <= 0 ||
+    params.zoneW <= 0 ||
+    params.zoneH <= 0
+  ) {
+    return { offsetX: 0, offsetY: 0, maxOffsetX: 0, maxOffsetY: 0 };
+  }
+
+  const innerW = Math.max(0, params.stageW - padding * 2);
+  const innerH = Math.max(0, params.stageH - padding * 2);
+  const maxOffsetX = Math.abs(innerW - params.zoneW) / 2;
+  const maxOffsetY = Math.abs(innerH - params.zoneH) / 2;
+
+  const rawX = Number.isFinite(params.offsetX) ? params.offsetX : 0;
+  const rawY = Number.isFinite(params.offsetY) ? params.offsetY : 0;
+
+  return {
+    offsetX: Math.min(Math.max(rawX, -maxOffsetX), maxOffsetX) || 0,
+    offsetY: Math.min(Math.max(rawY, -maxOffsetY), maxOffsetY) || 0,
+    maxOffsetX: maxOffsetX || 0,
+    maxOffsetY: maxOffsetY || 0,
+  };
+}
+
+/**
+ * Адаптивно збільшує крок сітки (×2), якщо при поточному масштабі лінії
+ * опиняються ближче ніж minStepPx, щоб уникати сотень субпіксельних ліній.
+ */
+export function resolveVisibleGridStep(
+  gridStepM: number,
+  pxPerMeter: number,
+  minStepPx = 10,
+): number {
+  const baseStep = Number.isFinite(gridStepM) && gridStepM > 0 ? gridStepM : 0.25;
+  if (!Number.isFinite(pxPerMeter) || pxPerMeter <= 0) {
+    return baseStep;
+  }
+  const threshold = Number.isFinite(minStepPx) && minStepPx > 0 ? minStepPx : 10;
+  let step = baseStep;
+  let guard = 0;
+  while (step * pxPerMeter < threshold && guard < 12) {
+    step *= 2;
+    guard += 1;
+  }
+  return step;
+}
 
 type RowLayout = { count: number; direction: 'horizontal' | 'vertical' };
 

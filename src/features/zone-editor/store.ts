@@ -19,7 +19,12 @@ import {
 } from '@smart-garden/validation';
 import { create } from 'zustand';
 import { translate } from '../../i18n';
-import { placePoint, suggestedPlantSizeM } from './lib/geometry';
+import {
+  MAX_CANVAS_SCALE,
+  MIN_CANVAS_SCALE,
+  placePoint,
+  suggestedPlantSizeM,
+} from './lib/geometry';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -448,7 +453,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     set((state) => ({
       view: {
         ...state.view,
-        scale: Math.min(4, Math.max(0.3, state.view.scale * factor)),
+        scale: Math.min(MAX_CANVAS_SCALE, Math.max(MIN_CANVAS_SCALE, state.view.scale * factor)),
       },
     })),
 

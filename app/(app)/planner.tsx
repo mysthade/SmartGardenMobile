@@ -8,6 +8,7 @@ import { ArrowLeft, ChevronRight, Compass, MapPin } from 'lucide-react-native';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
+import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 
@@ -15,6 +16,7 @@ export default function PlannerGatewayScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const { contentContainerStyle } = useResponsiveLayout();
 
   const gardensQuery = useQuery({
     queryKey: ['gardens', 'list'],
@@ -32,7 +34,7 @@ export default function PlannerGatewayScreen() {
   }, [gardensQuery.isLoading, gardens]);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg }]}>
+    <View style={[styles.screen, { backgroundColor: theme.bg, paddingBottom: insets.bottom }]}>
       {/* Safe Area Top */}
       <View style={{ height: insets.top, backgroundColor: theme.pn }} />
 
@@ -46,11 +48,14 @@ export default function PlannerGatewayScreen() {
         >
           <ArrowLeft size={20} color={theme.tx} />
         </Pressable>
-        <Text style={[styles.screenTitle, { color: theme.tx }]}>{t('planner.gateway.title')}</Text>
-        <View style={{ width: 40 }} />
+        <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
+          {t('planner.gateway.title')}
+        </Text>
+        <View style={{ width: 40, flexShrink: 0 }} />
       </View>
 
       {/* Content */}
+      <View style={[contentContainerStyle, { flex: 1 }]}>
       {isQueryWaiting(gardensQuery) ? (
         <View style={styles.scrollContent}>
           <FeedCardsSkeleton count={3} />
@@ -135,6 +140,7 @@ export default function PlannerGatewayScreen() {
           </View>
         </ScrollView>
       )}
+      </View>
     </View>
   );
 }
@@ -148,6 +154,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -158,8 +165,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   screenTitle: {
+    flex: 1,
+    textAlign: 'center',
     fontSize: 16,
     fontWeight: '700',
   },

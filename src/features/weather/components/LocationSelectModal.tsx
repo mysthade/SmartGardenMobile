@@ -22,6 +22,7 @@ import {
   Check,
   AlertCircle,
 } from 'lucide-react-native';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import type { ResolvedLocation, GeocodingResult } from '../types';
@@ -48,6 +49,7 @@ export function LocationSelectModal({
 }: LocationSelectModalProps) {
   const { theme } = useTheme();
   const { t, locale } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const {
     settings,
     activeLocation,
@@ -218,8 +220,13 @@ export function LocationSelectModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.modalOverlay}>
-        <View style={[styles.modalContent, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
+        <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+        <View
+          style={[
+            styles.modalContent,
+            { backgroundColor: theme.bg, borderColor: theme.bd, paddingBottom: bottomPadding },
+          ]}
+        >
           {/* Header */}
           <View style={styles.header}>
             <Text style={[styles.headerTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>

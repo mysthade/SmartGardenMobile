@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useWindowDimensions, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface ResponsiveLayout {
   width: number;
@@ -72,5 +73,27 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
 export function useResponsiveLayout(): ResponsiveLayout {
   const { width, height } = useWindowDimensions();
   return useMemo(() => computeResponsiveLayout(width, height), [width, height]);
+}
+
+/**
+ * Computes bottom padding for bottom-sheet modals so interactive controls
+ * always sit comfortably above Android 3-button/gesture navigation bars
+ * and iOS home indicators.
+ */
+export function computeModalBottomPadding(
+  bottomInset: number,
+  extra = 16,
+  minPadding = 24,
+): number {
+  return Math.max(bottomInset + extra, minPadding);
+}
+
+export function useModalSafePadding(extra = 16) {
+  const insets = useSafeAreaInsets();
+  return {
+    bottomPadding: computeModalBottomPadding(insets.bottom, extra),
+    topPadding: Math.max(insets.top + 8, 16),
+    insets,
+  };
 }
 

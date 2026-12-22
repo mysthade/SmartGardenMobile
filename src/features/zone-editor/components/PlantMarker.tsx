@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useEffect, useMemo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -25,6 +25,13 @@ type PlantMarkerProps = {
   fillColor?: string;
   inkColor?: string;
   showLabel?: boolean;
+  /** Показувати підпис над маркером (коли рослина біля нижнього краю грядки). */
+  labelAbove?: boolean;
+  /** Допустимий зсув під час перетягування (px), щоб не виходити за межі грядки. */
+  minDx?: number;
+  maxDx?: number;
+  minDy?: number;
+  maxDy?: number;
   onSelect: (id: string) => void;
   /** Фінальне комітування (зі snap+кламп) після відпускання. */
   onDragEnd: (id: string, xM: number, yM: number) => void;
@@ -44,6 +51,11 @@ function PlantMarkerInner({
   fillColor = '#ffffff',
   inkColor = '#1c2418',
   showLabel = true,
+  labelAbove = false,
+  minDx = -10000,
+  maxDx = 10000,
+  minDy = -10000,
+  maxDy = 10000,
   onSelect,
   onDragEnd,
   onDragStart,
@@ -53,6 +65,11 @@ function PlantMarkerInner({
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const moved = useSharedValue(false);
+  const dragBoundsSV = useSharedValue({ minDx, maxDx, minDy, maxDy });
+
+  useEffect(() => {
+    dragBoundsSV.value = { minDx, maxDx, minDy, maxDy };
+  }, [dragBoundsSV, minDx, maxDx, minDy, maxDy]);
 
   const fireHaptic = useCallback(() => {
     if (Platform.OS !== 'web') {
@@ -80,54 +97,71 @@ function PlantMarkerInner({
     onSelect(plant.id);
   }, [onSelect, plant.id]);
 
-  const pan = Gesture.Pan()
-    .activateAfterLongPress(LONG_PRESS_MS)
-    .onStart(() => {
-      'worklet';
-      moved.value = false;
-      if (isDraggingCanvas) {
-        isDraggingCanvas.value = true;
-      }
-      runOnJS(handleDragStart)();
-    })
-    .onUpdate((e) => {
-      'worklet';
-      if (Math.abs(e.translationX) > MOVE_THRESHOLD_PX || Math.abs(e.translationY) > MOVE_THRESHOLD_PX) {
-        moved.value = true;
-      }
-      translateX.value = e.translationX;
-      translateY.value = e.translationY;
-    })
-    .onEnd((e) => {
-      'worklet';
-      translateX.value = 0;
-      translateY.value = 0;
-      if (!moved.value) {
-        // Long-press без суттєвого руху трактуємо як тап (виділення).
-        runOnJS(handleSelect)();
-        return;
-      }
-      runOnJS(handleDragEnd)(e.translationX, e.translationY);
-    })
-    .onFinalize(() => {
-      'worklet';
-      translateX.value = 0;
-      translateY.value = 0;
-      if (isDraggingCanvas) {
-        isDraggingCanvas.value = false;
-      }
-    });
+  const composed = useMemo(() => {
+    const pan = Gesture.Pan()
+      .activateAfterLongPress(LONG_PRESS_MS)
+      .onStart(() => {
+        'worklet';
+        moved.value = false;
+        if (isDraggingCanvas) {
+          isDraggingCanvas.value = true;
+        }
+        runOnJS(handleDragStart)();
+      })
+      .onUpdate((e) => {
+        'worklet';
+        const b = dragBoundsSV.value;
+        const dx = Math.min(Math.max(e.translationX, b.minDx), b.maxDx);
+        const dy = Math.min(Math.max(e.translationY, b.minDy), b.maxDy);
+        if (Math.abs(dx) > MOVE_THRESHOLD_PX || Math.abs(dy) > MOVE_THRESHOLD_PX) {
+          moved.value = true;
+        }
+        translateX.value = dx;
+        translateY.value = dy;
+      })
+      .onEnd((e) => {
+        'worklet';
+        const b = dragBoundsSV.value;
+        const dx = Math.min(Math.max(e.translationX, b.minDx), b.maxDx);
+        const dy = Math.min(Math.max(e.translationY, b.minDy), b.maxDy);
+        translateX.value = 0;
+        translateY.value = 0;
+        if (!moved.value) {
+          // Long-press без суттєвого руху трактуємо як тап (виділення).
+          runOnJS(handleSelect)();
+          return;
+        }
+        runOnJS(handleDragEnd)(dx, dy);
+      })
+      .onFinalize(() => {
+        'worklet';
+        translateX.value = 0;
+        translateY.value = 0;
+        if (isDraggingCanvas) {
+          isDraggingCanvas.value = false;
+        }
+      });
 
-  const tap = Gesture.Tap()
-    .maxDuration(LONG_PRESS_MS)
-    .onEnd((_e, success) => {
-      'worklet';
-      if (success) {
-        runOnJS(handleSelect)();
-      }
-    });
+    const tap = Gesture.Tap()
+      .maxDuration(LONG_PRESS_MS)
+      .onEnd((_e, success) => {
+        'worklet';
+        if (success) {
+          runOnJS(handleSelect)();
+        }
+      });
 
-  const composed = Gesture.Exclusive(pan, tap);
+    return Gesture.Exclusive(pan, tap);
+  }, [
+    dragBoundsSV,
+    handleDragEnd,
+    handleDragStart,
+    handleSelect,
+    isDraggingCanvas,
+    moved,
+    translateX,
+    translateY,
+  ]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }, { translateY: translateY.value }],
@@ -138,9 +172,10 @@ function PlantMarkerInner({
   const emoji = plant.plantType?.category
     ? (CATEGORY_EMOJI[plant.plantType.category] ?? '🌱')
     : '🌱';
-  const hitPadding = Math.max(0, (MIN_TOUCH_TARGET_DP - diameter) / 2);
+  const wrapSize = Math.max(diameter, MIN_TOUCH_TARGET_DP);
   const safeX = Number.isFinite(x) ? x : 0;
   const safeY = Number.isFinite(y) ? y : 0;
+  const labelOffset = (wrapSize + diameter) / 2 + 2;
 
   return (
     <GestureDetector gesture={composed}>
@@ -148,15 +183,13 @@ function PlantMarkerInner({
         style={[
           styles.wrap,
           {
-            left: safeX - validRadius - hitPadding,
-            top: safeY - validRadius - hitPadding,
-            width: diameter + hitPadding * 2,
-            height: diameter + hitPadding * 2,
-            padding: hitPadding,
+            left: safeX - wrapSize / 2,
+            top: safeY - wrapSize / 2,
+            width: wrapSize,
+            height: wrapSize,
           },
           animatedStyle,
         ]}
-        hitSlop={{ top: hitPadding, bottom: hitPadding, left: hitPadding, right: hitPadding }}
         pointerEvents="box-only"
       >
         <View
@@ -165,9 +198,9 @@ function PlantMarkerInner({
             {
               width: diameter,
               height: diameter,
-              borderRadius: radius,
+              borderRadius: validRadius,
               backgroundColor: fillColor,
-              borderWidth: selected ? Math.max(2.5, radius * 0.35) : Math.max(1.8, radius * 0.22),
+              borderWidth: selected ? Math.max(2.5, validRadius * 0.35) : Math.max(1.8, validRadius * 0.22),
               borderColor: selected ? '#2f8f57' : strokeColor,
               shadowColor: '#000',
               shadowOpacity: selected ? 0.25 : 0.12,
@@ -177,10 +210,10 @@ function PlantMarkerInner({
             },
           ]}
         >
-          {radius >= 6 ? (
+          {validRadius >= 6 ? (
             <Text
               style={{
-                fontSize: Math.max(9, Math.min(18, radius * 0.95)),
+                fontSize: Math.max(9, Math.min(18, validRadius * 0.95)),
                 textAlign: 'center',
                 includeFontPadding: false,
               }}
@@ -191,7 +224,13 @@ function PlantMarkerInner({
         </View>
 
         {showLabel ? (
-          <View style={styles.labelContainer} pointerEvents="none">
+          <View
+            style={[
+              styles.labelContainer,
+              labelAbove ? { bottom: labelOffset } : { top: labelOffset },
+            ]}
+            pointerEvents="none"
+          >
             <Text
               numberOfLines={1}
               ellipsizeMode="tail"
@@ -219,11 +258,9 @@ const styles = StyleSheet.create({
   },
   labelContainer: {
     position: 'absolute',
-    top: '100%',
-    marginTop: 2,
+    width: 96,
     alignItems: 'center',
     justifyContent: 'center',
-    maxWidth: 90,
   },
   label: {
     fontSize: 10,
@@ -252,6 +289,11 @@ export const PlantMarker = memo(PlantMarkerInner, (prev, next) => {
     prev.strokeColor === next.strokeColor &&
     prev.fillColor === next.fillColor &&
     prev.inkColor === next.inkColor &&
-    prev.showLabel === next.showLabel
+    prev.showLabel === next.showLabel &&
+    prev.labelAbove === next.labelAbove &&
+    prev.minDx === next.minDx &&
+    prev.maxDx === next.maxDx &&
+    prev.minDy === next.minDy &&
+    prev.maxDy === next.maxDy
   );
 });

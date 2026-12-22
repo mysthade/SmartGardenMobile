@@ -1,6 +1,6 @@
 {
   "name": "smartgardenmobile",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "main": "index.ts",
   "dependencies": {
     "@react-native-community/datetimepicker": "^9.2.1",
@@ -20,6 +20,7 @@
     "expo-location": "~57.0.22",
     "expo-router": "~57.0.23",
     "expo-secure-store": "~57.0.4",
+    "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "lucide-react-native": "^1.48.0",
     "react": "19.2.3",

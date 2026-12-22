@@ -19,6 +19,7 @@ import { createProblemSchema } from '@smart-garden/validation';
 import type { PlantDto, ProblemDto, ProblemSeverity, ProblemStatus } from '@smart-garden/types';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -55,6 +56,7 @@ function getProblemStatusMeta(st: ProblemStatus) {
 
 function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const plantId = plant.id;
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -370,8 +372,13 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       {/* Add Problem Modal */}
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
         <ModalKeyboardView>
-          <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+          <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.problems.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>

@@ -1,7 +1,8 @@
-import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, FileText, Sprout, Trash2, X } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { translate, useI18n, type TranslationKey } from '@/src/i18n';
 import type { CatalogTheme } from './PlantCatalogSheet';
 import type { CanvasPlant } from '../store';
@@ -26,6 +27,7 @@ type Props = {
 
 export function PlantDetailSheet({ plant, onClose, theme }: Props) {
   const { t, locale } = useI18n();
+  const { bottomPadding } = useModalSafePadding();
   const router = useRouter();
   const deleteSelected = useZoneEditorStore((s) => s.deleteSelected);
   const commitPlantPosition = useZoneEditorStore((s) => s.commitPlantPosition);
@@ -42,7 +44,12 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
   return (
     <Modal visible={Boolean(plant)} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose} />
-      <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+      <View
+        style={[
+          styles.sheet,
+          { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+        ]}
+      >
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <Sprout size={20} color={theme.ac} />
@@ -63,7 +70,7 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
         {!plant ? (
           <Text style={[styles.hint, { color: theme.mu }]}>{t('zoneEditor.detail.pickHint')}</Text>
         ) : (
-          <>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
             <View style={styles.meta}>
               <Meta
                 label={t('zoneEditor.detail.typeLabel')}
@@ -184,7 +191,7 @@ export function PlantDetailSheet({ plant, onClose, theme }: Props) {
                 </Text>
               </Pressable>
             </View>
-          </>
+          </ScrollView>
         )}
       </View>
     </Modal>

@@ -11,6 +11,7 @@ module.exports = {
     '^react-native-safe-area-context$': '<rootDir>/src/lib/__mocks__/react-native-safe-area-context.ts',
     '^expo-linear-gradient$': '<rootDir>/src/lib/__mocks__/expo-linear-gradient.ts',
     '^expo-status-bar$': '<rootDir>/src/lib/__mocks__/expo-status-bar.ts',
+    '^expo-splash-screen$': '<rootDir>/src/lib/__mocks__/expo-splash-screen.ts',
     '^expo-router$': '<rootDir>/src/lib/__mocks__/expo-router.ts',
     '^react-native-svg$': '<rootDir>/src/lib/__mocks__/react-native-svg.ts',
     '^lucide-react-native$': '<rootDir>/src/lib/__mocks__/lucide-react-native.ts',

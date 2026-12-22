@@ -27,7 +27,7 @@ export function AuthSwitchRow({
 }
 
 const switchStyles = StyleSheet.create({
-  wrap: { marginTop: 18, alignItems: 'center' },
+  wrap: { marginTop: 12, alignItems: 'center' },
   prefix: { fontSize: 14 },
   action: { fontWeight: '700' },
 });

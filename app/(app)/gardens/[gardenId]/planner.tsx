@@ -268,7 +268,16 @@ export default function GardenPlannerScreen() {
 
   if (isInitialLoading) {
     return (
-      <View style={[styles.centerScreen, { backgroundColor: theme.bg }]}>
+      <View
+        style={[
+          styles.centerScreen,
+          {
+            backgroundColor: theme.bg,
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+          },
+        ]}
+      >
         <ActivityIndicator size="large" color={theme.ac} />
         <Text style={[styles.loadingText, { color: theme.tx }]}>{t('planner.screen.loading')}</Text>
       </View>
@@ -278,7 +287,17 @@ export default function GardenPlannerScreen() {
   // Error state for plans list
   if (plansError) {
     return (
-      <View style={[styles.centerScreen, { backgroundColor: theme.bg, padding: 24 }]}>
+      <View
+        style={[
+          styles.centerScreen,
+          {
+            backgroundColor: theme.bg,
+            padding: 24,
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+          },
+        ]}
+      >
         <AlertTriangle size={48} color="#e74c3c" />
         <Text style={[styles.errorTitle, { color: theme.tx }]}>{t('planner.screen.loadErrTitle')}</Text>
         <Text style={[styles.errorSubtitle, { color: theme.mu }]}>
@@ -298,7 +317,17 @@ export default function GardenPlannerScreen() {
   // Empty state: no plans created yet in this garden
   if (!plansLoading && plans.length === 0) {
     return (
-      <View style={[styles.centerScreen, { backgroundColor: theme.bg, padding: 24 }]}>
+      <View
+        style={[
+          styles.centerScreen,
+          {
+            backgroundColor: theme.bg,
+            padding: 24,
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+          },
+        ]}
+      >
         <Compass size={64} color={theme.ac} />
         <Text style={[styles.emptyTitle, { color: theme.tx }]}>{t('planner.screen.emptyTitle')}</Text>
         <Text style={[styles.emptySubtitle, { color: theme.mu }]}>
@@ -333,7 +362,17 @@ export default function GardenPlannerScreen() {
   // Plan details error
   if (planDetailsError && !planDetails) {
     return (
-      <View style={[styles.centerScreen, { backgroundColor: theme.bg, padding: 24 }]}>
+      <View
+        style={[
+          styles.centerScreen,
+          {
+            backgroundColor: theme.bg,
+            padding: 24,
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+          },
+        ]}
+      >
         <AlertTriangle size={48} color="#e74c3c" />
         <Text style={[styles.errorTitle, { color: theme.tx }]}>{t('planner.screen.planErrTitle')}</Text>
         <Text style={[styles.errorSubtitle, { color: theme.mu }]}>

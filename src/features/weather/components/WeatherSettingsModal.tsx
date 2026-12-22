@@ -18,6 +18,7 @@ import {
   Droplets,
   Bell,
 } from 'lucide-react-native';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
 import { useWeatherStore } from '../lib/weather-store';
@@ -32,6 +33,7 @@ interface WeatherSettingsModalProps {
 export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalProps) {
   const { theme } = useTheme();
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const { settings, updateSettings, setCurrentIpLocation } = useWeatherStore();
 
   const [isRefreshingIp, setIsRefreshingIp] = useState(false);
@@ -79,8 +81,13 @@ export function WeatherSettingsModal({ visible, onClose }: WeatherSettingsModalP
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={[styles.modalContent, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
+      <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+        <View
+          style={[
+            styles.modalContent,
+            { backgroundColor: theme.bg, borderColor: theme.bd, paddingBottom: bottomPadding },
+          ]}
+        >
           {/* Header */}
           <View style={styles.header}>
             <Text style={[styles.headerTitle, { color: theme.tx }]} maxFontSizeMultiplier={1.3}>

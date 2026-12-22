@@ -11,6 +11,7 @@ import { Droplets, Move, Plus, Sprout, Trash2, Wheat, X } from 'lucide-react-nat
 import { useRouter, type Href } from 'expo-router';
 import type { PlantDto, ZoneDto } from '@smart-garden/types';
 import { useI18n } from '../../../../i18n';
+import { useModalSafePadding } from '../../../../hooks/use-responsive';
 import { getPlantStatusInfo, getZoneTypeLabel } from '../../lib/gardens-helpers';
 
 type Theme = {
@@ -47,16 +48,22 @@ function ZoneDetailModalInner({
   onClose,
 }: ZoneDetailModalProps) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const router = useRouter();
   if (!zone) return null;
 
   return (
     <Modal visible={Boolean(zone)} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
+      <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
         <View
           style={[
             styles.modalSheet,
-            { backgroundColor: theme.pn, borderColor: theme.bd, maxHeight: '90%' },
+            {
+              backgroundColor: theme.pn,
+              borderColor: theme.bd,
+              maxHeight: '90%',
+              paddingBottom: bottomPadding,
+            },
           ]}
         >
           <View style={styles.modalHeader}>

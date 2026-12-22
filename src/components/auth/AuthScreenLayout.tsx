@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -55,6 +55,23 @@ export function AuthScreenLayout({
   const { t } = useI18n();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const internalScrollRef = useRef<ScrollView | null>(null);
+  const activeScrollRef = scrollViewRef ?? internalScrollRef;
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardOpen(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardOpen(false);
+      activeScrollRef.current?.scrollTo({ y: 0, animated: true });
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [activeScrollRef]);
 
   // Адаптивність: низькі екрани або ландшафтний режим
   const isLandscape = windowWidth > windowHeight;
@@ -69,10 +86,10 @@ export function AuthScreenLayout({
 
   const defaultHero = (
     <View style={styles.heroInner}>
-      <SproutBadge theme={theme} size={isCompact ? 52 : 76} />
+      <SproutBadge theme={theme} size={isCompact ? 32 : 38} />
       <Text
         style={[styles.logo, { color: theme.ac2 }, isCompact && styles.logoCompact]}
-        maxFontSizeMultiplier={1.3}
+        maxFontSizeMultiplier={1.2}
       >
         {t('common.appName')}
       </Text>
@@ -89,10 +106,12 @@ export function AuthScreenLayout({
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
           <ScrollView
-            ref={scrollViewRef}
+            ref={activeScrollRef}
+            scrollEnabled={keyboardOpen || isLandscape}
             contentContainerStyle={[styles.scrollContent, contentContainerStyle]}
             showsVerticalScrollIndicator={false}
             bounces={false}
+            overScrollMode="never"
             keyboardShouldPersistTaps="handled"
             testID={testID}
           >
@@ -117,25 +136,26 @@ const styles = StyleSheet.create({
   },
   heroWrapper: {
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-  heroWrapperCompact: {
-    paddingTop: 4,
+    paddingHorizontal: 20,
+    paddingTop: 2,
     paddingBottom: 8,
   },
+  heroWrapperCompact: {
+    paddingTop: 0,
+    paddingBottom: 6,
+  },
   heroInner: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   logo: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '800',
-    marginTop: 10,
     textAlign: 'center',
   },
   logoCompact: {
-    fontSize: 20,
-    marginTop: 6,
+    fontSize: 18,
   },
 });

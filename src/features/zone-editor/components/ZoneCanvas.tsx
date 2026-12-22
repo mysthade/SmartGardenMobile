@@ -1,18 +1,133 @@
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import Svg, { Defs, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { computePxPerMeter } from '@/src/features/zone-editor/lib/geometry';
+import Svg, { ClipPath, Defs, G, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
+import {
+  clampCanvasOffset,
+  computePxPerMeter,
+  MAX_CANVAS_SCALE,
+  MIN_CANVAS_SCALE,
+} from '@/src/features/zone-editor/lib/geometry';
 import { GridLayer } from './GridLayer';
 import { PlantMarker } from './PlantMarker';
-import { useCanvasGestures } from '../hooks/use-canvas-gestures';
+import {
+  useCanvasGestures,
+  type PanBounds,
+  type PinchBounds,
+} from '../hooks/use-canvas-gestures';
 import { useZoneEditorStore } from '../store';
 
 const CANVAS_PADDING_DP = 16;
 const MIN_MARKER_RADIUS_DP = 7; // Візуальний мінімум 14 dp
 
-type CanvasTheme = { bd: string; mu: string; ac: string; name: string };
+type CanvasTheme = { bd: string; mu: string; ac: string; name: string; pn?: string };
+
+type BedSvgLayerProps = {
+  stageW: number;
+  stageH: number;
+  originX: number;
+  originY: number;
+  zoneW: number;
+  zoneH: number;
+  bedRadius: number;
+  widthM: number;
+  heightM: number;
+  pxPerMeter: number;
+  showGrid: boolean;
+  gridStepM: number;
+  fillColor: string;
+  fillEnd: string;
+  borderColor: string;
+  minorGrid: string;
+  majorGrid: string;
+  accentColor: string;
+  guideX: number | null;
+  guideY: number | null;
+};
+
+const BedSvgLayer = memo(function BedSvgLayer({
+  stageW,
+  stageH,
+  originX,
+  originY,
+  zoneW,
+  zoneH,
+  bedRadius,
+  widthM,
+  heightM,
+  pxPerMeter,
+  showGrid,
+  gridStepM,
+  fillColor,
+  fillEnd,
+  borderColor,
+  minorGrid,
+  majorGrid,
+  accentColor,
+  guideX,
+  guideY,
+}: BedSvgLayerProps) {
+  return (
+    <Svg width={stageW} height={stageH} style={StyleSheet.absoluteFill}>
+      <Defs>
+        <LinearGradient id="zoneGrad" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={fillColor} />
+          <Stop offset="1" stopColor={fillEnd} />
+        </LinearGradient>
+        <ClipPath id="zoneClip">
+          <Rect x={originX} y={originY} width={zoneW} height={zoneH} rx={bedRadius} />
+        </ClipPath>
+      </Defs>
+      <Rect
+        x={originX}
+        y={originY}
+        width={zoneW}
+        height={zoneH}
+        rx={bedRadius}
+        fill="url(#zoneGrad)"
+        stroke={borderColor}
+        strokeWidth={1.5}
+      />
+      <G clipPath="url(#zoneClip)">
+        {showGrid ? (
+          <GridLayer
+            widthM={widthM}
+            heightM={heightM}
+            pxPerMeter={pxPerMeter}
+            gridStepM={gridStepM}
+            minorColor={minorGrid}
+            majorColor={majorGrid}
+            originX={originX}
+            originY={originY}
+          />
+        ) : null}
+        {guideX !== null && guideY !== null ? (
+          <>
+            <Line
+              x1={guideX}
+              y1={originY}
+              x2={guideX}
+              y2={originY + zoneH}
+              stroke={accentColor}
+              strokeWidth={1}
+              strokeDasharray="5 4"
+            />
+            <Line
+              x1={originX}
+              y1={guideY}
+              x2={originX + zoneW}
+              y2={guideY}
+              stroke={accentColor}
+              strokeWidth={1}
+              strokeDasharray="5 4"
+            />
+          </>
+        ) : null}
+      </G>
+    </Svg>
+  );
+});
 
 export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -20,6 +135,8 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const panTranslateX = useSharedValue(0);
   const panTranslateY = useSharedValue(0);
   const pinchScale = useSharedValue(1);
+  const panBoundsSV = useSharedValue<PanBounds>({ minX: 0, maxX: 0, minY: 0, maxY: 0 });
+  const pinchBoundsSV = useSharedValue<PinchBounds>({ min: MIN_CANVAS_SCALE, max: MAX_CANVAS_SCALE });
 
   const zone = useZoneEditorStore((s) => s.zone);
   const plantsMap = useZoneEditorStore((s) => s.plants);
@@ -29,7 +146,6 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const gridStepM = useZoneEditorStore((s) => s.gridStepM);
   const select = useZoneEditorStore((s) => s.select);
   const setView = useZoneEditorStore((s) => s.setView);
-  const zoomBy = useZoneEditorStore((s) => s.zoomBy);
   const setDragging = useZoneEditorStore((s) => s.setDragging);
   const commitPlantPosition = useZoneEditorStore((s) => s.commitPlantPosition);
 
@@ -40,6 +156,9 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
     setSize({ width, height });
   }, []);
 
+  const safeZoneWidthM = Math.max(0.1, Number(zone.widthM) || 4);
+  const safeZoneHeightM = Math.max(0.1, Number(zone.heightM) || 2);
+
   // Вписування зони в доступну область екрана (fit-to-screen, відступ 16 dp, збереження пропорцій)
   const basePx = useMemo(() => {
     const availableW = Math.max(0, size.width - CANVAS_PADDING_DP * 2);
@@ -47,53 +166,126 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
     return computePxPerMeter({
       stageWidthPx: availableW,
       stageHeightPx: availableH,
-      bedWidthM: Math.max(0.1, Number(zone.widthM) || 4),
-      bedHeightM: Math.max(0.1, Number(zone.heightM) || 2),
+      bedWidthM: safeZoneWidthM,
+      bedHeightM: safeZoneHeightM,
       padding: 1.0,
       scale: 1,
     });
-  }, [size, zone.widthM, zone.heightM]);
+  }, [size.width, size.height, safeZoneWidthM, safeZoneHeightM]);
 
-  const safeScale = Number.isFinite(view.scale) && view.scale > 0 ? view.scale : 1;
-  const pxPerMeter = (Number.isFinite(basePx) && basePx > 0 ? basePx : 1) * safeScale;
-  const safeZoneWidthM = Math.max(0.1, Number(zone.widthM) || 4);
-  const safeZoneHeightM = Math.max(0.1, Number(zone.heightM) || 2);
+  const safeBasePx = Number.isFinite(basePx) && basePx > 0 ? basePx : 1;
+  const safeScale =
+    Number.isFinite(view.scale) && view.scale > 0
+      ? Math.min(MAX_CANVAS_SCALE, Math.max(MIN_CANVAS_SCALE, view.scale))
+      : MIN_CANVAS_SCALE;
+  const pxPerMeter = safeBasePx * safeScale;
   const zoneW = safeZoneWidthM * pxPerMeter;
   const zoneH = safeZoneHeightM * pxPerMeter;
-  // Центрування зони на полотні
-  const originX = (size.width - zoneW) / 2 + (Number.isFinite(view.offsetX) ? view.offsetX : 0);
-  const originY = (size.height - zoneH) / 2 + (Number.isFinite(view.offsetY) ? view.offsetY : 0);
+  const bedRadius = Math.min(16, zoneW * 0.04, zoneH * 0.04);
 
-  const getScale = useCallback(() => useZoneEditorStore.getState().view.scale, []);
+  // Клампимо позицію грядки, щоб вона ніколи не виходила за лінії рамки полотна
+  const clamped = useMemo(
+    () =>
+      clampCanvasOffset({
+        offsetX: view.offsetX,
+        offsetY: view.offsetY,
+        stageW: size.width,
+        stageH: size.height,
+        zoneW,
+        zoneH,
+        padding: CANVAS_PADDING_DP,
+      }),
+    [view.offsetX, view.offsetY, size.width, size.height, zoneW, zoneH],
+  );
+
+  // Синхронізуємо живі межі pan/pinch для UI-потоку
+  useEffect(() => {
+    panBoundsSV.value = {
+      minX: -clamped.maxOffsetX - clamped.offsetX,
+      maxX: clamped.maxOffsetX - clamped.offsetX,
+      minY: -clamped.maxOffsetY - clamped.offsetY,
+      maxY: clamped.maxOffsetY - clamped.offsetY,
+    };
+    pinchBoundsSV.value = {
+      min: MIN_CANVAS_SCALE / safeScale,
+      max: MAX_CANVAS_SCALE / safeScale,
+    };
+  }, [clamped.maxOffsetX, clamped.maxOffsetY, clamped.offsetX, clamped.offsetY, safeScale, panBoundsSV, pinchBoundsSV]);
+
+  // Повертаємо зсув/масштаб у допустимі межі після зуму кнопками або зміни розміру екрана
+  useEffect(() => {
+    if (size.width <= 0 || size.height <= 0) {
+      return;
+    }
+    const driftedX = Math.abs(view.offsetX - clamped.offsetX) > 0.5;
+    const driftedY = Math.abs(view.offsetY - clamped.offsetY) > 0.5;
+    const driftedScale = Math.abs(view.scale - safeScale) > 0.001;
+    if (driftedX || driftedY || driftedScale) {
+      setView({ scale: safeScale, offsetX: clamped.offsetX, offsetY: clamped.offsetY });
+    }
+  }, [size.width, size.height, view.offsetX, view.offsetY, view.scale, clamped.offsetX, clamped.offsetY, safeScale, setView]);
+
+  // Центрування зони на полотні з урахуванням клампленого зміщення
+  const originX = (size.width - zoneW) / 2 + clamped.offsetX;
+  const originY = (size.height - zoneH) / 2 + clamped.offsetY;
+
   const onPanEnd = useCallback(
     (dx: number, dy: number) => {
       const v = useZoneEditorStore.getState().view;
-      setView({ offsetX: v.offsetX + dx, offsetY: v.offsetY + dy });
+      const curScale = Math.min(MAX_CANVAS_SCALE, Math.max(MIN_CANVAS_SCALE, Number.isFinite(v.scale) ? v.scale : 1));
+      const curZoneW = safeZoneWidthM * safeBasePx * curScale;
+      const curZoneH = safeZoneHeightM * safeBasePx * curScale;
+      const next = clampCanvasOffset({
+        offsetX: v.offsetX + dx,
+        offsetY: v.offsetY + dy,
+        stageW: size.width,
+        stageH: size.height,
+        zoneW: curZoneW,
+        zoneH: curZoneH,
+        padding: CANVAS_PADDING_DP,
+      });
+      setView({ offsetX: next.offsetX, offsetY: next.offsetY });
     },
-    [setView],
+    [safeBasePx, safeZoneWidthM, safeZoneHeightM, setView, size.height, size.width],
   );
+
   const onZoomEnd = useCallback(
     (rawFactor: number) => {
-      const current = useZoneEditorStore.getState().view.scale;
-      if (!Number.isFinite(current) || current <= 0 || !Number.isFinite(rawFactor) || rawFactor <= 0) {
+      const v = useZoneEditorStore.getState().view;
+      const current = Number.isFinite(v.scale) && v.scale > 0 ? v.scale : 1;
+      if (!Number.isFinite(rawFactor) || rawFactor <= 0) {
         return;
       }
-      const target = Math.min(4, Math.max(0.3, current * rawFactor));
-      const factor = target / current;
-      if (Math.abs(factor - 1) > 0.001) {
-        zoomBy(factor);
+      const targetScale = Math.min(MAX_CANVAS_SCALE, Math.max(MIN_CANVAS_SCALE, current * rawFactor));
+      const ratio = targetScale / current;
+      if (Math.abs(ratio - 1) <= 0.001) {
+        return;
       }
+      const nextZoneW = safeZoneWidthM * safeBasePx * targetScale;
+      const nextZoneH = safeZoneHeightM * safeBasePx * targetScale;
+      const next = clampCanvasOffset({
+        offsetX: v.offsetX * ratio,
+        offsetY: v.offsetY * ratio,
+        stageW: size.width,
+        stageH: size.height,
+        zoneW: nextZoneW,
+        zoneH: nextZoneH,
+        padding: CANVAS_PADDING_DP,
+      });
+      setView({ scale: targetScale, offsetX: next.offsetX, offsetY: next.offsetY });
     },
-    [zoomBy],
+    [safeBasePx, safeZoneWidthM, safeZoneHeightM, setView, size.height, size.width],
   );
+
   const onTapBackground = useCallback(() => select(null), [select]);
 
   const canvasGesture = useCanvasGestures({
-    getScale,
     onZoomEnd,
     onPanEnd,
     onTapBackground,
     isDragging: isDraggingSV,
+    panBounds: panBoundsSV,
+    pinchBounds: pinchBoundsSV,
     panTranslateX,
     panTranslateY,
     pinchScale,
@@ -117,107 +309,83 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const onDragStart = useCallback(() => setDragging(true), [setDragging]);
   const onSelect = useCallback((id: string) => select(id), [select]);
 
-  const selectedPlant = selectedId ? (plantsMap[selectedId] ?? null) : null;
-
   const fillColor = theme.name === 'dark' ? '#2a3a2c' : '#c7a17a';
   const fillEnd = theme.name === 'dark' ? '#1d2a1f' : '#a97e52';
   const minorGrid = theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
   const majorGrid = theme.name === 'dark' ? 'rgba(63,174,109,0.35)' : 'rgba(47,143,87,0.35)';
+  const canvasBg = theme.pn ?? (theme.name === 'dark' ? '#121a15' : '#ffffff');
 
-  const hasValidSelectedCoords =
-    selectedPlant &&
-    !selectedPlant.deleted &&
-    Number.isFinite(selectedPlant.positionX) &&
-    Number.isFinite(selectedPlant.positionY);
+  const selectedGuides = useMemo(() => {
+    const selectedPlant = selectedId ? (plantsMap[selectedId] ?? null) : null;
+    if (
+      !selectedPlant ||
+      selectedPlant.deleted ||
+      !Number.isFinite(selectedPlant.positionX) ||
+      !Number.isFinite(selectedPlant.positionY)
+    ) {
+      return { guideX: null, guideY: null };
+    }
+    const selSize = Number.isFinite(selectedPlant.size) && selectedPlant.size > 0 ? selectedPlant.size : 0.4;
+    const physRadius = (selSize * pxPerMeter) / 2;
+    const radius = Math.max(physRadius, MIN_MARKER_RADIUS_DP);
+    const boundR = Math.min(radius, zoneW / 2, zoneH / 2);
+    const guideX = Math.min(
+      Math.max(originX + selectedPlant.positionX * pxPerMeter, originX + boundR),
+      originX + zoneW - boundR,
+    );
+    const guideY = Math.min(
+      Math.max(originY + selectedPlant.positionY * pxPerMeter, originY + boundR),
+      originY + zoneH - boundR,
+    );
+    return { guideX, guideY };
+  }, [selectedId, plantsMap, pxPerMeter, originX, originY, zoneW, zoneH]);
 
   return (
     <GestureDetector gesture={canvasGesture}>
-      <View style={styles.canvasWrap} onLayout={onLayout}>
+      <View
+        style={[styles.canvasWrap, { borderColor: theme.bd, backgroundColor: canvasBg }]}
+        onLayout={onLayout}
+      >
         {size.width > 0 && size.height > 0 ? (
           <Animated.View style={[StyleSheet.absoluteFill, canvasAnimatedStyle]}>
-            <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill}>
-
-              <Defs>
-                <LinearGradient id="zoneGrad" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={fillColor} />
-                  <Stop offset="1" stopColor={fillEnd} />
-                </LinearGradient>
-              </Defs>
-              <Rect
-                x={originX}
-                y={originY}
-                width={zoneW}
-                height={zoneH}
-                rx={Math.min(16, zoneW * 0.04)}
-                fill="url(#zoneGrad)"
-                stroke={theme.bd}
-                strokeWidth={1.5}
-              />
-              {showGrid ? (
-                <GridLayer
-                  widthM={safeZoneWidthM}
-                  heightM={safeZoneHeightM}
-                  pxPerMeter={pxPerMeter}
-                  gridStepM={gridStepM}
-                  minorColor={minorGrid}
-                  majorColor={majorGrid}
-                  originX={originX}
-                  originY={originY}
-                />
-              ) : null}
-              {hasValidSelectedCoords ? (
-                (() => {
-                  const selSize = Number.isFinite(selectedPlant!.size) && selectedPlant!.size > 0 ? selectedPlant!.size : 0.4;
-                  const r = (selSize * pxPerMeter) / 2;
-                  const selX = Math.min(
-                    Math.max(originX + selectedPlant!.positionX * pxPerMeter, originX + r),
-                    originX + zoneW - r,
-                  );
-                  const selY = Math.min(
-                    Math.max(originY + selectedPlant!.positionY * pxPerMeter, originY + r),
-                    originY + zoneH - r,
-                  );
-                  return (
-                    <>
-                      <Line
-                        x1={selX}
-                        y1={originY}
-                        x2={selX}
-                        y2={originY + zoneH}
-                        stroke={theme.ac}
-                        strokeWidth={1}
-                        strokeDasharray="5 4"
-                      />
-                      <Line
-                        x1={originX}
-                        y1={selY}
-                        x2={originX + zoneW}
-                        y2={selY}
-                        stroke={theme.ac}
-                        strokeWidth={1}
-                        strokeDasharray="5 4"
-                      />
-                    </>
-                  );
-                })()
-              ) : null}
-            </Svg>
+            <BedSvgLayer
+              stageW={size.width}
+              stageH={size.height}
+              originX={originX}
+              originY={originY}
+              zoneW={zoneW}
+              zoneH={zoneH}
+              bedRadius={bedRadius}
+              widthM={safeZoneWidthM}
+              heightM={safeZoneHeightM}
+              pxPerMeter={pxPerMeter}
+              showGrid={showGrid}
+              gridStepM={gridStepM}
+              fillColor={fillColor}
+              fillEnd={fillEnd}
+              borderColor={theme.bd}
+              minorGrid={minorGrid}
+              majorGrid={majorGrid}
+              accentColor={theme.ac}
+              guideX={selectedGuides.guideX}
+              guideY={selectedGuides.guideY}
+            />
 
             {plants.map((plant) => {
               const plantSize = Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4;
               const physRadius = (plantSize * pxPerMeter) / 2;
               const radius = Math.max(physRadius, MIN_MARKER_RADIUS_DP);
+              const boundR = Math.min(radius, zoneW / 2, zoneH / 2);
               const pX = Number.isFinite(plant.positionX) ? plant.positionX : safeZoneWidthM / 2;
               const pY = Number.isFinite(plant.positionY) ? plant.positionY : safeZoneHeightM / 2;
-              const clampedX = Math.min(
-                Math.max(originX + pX * pxPerMeter, originX + physRadius),
-                originX + zoneW - physRadius,
-              );
-              const clampedY = Math.min(
-                Math.max(originY + pY * pxPerMeter, originY + physRadius),
-                originY + zoneH - physRadius,
-              );
+              const minX = originX + boundR;
+              const maxX = originX + zoneW - boundR;
+              const minY = originY + boundR;
+              const maxY = originY + zoneH - boundR;
+              const clampedX = Math.min(Math.max(originX + pX * pxPerMeter, minX), maxX);
+              const clampedY = Math.min(Math.max(originY + pY * pxPerMeter, minY), maxY);
               const selected = selectedId === plant.id;
+              const labelAbove = originY + zoneH - clampedY < boundR + 18;
 
               return (
                 <PlantMarker
@@ -232,6 +400,11 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
                   fillColor="#ffffff"
                   inkColor="#1c2418"
                   showLabel={safeScale >= 0.7}
+                  labelAbove={labelAbove}
+                  minDx={minX - clampedX}
+                  maxDx={maxX - clampedX}
+                  minDy={minY - clampedY}
+                  maxDy={maxY - clampedY}
                   onSelect={onSelect}
                   onDragEnd={onDragEnd}
                   onDragStart={onDragStart}

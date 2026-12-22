@@ -1,5 +1,6 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Globe, Moon, Smartphone, Sun, X } from 'lucide-react-native';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n, type Language } from '@/src/i18n';
 import { useTheme, type ThemeMode } from '@/src/theme/theme-context';
 
@@ -124,6 +125,7 @@ export function AuthSettingsModal({
 }) {
   const { theme, mode, setMode } = useTheme();
   const { language, setLanguage, t } = useI18n();
+  const { insets, topPadding } = useModalSafePadding();
 
   if (!visible) {
     return null;
@@ -137,7 +139,12 @@ export function AuthSettingsModal({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modalBackdrop}>
+      <View
+        style={[
+          styles.modalBackdrop,
+          { paddingTop: topPadding, paddingBottom: Math.max(insets.bottom, 16) },
+        ]}
+      >
         <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('auth.settings.title')}</Text>

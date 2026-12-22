@@ -53,7 +53,8 @@ const STATUS_COLOR: Record<SaveStatus, string> = {
 
 function EditorToolbarInner(props: Props) {
   const { t } = useI18n();
-  const { isCompact } = useResponsiveLayout();
+  const { width, isCompact } = useResponsiveLayout();
+  const isNarrowToolbar = width < 420;
   const { theme } = props;
 
   return (
@@ -143,13 +144,17 @@ function EditorToolbarInner(props: Props) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.actionsContent}
+          contentContainerStyle={[
+            styles.actionsContent,
+            isNarrowToolbar && styles.actionsContentNarrow,
+          ]}
         >
           <ToolBtn
             label={t('zoneEditor.toolbar.undoA11y')}
             icon={<Undo2 size={19} color={props.canUndo ? theme.tx : theme.mu} />}
             disabled={!props.canUndo}
             onPress={props.onUndo}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
           <ToolBtn
@@ -157,33 +162,38 @@ function EditorToolbarInner(props: Props) {
             icon={<Redo2 size={19} color={props.canRedo ? theme.tx : theme.mu} />}
             disabled={!props.canRedo}
             onPress={props.onRedo}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
-          <View style={[styles.separator, { backgroundColor: theme.bd }]} />
+          <View style={[styles.separator, isNarrowToolbar && styles.separatorNarrow, { backgroundColor: theme.bd }]} />
           <ToolBtn
             label={t('zoneEditor.toolbar.zoomOutA11y')}
             icon={<Minus size={19} color={theme.tx} />}
             onPress={props.onZoomOut}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
           <ToolBtn
             label={t('zoneEditor.toolbar.zoomInA11y')}
             icon={<Plus size={19} color={theme.tx} />}
             onPress={props.onZoomIn}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
           <ToolBtn
             label={t('zoneEditor.toolbar.fitA11y')}
             icon={<Maximize size={19} color={theme.tx} />}
             onPress={props.onFit}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
-          <View style={[styles.separator, { backgroundColor: theme.bd }]} />
+          <View style={[styles.separator, isNarrowToolbar && styles.separatorNarrow, { backgroundColor: theme.bd }]} />
           <ToolBtn
             label={t('zoneEditor.toolbar.gridA11y')}
             icon={<Grid3x3 size={19} color={props.showGrid ? theme.ac : theme.mu} />}
             active={props.showGrid}
             onPress={props.onToggleGrid}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
           <ToolBtn
@@ -191,14 +201,16 @@ function EditorToolbarInner(props: Props) {
             icon={<Magnet size={19} color={props.snapToGrid ? theme.ac : theme.mu} />}
             active={props.snapToGrid}
             onPress={props.onToggleSnap}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
-          <View style={[styles.separator, { backgroundColor: theme.bd }]} />
+          <View style={[styles.separator, isNarrowToolbar && styles.separatorNarrow, { backgroundColor: theme.bd }]} />
           <ToolBtn
             label={t('zoneEditor.toolbar.duplicateA11y')}
             icon={<Copy size={19} color={props.hasSelection ? theme.tx : theme.mu} />}
             disabled={!props.hasSelection}
             onPress={props.onDuplicate}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
           <ToolBtn
@@ -206,6 +218,7 @@ function EditorToolbarInner(props: Props) {
             icon={<Trash2 size={19} color={props.hasSelection ? theme.danger : theme.mu} />}
             disabled={!props.hasSelection}
             onPress={props.onDelete}
+            narrow={isNarrowToolbar}
             theme={theme}
           />
         </ScrollView>
@@ -219,6 +232,7 @@ function ToolBtn({
   onPress,
   disabled,
   active,
+  narrow,
   label,
   theme,
 }: {
@@ -226,6 +240,7 @@ function ToolBtn({
   onPress: () => void;
   disabled?: boolean;
   active?: boolean;
+  narrow?: boolean;
   label: string;
   theme: { bd: string; ac: string };
 }) {
@@ -236,6 +251,7 @@ function ToolBtn({
       onPress={onPress}
       style={[
         styles.toolBtn,
+        narrow && styles.toolBtnNarrow,
         active && [styles.toolBtnActive, { borderColor: theme.ac }],
       ]}
       hitSlop={4}
@@ -334,12 +350,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     gap: 4,
   },
+  actionsContentNarrow: {
+    paddingHorizontal: 6,
+    gap: 2,
+  },
   toolBtn: {
     minWidth: 44,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 10,
+  },
+  toolBtnNarrow: {
+    minWidth: 38,
+    minHeight: 40,
   },
   toolBtnActive: {
     borderWidth: 1,
@@ -348,6 +372,9 @@ const styles = StyleSheet.create({
     width: 1,
     height: 20,
     marginHorizontal: 4,
+  },
+  separatorNarrow: {
+    marginHorizontal: 2,
   },
 });
 

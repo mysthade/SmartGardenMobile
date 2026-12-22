@@ -19,6 +19,7 @@ import type { AttachmentDto } from '@smart-garden/types';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey, ApiClientError, resolveAssetUrl } from '@/src/lib/api';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { normalizeImageMimeType, readUriAsBlob, uploadBlobWithTimeout } from '../../lib/photo-upload';
 
@@ -31,6 +32,7 @@ const MAX_PHOTOS_PER_PLANT = 2;
 
 function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
   const { t } = useI18n();
+  const { insets, topPadding } = useModalSafePadding();
   const queryClient = useQueryClient();
 
   const {
@@ -283,7 +285,12 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
         animationType="slide"
         onRequestClose={handleCancelPick}
       >
-        <View style={styles.modalOverlay}>
+        <View
+          style={[
+            styles.modalOverlay,
+            { paddingTop: topPadding, paddingBottom: Math.max(insets.bottom, 16) },
+          ]}
+        >
           <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.photos.modalTitle')}</Text>

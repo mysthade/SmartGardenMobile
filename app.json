@@ -2,7 +2,7 @@
   "expo": {
     "name": "Smart Garden",
     "slug": "SmartGardenMobile",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "smartgarden",
@@ -24,7 +24,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.smartgarden.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -34,6 +34,19 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#f6faf6",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#101a13"
+          }
+        }
+      ],
       [
         "expo-image-picker",
         {

@@ -14,6 +14,7 @@ import {
 import { X } from 'lucide-react-native';
 import type { PlantTypeDto } from '@smart-garden/types';
 import { useI18n } from '../../../../i18n';
+import { useModalSafePadding } from '../../../../hooks/use-responsive';
 import { getPlantStatusInfo } from '../../lib/gardens-helpers';
 
 type Theme = {
@@ -63,13 +64,19 @@ function AddPlantModalInner({
   onClose,
 }: AddPlantModalProps) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   if (!open) return null;
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.modalOverlay}>
-        <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+        <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+        <View
+          style={[
+            styles.modalSheet,
+            { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+          ]}
+        >
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>
               {t('gardens.modal.addPlant.title')}

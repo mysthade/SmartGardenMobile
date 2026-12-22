@@ -13,6 +13,7 @@ import {
 import { X } from 'lucide-react-native';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { useI18n } from '../../../../i18n';
+import { useModalSafePadding } from '../../../../hooks/use-responsive';
 
 type Theme = {
   pn: string;
@@ -50,13 +51,19 @@ function HarvestModalInner({
   onClose,
 }: HarvestModalProps) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   if (!plant) return null;
 
   return (
     <Modal visible={Boolean(plant)} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.modalOverlay}>
-        <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+        <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+        <View
+          style={[
+            styles.modalSheet,
+            { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+          ]}
+        >
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>
               {t('gardens.modal.harvest.title', { name: plant.name })}

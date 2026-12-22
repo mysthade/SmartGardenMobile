@@ -1,11 +1,13 @@
 import {
   axisLengthForRows,
+  clampCanvasOffset,
   clampMarkerInZone,
   computePxPerMeter,
   maxRowsForAxis,
   metersToPixels,
   pixelsToMeters,
   placePoint,
+  resolveVisibleGridStep,
   rowStripLengthM,
   screenToWorld,
   shouldSnapToRows,
@@ -213,5 +215,98 @@ describe('Web-Mobile координатна сумісність та реаль
     expect(clamped.x + 0.2).toBeLessThanOrEqual(4);
     expect(clamped.y - 0.2).toBeGreaterThanOrEqual(0);
     expect(clamped.y + 0.2).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('clampCanvasOffset', () => {
+  it('утримує грядку в межах [padding, stage - padding], коли вона вміщується', () => {
+    const res = clampCanvasOffset({
+      offsetX: 500,
+      offsetY: -500,
+      stageW: 372,
+      stageH: 600,
+      zoneW: 300,
+      zoneH: 200,
+      padding: 16,
+    });
+    // innerW = 340, innerH = 568 → maxOffsetX = 20, maxOffsetY = 184
+    expect(res.maxOffsetX).toBe(20);
+    expect(res.maxOffsetY).toBe(184);
+    expect(res.offsetX).toBe(20);
+    expect(res.offsetY).toBe(-184);
+
+    const originX = (372 - 300) / 2 + res.offsetX;
+    const originY = (600 - 200) / 2 + res.offsetY;
+    expect(originX + 300).toBeLessThanOrEqual(372 - 16);
+    expect(originY).toBeGreaterThanOrEqual(16);
+  });
+
+  it('блокує рух при точному вписуванні грядки у рамку', () => {
+    const res = clampCanvasOffset({
+      offsetX: 40,
+      offsetY: -40,
+      stageW: 372,
+      stageH: 372,
+      zoneW: 340,
+      zoneH: 340,
+      padding: 16,
+    });
+    expect(res.maxOffsetX).toBe(0);
+    expect(res.maxOffsetY).toBe(0);
+    expect(res.offsetX).toBe(0);
+    expect(res.offsetY).toBe(0);
+  });
+
+  it('при масштабуванні (>1x) не дозволяє відірвати краї грядки від рамки', () => {
+    const res = clampCanvasOffset({
+      offsetX: -999,
+      offsetY: 999,
+      stageW: 372,
+      stageH: 500,
+      zoneW: 600,
+      zoneH: 600,
+      padding: 16,
+    });
+    // innerW = 340 → maxOffsetX = |340 - 600| / 2 = 130
+    // innerH = 468 → maxOffsetY = |468 - 600| / 2 = 66
+    expect(res.maxOffsetX).toBe(130);
+    expect(res.maxOffsetY).toBe(66);
+    expect(res.offsetX).toBe(-130);
+    expect(res.offsetY).toBe(66);
+
+    const originX = (372 - 600) / 2 + res.offsetX;
+    const originY = (500 - 600) / 2 + res.offsetY;
+    expect(originX + 600).toBeGreaterThanOrEqual(372 - 16);
+    expect(originY).toBeLessThanOrEqual(16);
+  });
+
+  it('безпечно обробляє нульові або невалідні розміри', () => {
+    expect(
+      clampCanvasOffset({
+        offsetX: 10,
+        offsetY: 20,
+        stageW: 0,
+        stageH: 0,
+        zoneW: 300,
+        zoneH: 200,
+      }),
+    ).toEqual({ offsetX: 0, offsetY: 0, maxOffsetX: 0, maxOffsetY: 0 });
+  });
+});
+
+describe('resolveVisibleGridStep', () => {
+  it('зберігає базовий крок, якщо відстань між лініями достатня', () => {
+    expect(resolveVisibleGridStep(0.25, 60)).toBe(0.25);
+  });
+
+  it('подвоює крок для великих зон із малим pxPerMeter', () => {
+    expect(resolveVisibleGridStep(0.25, 20)).toBe(0.5);
+    expect(resolveVisibleGridStep(0.25, 10)).toBe(1);
+  });
+
+  it('безпечно обробляє невалідні аргументи', () => {
+    expect(resolveVisibleGridStep(0, 40)).toBe(0.25);
+    expect(resolveVisibleGridStep(0.5, 0)).toBe(0.5);
+    expect(resolveVisibleGridStep(Number.NaN, -5)).toBe(0.25);
   });
 });

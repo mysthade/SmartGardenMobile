@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, CheckCircle2, Lock, Map, Plus, Trees } from 'lucide-react-native';
 
@@ -82,6 +82,13 @@ export default function GardensScreen() {
   const queryClient = useQueryClient();
 
   const [selectedGardenId, setSelectedGardenId] = useState<string | null>(null);
+  const { gardenId: routeGardenId } = useLocalSearchParams<{ gardenId?: string }>();
+
+  useEffect(() => {
+    if (routeGardenId) {
+      setSelectedGardenId(routeGardenId);
+    }
+  }, [routeGardenId]);
   const [expandedZones, setExpandedZones] = useState<Record<string, boolean>>({});
   const [highlightedPlantId, setHighlightedPlantId] = useState<string | null>(null);
 

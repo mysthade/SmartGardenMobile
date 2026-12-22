@@ -6,6 +6,7 @@ import { createPlantTypeSchema } from '@smart-garden/validation';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { api, newIdempotencyKey } from '@/src/lib/api';
 import { PLANT_CATEGORY_LABEL, plantCategoryLabel } from '@/src/lib/zone-labels';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, useI18n } from '@/src/i18n';
 import type { CatalogTheme } from './PlantCatalogSheet';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -18,6 +19,7 @@ type Props = {
 
 export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [category, setCategory] = useState('OTHER');
@@ -40,9 +42,14 @@ export function CreatePlantTypeModal({ open, onClose, theme }: Props) {
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { paddingTop: topPadding }]}>
           <Pressable style={styles.backdrop} onPress={onClose} />
-          <View style={[styles.sheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+          <View
+            style={[
+              styles.sheet,
+              { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+            ]}
+          >
             <View style={styles.header}>
               <Text style={[styles.title, { color: theme.tx }]}>{t('zoneEditor.createType.title')}</Text>
               <Pressable hitSlop={10} onPress={onClose}>

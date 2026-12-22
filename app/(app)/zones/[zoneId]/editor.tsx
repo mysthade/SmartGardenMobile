@@ -132,7 +132,12 @@ export default function ZoneEditorScreen() {
 
   if (layoutQuery.isLoading) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+      <View
+        style={[
+          styles.center,
+          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+        ]}
+      >
         <ActivityIndicator size="large" color={theme.ac} />
         <Text style={[styles.centerText, { color: theme.mu }]}>{t('zoneEditor.loading')}</Text>
       </View>
@@ -141,7 +146,12 @@ export default function ZoneEditorScreen() {
 
   if (layoutQuery.isError || !zoneId) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+      <View
+        style={[
+          styles.center,
+          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+        ]}
+      >
         <Leaf size={40} color={theme.mu} />
         <Text style={[styles.centerText, { color: theme.mu }]}>
           {zoneId
@@ -156,7 +166,12 @@ export default function ZoneEditorScreen() {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
       <EditorToolbar
         zoneName={zone.name || t('zoneEditor.fallbackZone')}
         zoneType={zoneType}
@@ -215,7 +230,7 @@ export default function ZoneEditorScreen() {
         <Pressable
           accessibilityLabel={t('zoneEditor.openCatalogA11y')}
           onPress={() => setCatalogOpen(true)}
-          style={[styles.fab, { backgroundColor: theme.ac, bottom: insets.bottom + 20 }]}
+          style={[styles.fab, { backgroundColor: theme.ac, bottom: insets.bottom + 24, right: 24 }]}
         >
           <Plus size={20} color="#fff" />
           <Text style={styles.fabText}>{t('zoneEditor.plantBtn')}</Text>

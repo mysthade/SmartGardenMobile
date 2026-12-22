@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
 import { Path } from 'react-native-svg';
+import { resolveVisibleGridStep } from '../lib/geometry';
 
 type GridLayerProps = {
   widthM: number;
@@ -31,7 +32,8 @@ function GridLayerInner({
   originY = 0,
 }: GridLayerProps) {
   const { minorPath, majorPath } = useMemo(() => {
-    const stepPx = gridStepM * pxPerMeter;
+    const effectiveStepM = resolveVisibleGridStep(gridStepM, pxPerMeter);
+    const stepPx = effectiveStepM * pxPerMeter;
     const w = widthM * pxPerMeter;
     const h = heightM * pxPerMeter;
     if (stepPx <= 0 || w <= 0 || h <= 0) {
@@ -40,8 +42,8 @@ function GridLayerInner({
     const ox = +originX.toFixed(2);
     const oy = +originY.toFixed(2);
 
-    const vLines = Math.round(widthM / gridStepM);
-    const hLines = Math.round(heightM / gridStepM);
+    const vLines = Math.round(widthM / effectiveStepM);
+    const hLines = Math.round(heightM / effectiveStepM);
 
     const minor: string[] = [];
     const major: string[] = [];

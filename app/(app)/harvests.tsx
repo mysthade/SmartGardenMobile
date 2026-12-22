@@ -337,7 +337,12 @@ export default function HarvestsScreen() {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 10 }]}>
+    <View
+      style={[
+        styles.screen,
+        { backgroundColor: theme.bg, paddingTop: insets.top + 10, paddingBottom: insets.bottom },
+      ]}
+    >
       <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Top Bar */}
       <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>

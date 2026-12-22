@@ -14,7 +14,7 @@ import { Plus, Search, X } from 'lucide-react-native';
 import { api } from '@/src/lib/api';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { CATEGORY_EMOJI, plantCategoryLabel } from '@/src/lib/zone-labels';
-import { useResponsiveLayout } from '@/src/hooks/use-responsive';
+import { useModalSafePadding, useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { useZoneEditorStore } from '../store';
 
@@ -49,6 +49,7 @@ export function PlantCatalogSheet({
 }: Props) {
   const { t } = useI18n();
   const { width, modalSheetStyle } = useResponsiveLayout();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const sidePanelWidth = Math.min(280, Math.max(220, Math.round(width * 0.36)));
   const catalog = useZoneEditorStore((s) => s.catalog);
   const setCatalog = useZoneEditorStore((s) => s.setCatalog);
@@ -105,7 +106,9 @@ export function PlantCatalogSheet({
   const content = (
     <View
       style={[
-        asSidePanel ? [styles.sidePanel, { width: sidePanelWidth }] : [styles.sheet, modalSheetStyle],
+        asSidePanel
+          ? [styles.sidePanel, { width: sidePanelWidth }]
+          : [styles.sheet, modalSheetStyle, { paddingBottom: bottomPadding }],
         { backgroundColor: theme.pn, borderColor: theme.bd },
       ]}
     >
@@ -214,7 +217,7 @@ export function PlantCatalogSheet({
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { paddingTop: topPadding }]}>
           <Pressable style={styles.backdrop} onPress={onClose} />
           {content}
         </View>

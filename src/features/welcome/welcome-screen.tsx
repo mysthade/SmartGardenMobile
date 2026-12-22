@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthBackground, PrimaryButton } from '@/src/components/auth/auth-chrome';
 import { BackButton, ThemeToggleButton } from '@/src/components/auth/icon-buttons';
@@ -16,12 +16,20 @@ export default function WelcomeScreen() {
   const { theme } = useTheme();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight, isCompact, isWide } = useResponsiveLayout();
-  const wideCardStyle = isWide ? { width: '100%' as const, maxWidth: 560, alignSelf: 'center' as const } : undefined;
+  const {
+    width: windowWidth,
+    height: windowHeight,
+    isCompact,
+    isWide,
+    isShortViewport,
+  } = useResponsiveLayout();
+  const wideCardStyle = isWide
+    ? { width: '100%' as const, maxWidth: 560, alignSelf: 'center' as const }
+    : undefined;
 
-  const heroWidth = Math.min(windowWidth * 0.82, 340);
-  const heroHeight = (heroWidth * 190) / 300;
-  const heroScale = windowHeight < 700 ? 0.82 : 1;
+  const usableHeight = Math.max(460, windowHeight - insets.top - insets.bottom);
+  const heroHeight = Math.max(82, Math.min(156, Math.round(usableHeight * (isShortViewport ? 0.16 : 0.21))));
+  const heroWidth = Math.min(windowWidth * 0.76, Math.round((heroHeight * 300) / 190));
 
   const features: Array<{ icon: string; label: string }> = [
     { icon: '🗺️', label: t('welcome.featurePlanner') },
@@ -31,13 +39,11 @@ export default function WelcomeScreen() {
 
   return (
     <AuthBackground>
-      <ScrollView
-        contentContainerStyle={[
-          s.scrollContent,
-          { paddingTop: insets.top + 12, minHeight: windowHeight },
+      <View
+        style={[
+          s.screenContent,
+          { paddingTop: insets.top + 8 },
         ]}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
       >
         <View style={[s.topZone, wideCardStyle]}>
           <View style={styles.topRow}>
@@ -48,16 +54,18 @@ export default function WelcomeScreen() {
             </View>
           </View>
 
-          <Text style={[s.logo, { color: theme.ac2 }]}>🌱 {t('common.appName')}</Text>
+          <Text style={[s.logo, { color: theme.ac2, fontSize: isCompact ? 21 : 23 }]}>
+            🌱 {t('common.appName')}
+          </Text>
 
-          <View style={{ transform: [{ scale: heroScale }] }}>
-            <GardenHero theme={theme} width={heroWidth} height={heroHeight} />
-          </View>
+          <GardenHero theme={theme} width={heroWidth} height={heroHeight} />
 
-          <View style={s.chips}>
-            <HintChip theme={theme} text={t('welcome.chipTasks')} />
-            <HintChip theme={theme} text={t('welcome.chipJournal')} />
-          </View>
+          {!isShortViewport ? (
+            <View style={s.chips}>
+              <HintChip theme={theme} text={t('welcome.chipTasks')} />
+              <HintChip theme={theme} text={t('welcome.chipJournal')} />
+            </View>
+          ) : null}
         </View>
 
         <View
@@ -67,12 +75,21 @@ export default function WelcomeScreen() {
             {
               backgroundColor: theme.pn,
               borderColor: theme.bd,
-              paddingBottom: Math.max(insets.bottom, 16) + 8,
+              paddingBottom: Math.max(insets.bottom, 12) + 8,
               ...sheetShadow(theme),
             },
           ]}
         >
-          <Text style={[s.title, { color: theme.tx, fontSize: isCompact ? 24 : 28, lineHeight: isCompact ? 30 : 34 }]}>
+          <Text
+            style={[
+              s.title,
+              {
+                color: theme.tx,
+                fontSize: isCompact ? 22 : 24,
+                lineHeight: isCompact ? 27 : 29,
+              },
+            ]}
+          >
             {t('welcome.titleLine1')}{'\n'}
             <Text style={{ color: theme.ac2 }}>{t('welcome.titleAccent')}</Text>
           </Text>
@@ -82,9 +99,16 @@ export default function WelcomeScreen() {
 
           <View style={s.features}>
             {features.map((f) => (
-              <View key={f.label} style={[s.feature, { backgroundColor: theme.ac3, minWidth: isCompact ? 88 : 96 }]}>
+              <View key={f.label} style={[s.feature, { backgroundColor: theme.ac3 }]}>
                 <Text style={s.featureIcon}>{f.icon}</Text>
-                <Text style={[s.featureLabel, { color: theme.tx }]}>{f.label}</Text>
+                <Text
+                  style={[s.featureLabel, { color: theme.tx }]}
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                >
+                  {f.label}
+                </Text>
               </View>
             ))}
           </View>
@@ -94,7 +118,7 @@ export default function WelcomeScreen() {
           </PrimaryButton>
           <GhostLoginButton />
         </View>
-      </ScrollView>
+      </View>
     </AuthBackground>
   );
 }
@@ -128,7 +152,9 @@ function HintChip({ theme, text }: { theme: ThemeTokens; text: string }) {
         },
       ]}
     >
-      <Text style={[s.chipText, { color: theme.tx }]}>{text}</Text>
+      <Text style={[s.chipText, { color: theme.tx }]} numberOfLines={1}>
+        {text}
+      </Text>
     </View>
   );
 }

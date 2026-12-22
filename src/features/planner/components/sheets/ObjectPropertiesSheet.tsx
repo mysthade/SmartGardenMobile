@@ -158,7 +158,7 @@ export function ObjectPropertiesSheet({
       <ModalKeyboardView>
         <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(16, insets.bottom) }]}>
+        <View style={[styles.sheet, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom + 16, 24) }]}>
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: border }]}>
             <View style={styles.headerTitleWrap}>

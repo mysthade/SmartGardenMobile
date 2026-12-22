@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { useI18n } from '../../../../i18n';
+import { useModalSafePadding } from '../../../../hooks/use-responsive';
 import { getZoneTypes } from '../../lib/gardens-helpers';
 
 type Theme = {
@@ -59,14 +60,20 @@ function AddZoneModalInner({
   onClose,
 }: AddZoneModalProps) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   if (!open) return null;
   const zoneTypes = getZoneTypes();
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <ModalKeyboardView>
-        <View style={styles.modalOverlay}>
-        <View style={[styles.modalSheet, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+        <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+        <View
+          style={[
+            styles.modalSheet,
+            { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+          ]}
+        >
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: theme.tx }]}>
               {t('gardens.modal.addZone.title')}

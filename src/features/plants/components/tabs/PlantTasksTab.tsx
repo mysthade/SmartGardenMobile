@@ -30,6 +30,7 @@ import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
 
@@ -40,6 +41,7 @@ interface PlantTasksTabProps {
 
 function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
   const { t } = useI18n();
+  const { bottomPadding, topPadding } = useModalSafePadding();
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -284,8 +286,13 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
 
       <Modal visible={isModalOpen} transparent animationType="slide" onRequestClose={() => setIsModalOpen(false)}>
         <ModalKeyboardView>
-          <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+          <View style={[styles.modalOverlay, { paddingTop: topPadding }]}>
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: theme.pn, borderColor: theme.bd, paddingBottom: bottomPadding },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.tx }]}>{t('plant.tasks.modalTitle')}</Text>
               <Pressable hitSlop={10} onPress={() => setIsModalOpen(false)}>
@@ -411,7 +418,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 10,
   },
-  emptyTitle: { fontSize: 16, fontWeight: '800', marginTop: 12 },
+  emptyTitle: { fontSize: 16, fontWeight: '800', marginTop: 12, textAlign: 'center' },
   emptySubtitle: { fontSize: 13, textAlign: 'center', marginTop: 4, marginBottom: 16 },
   emptyActionBtn: {
     flexDirection: 'row',

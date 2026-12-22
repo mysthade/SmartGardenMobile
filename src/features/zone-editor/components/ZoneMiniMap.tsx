@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { computePxPerMeter } from '@/src/features/zone-editor/lib/geometry';
 import { api } from '@/src/lib/api';
@@ -107,27 +107,38 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
               <Stop offset="0" stopColor={theme.name === 'dark' ? '#2a3a2c' : '#c7a17a'} />
               <Stop offset="1" stopColor={theme.name === 'dark' ? '#1d2a1f' : '#a97e52'} />
             </LinearGradient>
+            <ClipPath id={`mm-clip-${zoneId}`}>
+              <Rect
+                x={originX}
+                y={originY}
+                width={drawW}
+                height={drawH}
+                rx={Math.min(10, drawW * 0.04, drawH * 0.04)}
+              />
+            </ClipPath>
           </Defs>
           <Rect
             x={originX}
             y={originY}
             width={drawW}
             height={drawH}
-            rx={Math.min(10, drawW * 0.04)}
+            rx={Math.min(10, drawW * 0.04, drawH * 0.04)}
             fill={`url(#mm-${zoneId})`}
             stroke={theme.bd}
             strokeWidth={1}
           />
-          <GridLayer
-            widthM={widthM}
-            heightM={heightM}
-            pxPerMeter={pxPerMeter}
-            gridStepM={0.25}
-            minorColor={theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
-            majorColor={theme.name === 'dark' ? 'rgba(63,174,109,0.35)' : 'rgba(47,143,87,0.35)'}
-            originX={originX}
-            originY={originY}
-          />
+          <G clipPath={`url(#mm-clip-${zoneId})`}>
+            <GridLayer
+              widthM={widthM}
+              heightM={heightM}
+              pxPerMeter={pxPerMeter}
+              gridStepM={0.25}
+              minorColor={theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
+              majorColor={theme.name === 'dark' ? 'rgba(63,174,109,0.35)' : 'rgba(47,143,87,0.35)'}
+              originX={originX}
+              originY={originY}
+            />
+          </G>
           {plants.map((plant) => {
             const rawPlantSize = Number(plant.size) || 0.4;
             const r = Math.max(MIN_MARKER_RADIUS_DP, (rawPlantSize * pxPerMeter) / 2);

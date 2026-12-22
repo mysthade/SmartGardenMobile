@@ -13,6 +13,7 @@ import {
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { SubmitButton } from '@/src/components/auth/submit-button';
 import { useAuth } from '@/src/features/auth/auth-context';
+import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -24,6 +25,7 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const { theme } = useTheme();
   const { t } = useI18n();
+  const { insets, topPadding } = useModalSafePadding();
   const passwordRef = useRef<TextInput>(null);
 
   const [email, setEmail] = useState('');
@@ -172,7 +174,12 @@ export default function LoginScreen() {
           onRequestClose={() => setRecoveryMode(null)}
         >
           <ModalKeyboardView>
-            <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalOverlay,
+                { paddingTop: topPadding, paddingBottom: Math.max(insets.bottom, 16) },
+              ]}
+            >
             <View style={[styles.modalCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
               <ScrollView
                 keyboardShouldPersistTaps="handled"
@@ -310,7 +317,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  forgotWrap: { alignItems: 'flex-end', marginTop: 10 },
+  forgotWrap: { alignItems: 'flex-end', marginTop: 8 },
   forgot: { fontSize: 13, fontWeight: '700' },
   modalOverlay: {
     flex: 1,
