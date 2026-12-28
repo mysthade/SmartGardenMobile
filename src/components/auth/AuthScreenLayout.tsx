@@ -5,6 +5,7 @@ import {
   Platform,
   type StyleProp,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   TouchableWithoutFeedback,
@@ -28,7 +29,7 @@ export interface AuthScreenLayoutProps {
   topBar?: ReactNode;
   contentContainerStyle?: StyleProp<ViewStyle>;
   sheetStyle?: StyleProp<ViewStyle>;
-  scrollViewRef?: React.RefObject<ScrollView | null>;
+  scrollViewRef?: React.RefObject<ScrollViewInstance | null>;
   testID?: string;
 }
 
@@ -56,7 +57,7 @@ export function AuthScreenLayout({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const internalScrollRef = useRef<ScrollView | null>(null);
+  const internalScrollRef = useRef<ScrollViewInstance | null>(null);
   const activeScrollRef = scrollViewRef ?? internalScrollRef;
 
   useEffect(() => {

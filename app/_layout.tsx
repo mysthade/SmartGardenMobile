@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, StyleSheet, View, type AppStateStatus } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OfflineScreen } from '@/src/components/OfflineScreen';
@@ -56,7 +56,7 @@ function AppLifecycleBridge() {
 
     prewarm();
 
-    let lastAppState: AppStateStatus = AppState.currentState;
+    let lastAppState: string | null | undefined = AppState.currentState;
     const sub = AppState.addEventListener('change', (nextState) => {
       if (Platform.OS !== 'web') {
         focusManager.setFocused(nextState === 'active');

@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "smartgarden",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#f6faf6"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.smartgarden.app"

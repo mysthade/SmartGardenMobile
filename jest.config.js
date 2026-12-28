@@ -25,7 +25,15 @@ module.exports = {
     '^.+\\.tsx?$': [
       'ts-jest',
       {
-        tsconfig: { module: 'CommonJS', moduleResolution: 'Node', jsx: 'react-jsx' },
+        tsconfig: {
+          module: 'CommonJS',
+          moduleResolution: 'Node',
+          jsx: 'react-jsx',
+          paths: {
+            '@/*': ['./*'],
+            'react-native': ['./node_modules/react-native/types_generated/index.d.ts'],
+          },
+        },
       },
     ],
   },

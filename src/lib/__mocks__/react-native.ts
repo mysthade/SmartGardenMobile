@@ -41,7 +41,12 @@ function createMockComponent(name: string) {
 export const View = createMockComponent('View');
 export const Text = createMockComponent('Text');
 export const TextInput = createMockComponent('TextInput');
-export const Pressable = createMockComponent('Pressable');
+export const Pressable = React.forwardRef<unknown, Record<string, unknown>>((props, ref) => {
+  const resolvedStyle =
+    typeof props.style === 'function' ? props.style({ pressed: false }) : props.style;
+  return React.createElement('Pressable', { ...props, style: resolvedStyle, ref });
+});
+Pressable.displayName = 'Pressable';
 export const ScrollView = createMockComponent('ScrollView');
 export const KeyboardAvoidingView = createMockComponent('KeyboardAvoidingView');
 export const TouchableWithoutFeedback = createMockComponent('TouchableWithoutFeedback');

@@ -1,7 +1,7 @@
 import { registerSchema } from '@smart-garden/validation';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, type TextInput, View } from 'react-native';
+import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
 import { Check, X } from 'lucide-react-native';
 import {
   AuthField,
@@ -27,9 +27,9 @@ export default function RegisterScreen() {
   const { t } = useI18n();
   const isDark = theme.name === 'dark';
 
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

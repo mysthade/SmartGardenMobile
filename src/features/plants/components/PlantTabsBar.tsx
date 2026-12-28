@@ -1,5 +1,5 @@
 import { memo, useRef, useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { useI18n } from '@/src/i18n';
 import { getPlantTabs, type PlantTabKey } from '../lib/plant-helpers';
@@ -19,7 +19,7 @@ function PlantTabsBarInner({
 }: PlantTabsBarProps) {
   useI18n();
   const tabs = getPlantTabs();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     // Scroll active tab into view if needed

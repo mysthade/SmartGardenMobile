@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { useI18n } from '@/src/i18n';
@@ -30,6 +31,8 @@ export interface AuthFieldProps {
   keyboardType?: 'default' | 'email-address';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   autoComplete?: 'email' | 'password' | 'new-password' | 'name';
+  autoCorrect?: boolean;
+  maxLength?: number;
   secureTextEntry?: boolean;
   textContentType?: 'emailAddress' | 'password' | 'newPassword' | 'name';
   returnKeyType?: ReturnKeyTypeOptions;
@@ -42,7 +45,7 @@ export interface AuthFieldProps {
  * Поле форми auth-екранів: лейбл (--mu) + "коробка" з іконкою зліва,
  * рамка --bd 1.5, фон --bg, підсвітка --ac у фокусі або при успіху, червона рамка при помилці.
  */
-export const AuthField = forwardRef<TextInput, AuthFieldProps>(function AuthField(props, ref) {
+export const AuthField = forwardRef<TextInputInstance, AuthFieldProps>(function AuthField(props, ref) {
   const { theme } = useTheme();
   const {
     label,

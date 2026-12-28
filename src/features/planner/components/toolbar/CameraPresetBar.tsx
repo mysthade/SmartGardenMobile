@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import {
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -51,7 +52,7 @@ export const CameraPresetBar = React.memo(function CameraPresetBar({
   theme,
 }: CameraPresetBarProps) {
   const { t } = useI18n();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   return (
     <View style={styles.outerContainer} pointerEvents="box-none">

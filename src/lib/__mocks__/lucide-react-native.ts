@@ -21,3 +21,6 @@ export const Sprout = createIconMock('Sprout');
 export const AlertTriangle = createIconMock('AlertTriangle');
 export const Globe = createIconMock('Globe');
 export const Languages = createIconMock('Languages');
+export const KeyRound = createIconMock('KeyRound');
+export const MailCheck = createIconMock('MailCheck');
+export const ShieldCheck = createIconMock('ShieldCheck');

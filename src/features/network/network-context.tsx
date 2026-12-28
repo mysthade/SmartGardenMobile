@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 
 export interface NetworkContextValue {
   /** Чи підключений пристрій до мережі (Wi-Fi / Cellular). */
@@ -106,7 +106,7 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    let lastAppState: AppStateStatus = AppState.currentState;
+    let lastAppState: string | null | undefined = AppState.currentState;
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       const returnedToActive = lastAppState !== 'active' && nextState === 'active';
       lastAppState = nextState;

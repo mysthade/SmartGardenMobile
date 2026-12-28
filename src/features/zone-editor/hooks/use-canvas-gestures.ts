@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Gesture, type ComposedGesture } from 'react-native-gesture-handler';
+import { Gesture } from 'react-native-gesture-handler';
 import { runOnJS, type SharedValue } from 'react-native-reanimated';
 
 export type PanBounds = { minX: number; maxX: number; minY: number; maxY: number };
@@ -45,7 +45,7 @@ export function useCanvasGestures({
   panTranslateX,
   panTranslateY,
   pinchScale,
-}: Options): ComposedGesture {
+}: Options) {
   return useMemo(() => {
     const pan = Gesture.Pan()
       .minDistance(PAN_MIN_DISTANCE)

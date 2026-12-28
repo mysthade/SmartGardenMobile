@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Session, User } from '@prisma/client';
 import type {
@@ -20,6 +20,7 @@ import type {
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
 import {
+  AppHttpException,
   conflict,
   forbidden,
   notFound,
@@ -194,12 +195,24 @@ export class AuthService {
 
     const normalizedEmail = normalizeEmail(input.email);
     const user = await this.prisma.user.findUnique({ where: { normalizedEmail } });
-    if (user && !user.deletedAt && !user.emailVerifiedAt) {
-      await this.issueEmailVerification(user);
+    if (!user || user.deletedAt) {
+      throw notFound('Користувача з такою поштою не знайдено');
+    }
+    if (user.emailVerifiedAt) {
+      throw conflict('Ця пошта вже підтверджена. Можна увійти');
+    }
+
+    const delivered = await this.issueEmailVerification(user);
+    if (!delivered) {
+      throw new AppHttpException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'INTERNAL_ERROR',
+        'Не вдалося надіслати лист із кодом. Спробуйте пізніше',
+      );
     }
 
     return {
-      message: 'Якщо обліковий запис існує, ми надіслали код для підтвердження',
+      message: 'Код підтвердження надіслано на пошту',
     };
   }
 
@@ -335,26 +348,35 @@ export class AuthService {
 
     const normalizedEmail = normalizeEmail(input.email);
     const user = await this.prisma.user.findUnique({ where: { normalizedEmail } });
-    if (user && !user.deletedAt) {
-      const token = generateVerificationCode();
-      await this.prisma.$transaction([
-        this.prisma.passwordResetToken.updateMany({
-          where: { userId: user.id, usedAt: null },
-          data: { usedAt: new Date() },
-        }),
-        this.prisma.passwordResetToken.create({
-          data: {
-            userId: user.id,
-            tokenHash: sha256(token),
-            expiresAt: new Date(Date.now() + this.passwordResetTtlSeconds * 1000),
-          },
-        }),
-      ]);
-      await this.mail.sendPasswordReset(user.email, user.name, token);
+    if (!user || user.deletedAt) {
+      throw notFound('Користувача з такою поштою не знайдено');
+    }
+
+    const token = generateVerificationCode();
+    await this.prisma.$transaction([
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: sha256(token),
+          expiresAt: new Date(Date.now() + this.passwordResetTtlSeconds * 1000),
+        },
+      }),
+    ]);
+    const delivered = await this.mail.sendPasswordReset(user.email, user.name, token);
+    if (!delivered) {
+      throw new AppHttpException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'INTERNAL_ERROR',
+        'Не вдалося надіслати лист із кодом. Спробуйте пізніше',
+      );
     }
 
     return {
-      message: 'Якщо обліковий запис існує, ми надіслали код для зміни пароля на пошту',
+      message: 'Код для відновлення пароля надіслано на пошту',
     };
   }
 
@@ -581,7 +603,7 @@ export class AuthService {
     this.csrf.clearCsrfCookie(res);
   }
 
-  private async issueEmailVerification(user: User): Promise<void> {
+  private async issueEmailVerification(user: User): Promise<boolean> {
     const token = generateVerificationCode();
     await this.prisma.$transaction([
       this.prisma.emailVerificationToken.updateMany({
@@ -596,7 +618,7 @@ export class AuthService {
         },
       }),
     ]);
-    await this.mail.sendEmailVerification(user.email, user.name, token);
+    return this.mail.sendEmailVerification(user.email, user.name, token);
   }
 
   private async toUserDto(user: User): Promise<UserPublicDto> {

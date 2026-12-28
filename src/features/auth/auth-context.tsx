@@ -7,7 +7,7 @@ import { api } from '@/src/lib/api';
 import { isNetworkError, isTransientServerError } from '@/src/lib/api-errors';
 import { refreshTokenStore, tokenStore } from '@/src/lib/token-store';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, createContext, type ReactNode } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UserPublicDto } from '@smart-garden/types';
 
@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // При поверненні з фону перевіряємо, чи потрібно відновити сесію
   useEffect(() => {
-    let lastState: AppStateStatus = AppState.currentState;
+    let lastState: string | null | undefined = AppState.currentState;
     const sub = AppState.addEventListener('change', (nextState) => {
       const returnedToForeground = lastState !== 'active' && nextState === 'active';
       lastState = nextState;
