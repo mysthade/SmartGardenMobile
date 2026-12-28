@@ -6,6 +6,7 @@ import type { MailService } from '../mail/mail.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { StorageService } from '../storage/storage.service';
 import { AuthService } from './auth.service';
+import { renderVerifyEmailPage } from './verify-email-page';
 import type { CookieService } from './cookie.service';
 import type { CsrfService } from './csrf.service';
 import type { PasswordService } from './password.service';
@@ -46,6 +47,8 @@ function createAuthServiceHarness(options?: {
       create: jest.fn().mockResolvedValue({ id: 'reset-1' }),
     },
     emailVerificationToken: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockResolvedValue({ id: 'verify-1' }),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'verify-1' }),
     },
@@ -187,7 +190,7 @@ describe('AuthService recovery & verification checks', () => {
       expect(mail.sendEmailVerification).not.toHaveBeenCalled();
     });
 
-    it('sends a 6-character code when user is unverified', async () => {
+    it('sends an opaque verification link token when user is unverified', async () => {
       const { service, prisma, mail } = createAuthServiceHarness({
         user: { ...activeUser, emailVerifiedAt: null },
         mailSendResult: true,
@@ -195,11 +198,11 @@ describe('AuthService recovery & verification checks', () => {
 
       const res = await service.resendVerification({ email: activeUser.email }, meta);
 
-      expect(res.message).toBe('Код підтвердження надіслано на пошту');
+      expect(res.message).toBe('Лист із посиланням для підтвердження надіслано на пошту');
       expect(prisma.emailVerificationToken.create).toHaveBeenCalledTimes(1);
       expect(mail.sendEmailVerification).toHaveBeenCalledTimes(1);
       const sentToken = mail.sendEmailVerification.mock.calls[0][2] as string;
-      expect(sentToken).toMatch(/^[A-Z0-9]{6}$/);
+      expect(sentToken.length).toBeGreaterThanOrEqual(40);
     });
 
     it('throws 503 when verification mail delivery fails', async () => {
@@ -266,6 +269,79 @@ describe('AuthService recovery & verification checks', () => {
         data: { passwordHash: 'hashed-new-password' },
       });
       expect(prisma.emailVerificationToken.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('verifyEmailByLink & HTML page', () => {
+    it('verifies account on valid unused unexpired token', async () => {
+      const unverifiedUser = { ...activeUser, emailVerifiedAt: null };
+      const { service, prisma } = createAuthServiceHarness({ user: unverifiedUser });
+      prisma.emailVerificationToken.findFirst.mockResolvedValue({
+        id: 'verify-1',
+        userId: unverifiedUser.id,
+        usedAt: null,
+        expiresAt: new Date(Date.now() + 60_000),
+        user: unverifiedUser,
+      });
+
+      const res = await service.verifyEmailByLink('valid-opaque-token-value', meta);
+
+      expect(res).toEqual({ status: 'verified', email: unverifiedUser.email });
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: unverifiedUser.id },
+        data: { emailVerifiedAt: expect.any(Date) },
+      });
+    });
+
+    it('returns already_verified if user is already verified', async () => {
+      const { service, prisma } = createAuthServiceHarness({ user: activeUser });
+      prisma.emailVerificationToken.findFirst.mockResolvedValue({
+        id: 'verify-1',
+        userId: activeUser.id,
+        usedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+        user: activeUser,
+      });
+
+      const res = await service.verifyEmailByLink('already-used-token', meta);
+
+      expect(res).toEqual({ status: 'already_verified', email: activeUser.email });
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('returns expired when token is expired or used for unverified user', async () => {
+      const unverifiedUser = { ...activeUser, emailVerifiedAt: null };
+      const { service, prisma } = createAuthServiceHarness({ user: unverifiedUser });
+      prisma.emailVerificationToken.findFirst.mockResolvedValue({
+        id: 'verify-1',
+        userId: unverifiedUser.id,
+        usedAt: null,
+        expiresAt: new Date(Date.now() - 10_000),
+        user: unverifiedUser,
+      });
+
+      const res = await service.verifyEmailByLink('expired-opaque-token', meta);
+
+      expect(res).toEqual({ status: 'expired', email: unverifiedUser.email });
+    });
+
+    it('returns invalid for short or unknown tokens', async () => {
+      const { service } = createAuthServiceHarness({ user: null });
+
+      expect(await service.verifyEmailByLink('bad', meta)).toEqual({ status: 'invalid' });
+      expect(await service.verifyEmailByLink('unknown-opaque-token', meta)).toEqual({ status: 'invalid' });
+    });
+
+    it('renders branded HTML page with escaped email and app deep link', () => {
+      const html = renderVerifyEmailPage({
+        status: 'verified',
+        email: '<script>alert(1)</script>@example.com',
+      });
+
+      expect(html).toContain('Акаунт підтверджено!');
+      expect(html).toContain('smartgarden://login');
+      expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;@example.com');
+      expect(html).not.toContain('<script>');
     });
   });
 });

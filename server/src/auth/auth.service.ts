@@ -107,8 +107,15 @@ export class AuthService {
           });
           return { message: 'Акаунт підтверджено! Тепер ви можете увійти.' };
         }
-        await this.issueEmailVerification(existing);
-        return { message: 'Якщо обліковий запис існує, ми надіслали лист для підтвердження' };
+        const delivered = await this.issueEmailVerification(existing);
+        if (!delivered) {
+          throw new AppHttpException(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            'INTERNAL_ERROR',
+            'Не вдалося надіслати лист підтвердження. Спробуйте пізніше',
+          );
+        }
+        return { message: 'Ми надіслали лист із посиланням для підтвердження на вашу пошту' };
       }
       throw conflict('Користувач із цим email уже зареєстрований');
     }
@@ -129,9 +136,16 @@ export class AuthService {
       return { message: 'Реєстрація успішна! Тепер ви можете увійти в акаунт.' };
     }
 
-    await this.issueEmailVerification(user);
+    const delivered = await this.issueEmailVerification(user);
+    if (!delivered) {
+      throw new AppHttpException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'INTERNAL_ERROR',
+        'Не вдалося надіслати лист підтвердження. Спробуйте пізніше',
+      );
+    }
     return {
-      message: 'Реєстрація успішна. Перевірте пошту і введіть код підтвердження',
+      message: 'Перейдіть на вашу пошту та натисніть посилання у листі для підтвердження акаунту',
     };
   }
 
@@ -150,10 +164,10 @@ export class AuthService {
       });
     }
 
-    const tokenHash = sha256(normalizeVerificationCode(input.token));
+    const trimmed = input.token.trim();
     const record = await this.prisma.emailVerificationToken.findFirst({
       where: {
-        tokenHash,
+        tokenHash: { in: [sha256(trimmed), sha256(normalizeVerificationCode(trimmed))] },
         usedAt: null,
         expiresAt: { gt: new Date() },
         ...(scopedEmail ? { user: { normalizedEmail: scopedEmail, deletedAt: null } } : {}),
@@ -181,6 +195,57 @@ export class AuthService {
     ]);
 
     return { message: 'Email підтверджено' };
+  }
+
+  async verifyEmailByLink(
+    rawToken: string,
+    meta?: RequestMeta,
+  ): Promise<{ status: 'verified' | 'already_verified' | 'expired' | 'invalid'; email?: string }> {
+    await this.rateLimit.consume({
+      key: `verify-email-link:ip:${meta?.ip ?? 'unknown'}`,
+      limit: 20,
+      windowSeconds: 3600,
+    });
+
+    const trimmed = rawToken.trim();
+    if (trimmed.length < 6 || trimmed.length > 512) {
+      return { status: 'invalid' };
+    }
+
+    const record = await this.prisma.emailVerificationToken.findFirst({
+      where: {
+        tokenHash: { in: [sha256(trimmed), sha256(normalizeVerificationCode(trimmed))] },
+      },
+      include: { user: true },
+    });
+
+    if (!record || record.user.deletedAt) {
+      return { status: 'invalid' };
+    }
+    if (record.user.emailVerifiedAt) {
+      return { status: 'already_verified', email: record.user.email };
+    }
+    if (record.usedAt || record.expiresAt.getTime() <= Date.now()) {
+      return { status: 'expired', email: record.user.email };
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.emailVerificationToken.update({
+        where: { id: record.id },
+        data: { usedAt: now },
+      }),
+      this.prisma.user.update({
+        where: { id: record.userId },
+        data: { emailVerifiedAt: now },
+      }),
+      this.prisma.emailVerificationToken.updateMany({
+        where: { userId: record.userId, usedAt: null, id: { not: record.id } },
+        data: { usedAt: now },
+      }),
+    ]);
+
+    return { status: 'verified', email: record.user.email };
   }
 
   async resendVerification(
@@ -212,7 +277,7 @@ export class AuthService {
     }
 
     return {
-      message: 'Код підтвердження надіслано на пошту',
+      message: 'Лист із посиланням для підтвердження надіслано на пошту',
     };
   }
 
@@ -439,11 +504,11 @@ export class AuthService {
       }),
       ...(shouldVerifyEmail
         ? [
-            this.prisma.emailVerificationToken.updateMany({
-              where: { userId: record.userId, usedAt: null },
-              data: { usedAt: now },
-            }),
-          ]
+          this.prisma.emailVerificationToken.updateMany({
+            where: { userId: record.userId, usedAt: null },
+            data: { usedAt: now },
+          }),
+        ]
         : []),
     ]);
 
@@ -617,7 +682,7 @@ export class AuthService {
   }
 
   private async issueEmailVerification(user: User): Promise<boolean> {
-    const token = generateVerificationCode();
+    const token = generateOpaqueToken(32);
     await this.prisma.$transaction([
       this.prisma.emailVerificationToken.updateMany({
         where: { userId: user.id, usedAt: null },

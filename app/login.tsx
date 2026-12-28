@@ -14,6 +14,7 @@ import {
 import { SubmitButton } from '@/src/components/auth/submit-button';
 import { useAuth } from '@/src/features/auth/auth-context';
 import { localizeValidationMessage, useI18n } from '@/src/i18n';
+import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
 
@@ -33,14 +34,17 @@ export default function LoginScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Forgot password & email verification recovery modal
-  const [recoveryMode, setRecoveryMode] = useState<'forgot' | 'verify' | null>(null);
+  // Forgot password modal (6-char code only) + one-tap resend verification link
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [resendingVerify, setResendingVerify] = useState(false);
+  const [verifyResentMsg, setVerifyResentMsg] = useState<string | null>(null);
 
   const onSubmit = async () => {
     if (submitting) {
       return;
     }
     setFormError(null);
+    setVerifyResentMsg(null);
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
       const fieldErrors: FieldErrors = {};
@@ -114,19 +118,42 @@ export default function LoginScreen() {
       />
 
       {formError ? <AuthFormError message={formError} /> : null}
+      {verifyResentMsg ? (
+        <Text style={[styles.resentMsg, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
+          {verifyResentMsg}
+        </Text>
+      ) : null}
       {formError && formError.toLowerCase().includes('email') ? (
         <Pressable
-          onPress={() => setRecoveryMode('verify')}
+          disabled={resendingVerify}
+          onPress={async () => {
+            const target = email.trim().toLowerCase();
+            if (!target) {
+              setFormError(t('auth.recovery.enterEmail'));
+              return;
+            }
+            setResendingVerify(true);
+            setVerifyResentMsg(null);
+            try {
+              await api.resendVerification(target);
+              setFormError(null);
+              setVerifyResentMsg(t('auth.login.verificationResent', { email: target }));
+            } catch (err) {
+              setFormError(formatApiError(err, t('auth.verify.resendFailed')));
+            } finally {
+              setResendingVerify(false);
+            }
+          }}
           style={styles.forgotWrap}
         >
           <Text style={[styles.forgot, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
-            {t('auth.login.verifyEmailLink')}
+            {resendingVerify ? t('auth.verify.sending') : t('auth.login.resendVerificationLink')}
           </Text>
         </Pressable>
       ) : null}
 
       <Pressable
-        onPress={() => setRecoveryMode('forgot')}
+        onPress={() => setRecoveryOpen(true)}
         style={styles.forgotWrap}
       >
         <Text style={[styles.forgot, { color: theme.ac2 }]} maxFontSizeMultiplier={1.3}>
@@ -147,22 +174,19 @@ export default function LoginScreen() {
         onPress={() => router.push('/register')}
       />
 
-      {recoveryMode ? (
+      {recoveryOpen ? (
         <PasswordRecoveryModal
-          mode={recoveryMode}
+          mode="forgot"
           initialEmail={email.trim()}
-          onClose={() => setRecoveryMode(null)}
-          onSuccess={(completedMode, completedEmail) => {
+          onClose={() => setRecoveryOpen(false)}
+          onSuccess={(_completedMode, completedEmail) => {
             if (completedEmail) {
               setEmail(completedEmail);
             }
             setFormError(null);
-            if (completedMode === 'forgot') {
-              Alert.alert(t('common.success'), t('auth.recovery.passwordUpdated'));
-            } else {
-              Alert.alert(t('common.success'), t('auth.recovery.emailVerified'));
-            }
-            setRecoveryMode(null);
+            setVerifyResentMsg(null);
+            Alert.alert(t('common.success'), t('auth.recovery.passwordUpdated'));
+            setRecoveryOpen(false);
           }}
         />
       ) : null}
@@ -173,5 +197,6 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   forgotWrap: { alignItems: 'flex-end', marginTop: 8 },
   forgot: { fontSize: 13, fontWeight: '700' },
+  resentMsg: { fontSize: 13, fontWeight: '700', marginTop: 8, textAlign: 'center' },
 });
 

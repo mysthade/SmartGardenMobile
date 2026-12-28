@@ -1,8 +1,8 @@
 import { registerSchema } from '@smart-garden/validation';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, type TextInputInstance, View } from 'react-native';
-import { Check, X } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, type TextInputInstance, View } from 'react-native';
+import { Check, MailCheck, X } from 'lucide-react-native';
 import {
   AuthField,
   AuthFormError,
@@ -37,15 +37,23 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [focusedField, setFocusedField] = useState<'name' | 'email' | 'password' | 'confirmPassword' | 'verifyCode' | null>(null);
+  const [focusedField, setFocusedField] = useState<'name' | 'email' | 'password' | 'confirmPassword' | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [verifyCode, setVerifyCode] = useState('');
-  const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [verifying, setVerifying] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [resendSuccess, setResendSuccess] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const hasConfirm = confirmPassword.length > 0;
   const isConfirmMatch = hasConfirm && confirmPassword === password;
@@ -122,7 +130,12 @@ export default function RegisterScreen() {
     setErrors({});
     setSubmitting(true);
     try {
-      const message = await register(name.trim(), email.trim().toLowerCase(), password);
+      const normalizedEmail = email.trim().toLowerCase();
+      const message = await register(name.trim(), normalizedEmail, password);
+      setEmail(normalizedEmail);
+      setResendError(null);
+      setResendSuccess(null);
+      setResendCooldown(60);
       setNotice(message);
     } catch (error) {
       setFormError(formatApiError(error, t('auth.register.failed')));
@@ -131,80 +144,88 @@ export default function RegisterScreen() {
     }
   };
 
-  const onVerifyEmail = async () => {
-    const clean = verifyCode.trim();
-    if (clean.length < 6) {
-      setVerifyError(t('auth.recovery.enterCode'));
-      return;
-    }
-    setVerifyError(null);
-    setVerifying(true);
-    try {
-      const normalizedEmail = email.trim().toLowerCase() || undefined;
-      await api.verifyEmail(clean, normalizedEmail);
-      router.replace('/login');
-    } catch (error) {
-      setVerifyError(formatApiError(error, t('auth.recovery.invalidCode')));
-    } finally {
-      setVerifying(false);
-    }
-  };
-
-  const onResendCode = async () => {
-    setVerifyError(null);
+  const onResendLink = async () => {
+    if (resending || resendCooldown > 0) return;
+    setResendError(null);
+    setResendSuccess(null);
     setResending(true);
     try {
-      const res = await api.resendVerification(email.trim().toLowerCase());
-      setNotice(res.message);
+      await api.resendVerification(email.trim().toLowerCase());
+      setResendSuccess(t('auth.verify.resendSuccess'));
+      setResendCooldown(60);
     } catch (error) {
-      setVerifyError(formatApiError(error, t('auth.verify.resendFailed')));
+      setResendError(formatApiError(error, t('auth.verify.resendFailed')));
     } finally {
       setResending(false);
     }
   };
 
   if (notice) {
+    const displayEmail = email.trim().toLowerCase();
     return (
       <AuthScreenLayout onBack={() => router.replace('/login')} testID="register-notice-screen">
         <View style={styles.noticeContainer}>
-          <Text style={styles.noticeIcon}>📧</Text>
-          <AuthSheetHeader title={t('auth.verify.title')} subtitle={notice} />
+          <View style={[styles.noticeIconCircle, { backgroundColor: theme.ac3 }]}>
+            <MailCheck size={34} color={theme.ac} />
+          </View>
+          <AuthSheetHeader
+            title={t('auth.verify.title')}
+            subtitle={t('auth.verify.linkInstructions')}
+          />
         </View>
-        <AuthField
-          label={t('auth.verify.codeLabel')}
-          value={verifyCode}
-          onChangeText={(text) => {
-            setVerifyCode(text);
-            if (verifyError) setVerifyError(null);
-          }}
-          placeholder={t('auth.verify.codePlaceholder')}
-          leadingIcon="🔑"
-          error={verifyError ?? undefined}
-          focused={focusedField === 'verifyCode'}
-          onFocus={() => setFocusedField('verifyCode')}
-          onBlur={() => setFocusedField((f) => (f === 'verifyCode' ? null : f))}
-          autoCapitalize="characters"
-          testID="register-verify-code"
-        />
+
+        <View
+          style={[
+            styles.emailBanner,
+            { backgroundColor: theme.ac3, borderColor: theme.ac },
+          ]}
+          testID="register-verify-email-banner"
+        >
+          <Text style={[styles.emailBannerText, { color: theme.ac2 }]}>
+            {t('auth.verify.linkSentTo', { email: displayEmail })}
+          </Text>
+          <Text style={[styles.spamHint, { color: theme.mu }]}>
+            {t('auth.recovery.checkSpamHint')}
+          </Text>
+        </View>
+
+        {resendError ? <AuthFormError message={resendError} /> : null}
+        {resendSuccess ? (
+          <Text style={[styles.resendSuccessText, { color: theme.ac2 }]}>
+            {resendSuccess}
+          </Text>
+        ) : null}
+
         <SubmitButton
-          title={t('auth.verify.submit')}
-          loading={verifying}
-          onPress={onVerifyEmail}
-          testID="register-verify-submit"
+          title={t('auth.verify.goToLogin')}
+          onPress={() => router.replace('/login')}
+          testID="register-go-login"
         />
+
         <View style={styles.noticeButtonWrap}>
-          <AuthSwitchRow
-            prefix={t('auth.verify.noCode')}
-            action={resending ? t('auth.verify.sending') : t('auth.verify.resend')}
-            onPress={() => {
-              if (!resending) void onResendCode();
-            }}
-          />
-          <AuthSwitchRow
-            prefix={t('auth.verify.alreadyVerified')}
-            action={t('auth.verify.toLogin')}
-            onPress={() => router.replace('/login')}
-          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={resending || resendCooldown > 0}
+            onPress={() => void onResendLink()}
+            style={styles.resendPress}
+            testID="register-resend-link"
+          >
+            <Text style={[styles.resendLabel, { color: theme.mu }]}>
+              {t('auth.verify.noEmail')}{' '}
+              <Text
+                style={[
+                  styles.resendAction,
+                  { color: resending || resendCooldown > 0 ? theme.mu : theme.ac2 },
+                ]}
+              >
+                {resending
+                  ? t('auth.verify.sending')
+                  : resendCooldown > 0
+                    ? t('auth.recovery.resendIn', { seconds: resendCooldown })
+                    : t('auth.verify.resendLink')}
+              </Text>
+            </Text>
+          </Pressable>
         </View>
       </AuthScreenLayout>
     );
@@ -356,16 +377,54 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   noticeContainer: {
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
-  noticeIcon: {
-    fontSize: 48,
-    marginBottom: 16,
+  noticeIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emailBanner: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 6,
+    marginTop: 6,
+    marginBottom: 10,
+  },
+  emailBannerText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  spamHint: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  resendSuccessText: {
+    fontSize: 13,
+    fontWeight: '700',
     textAlign: 'center',
+    marginVertical: 4,
   },
   noticeButtonWrap: {
     width: '100%',
-    marginTop: 24,
+    marginTop: 14,
+    alignItems: 'center',
+  },
+  resendPress: {
+    paddingVertical: 8,
+  },
+  resendLabel: {
+    fontSize: 13.5,
+  },
+  resendAction: {
+    fontWeight: '700',
   },
   trailingGroup: {
     flexDirection: 'row',

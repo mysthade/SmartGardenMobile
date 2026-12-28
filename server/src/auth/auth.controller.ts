@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type {
   AuthSessionDto,
@@ -36,6 +36,7 @@ import {
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthService } from './auth.service';
 import { REFRESH_COOKIE } from './csrf.service';
+import { renderVerifyEmailPage } from './verify-email-page';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -50,6 +51,26 @@ export class AuthController {
     @Req() req: AuthenticatedRequest,
   ): Promise<MessageResponse> {
     return this.auth.register(body, this.meta(req));
+  }
+
+  @Public()
+  @SkipCsrf()
+  @Get('verify-email')
+  async verifyEmailLink(
+    @Query('token') token: string | undefined,
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+  ): Promise<void> {
+    const result = await this.auth.verifyEmailByLink(token ?? '', this.meta(req));
+    const statusCode = result.status === 'verified' || result.status === 'already_verified' ? 200 : 400;
+    res.status(statusCode);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    );
+    res.send(renderVerifyEmailPage(result));
   }
 
   @Public()
