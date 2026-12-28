@@ -29,8 +29,19 @@ function createAuthServiceHarness(options?: {
   const prisma = {
     user: {
       findUnique: jest.fn().mockResolvedValue(user),
+      update: jest.fn().mockResolvedValue(user),
     },
     passwordResetToken: {
+      findFirst: jest.fn().mockResolvedValue(
+        user
+          ? {
+              id: 'reset-1',
+              userId: user.id,
+              user,
+            }
+          : null,
+      ),
+      update: jest.fn().mockResolvedValue({ id: 'reset-1' }),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'reset-1' }),
     },
@@ -38,7 +49,18 @@ function createAuthServiceHarness(options?: {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       create: jest.fn().mockResolvedValue({ id: 'verify-1' }),
     },
+    session: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    auditLog: {
+      create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+    },
     $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+  };
+
+  const passwords = {
+    assertPolicy: jest.fn(),
+    hash: jest.fn().mockResolvedValue('hashed-new-password'),
   };
 
   const mail = {
@@ -63,7 +85,7 @@ function createAuthServiceHarness(options?: {
 
   const service = new AuthService(
     prisma as unknown as PrismaService,
-    {} as PasswordService,
+    passwords as unknown as PasswordService,
     {} as TokenService,
     mail as unknown as MailService,
     rateLimit as unknown as RateLimitService,
@@ -73,7 +95,7 @@ function createAuthServiceHarness(options?: {
     config as unknown as ConfigService<AppEnv, true>,
   );
 
-  return { service, prisma, mail, rateLimit };
+  return { service, prisma, mail, rateLimit, passwords };
 }
 
 describe('AuthService recovery & verification checks', () => {
@@ -189,6 +211,61 @@ describe('AuthService recovery & verification checks', () => {
       await expect(
         service.resendVerification({ email: activeUser.email }, meta),
       ).rejects.toThrow(AppHttpException);
+    });
+  });
+
+  describe('resetPassword', () => {
+    it('marks email as verified and invalidates pending verification codes when unverified', async () => {
+      const { service, prisma } = createAuthServiceHarness({
+        user: { ...activeUser, emailVerifiedAt: null },
+      });
+
+      const res = await service.resetPassword(
+        {
+          token: 'A7K9M2',
+          password: 'NewStrongPassword123!',
+          email: activeUser.email,
+        },
+        meta,
+      );
+
+      expect(res.message).toBe('Пароль оновлено. Увійдіть знову');
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: activeUser.id },
+          data: expect.objectContaining({
+            passwordHash: 'hashed-new-password',
+            emailVerifiedAt: expect.any(Date),
+          }),
+        }),
+      );
+      expect(prisma.emailVerificationToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: activeUser.id, usedAt: null },
+          data: { usedAt: expect.any(Date) },
+        }),
+      );
+    });
+
+    it('does not overwrite emailVerifiedAt when account is already verified', async () => {
+      const { service, prisma } = createAuthServiceHarness({
+        user: activeUser,
+      });
+
+      await service.resetPassword(
+        {
+          token: 'A7K9M2',
+          password: 'NewStrongPassword123!',
+          email: activeUser.email,
+        },
+        meta,
+      );
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: activeUser.id },
+        data: { passwordHash: 'hashed-new-password' },
+      });
+      expect(prisma.emailVerificationToken.updateMany).not.toHaveBeenCalled();
     });
   });
 });

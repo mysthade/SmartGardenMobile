@@ -415,23 +415,36 @@ export class AuthService {
     });
 
     const passwordHash = await this.passwords.hash(input.password);
+    const now = new Date();
+    const shouldVerifyEmail = !record.user.emailVerifiedAt;
     await this.prisma.$transaction([
       this.prisma.passwordResetToken.update({
         where: { id: record.id },
-        data: { usedAt: new Date() },
+        data: { usedAt: now },
       }),
       this.prisma.user.update({
         where: { id: record.userId },
-        data: { passwordHash },
+        data: {
+          passwordHash,
+          ...(shouldVerifyEmail ? { emailVerifiedAt: now } : {}),
+        },
       }),
       this.prisma.session.updateMany({
         where: { userId: record.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: now },
       }),
       this.prisma.passwordResetToken.updateMany({
         where: { userId: record.userId, usedAt: null, id: { not: record.id } },
-        data: { usedAt: new Date() },
+        data: { usedAt: now },
       }),
+      ...(shouldVerifyEmail
+        ? [
+            this.prisma.emailVerificationToken.updateMany({
+              where: { userId: record.userId, usedAt: null },
+              data: { usedAt: now },
+            }),
+          ]
+        : []),
     ]);
 
     await this.recordAudit(record.userId, 'AUTH_PASSWORD_RESET', 'User', record.userId, {

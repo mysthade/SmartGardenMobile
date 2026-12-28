@@ -156,11 +156,11 @@ export default function LoginScreen() {
             if (completedEmail) {
               setEmail(completedEmail);
             }
+            setFormError(null);
             if (completedMode === 'forgot') {
               Alert.alert(t('common.success'), t('auth.recovery.passwordUpdated'));
             } else {
               Alert.alert(t('common.success'), t('auth.recovery.emailVerified'));
-              setFormError(null);
             }
             setRecoveryMode(null);
           }}
