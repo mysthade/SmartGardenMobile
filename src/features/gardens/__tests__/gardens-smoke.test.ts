@@ -2,7 +2,10 @@ import {
   STATUS_MAP,
   ZONE_TYPE_LABEL,
   ZONE_TYPES,
+  getPlantStatusInfo,
   groupPlantsByZone,
+  sortPlantsNaturally,
+  summarizeZonePlants,
   genKey,
 } from '@/src/features/gardens/lib/gardens-helpers';
 import type { PlantDto } from '@smart-garden/types';
@@ -101,6 +104,62 @@ describe('gardens-smoke: helpers & data structures', () => {
 
     it('коректно працює з порожнім масивом', () => {
       expect(groupPlantsByZone([])).toEqual({});
+    });
+  });
+
+  describe('getPlantStatusInfo', () => {
+    it('повертає світлі кольори за замовчуванням і темні при isDark = true', () => {
+      const lightPlanned = getPlantStatusInfo('PLANNED');
+      const darkPlanned = getPlantStatusInfo('PLANNED', true);
+      expect(lightPlanned.bg).toBe('#EAEDED');
+      expect(darkPlanned.bg).toBe('#1d2923');
+      expect(darkPlanned.color).toBe('#cbd5e1');
+
+      const darkGrowing = getPlantStatusInfo('GROWING', true);
+      expect(darkGrowing.color).toBe('#4ee88a');
+
+      const darkUnknown = getPlantStatusInfo('UNKNOWN_STATUS', true);
+      expect(darkUnknown.bg).toBe('#132d1e');
+    });
+  });
+
+  describe('sortPlantsNaturally', () => {
+    it('сортує нумеровані рослини у природному порядку (1, 2, 10)', () => {
+      const mockPlants = [
+        { id: '1', name: 'Рукола 10' },
+        { id: '2', name: 'Рукола 2' },
+        { id: '3', name: 'Рукола 1' },
+        { id: '4', name: 'Аґрус 3' },
+      ] as unknown as PlantDto[];
+
+      const sorted = sortPlantsNaturally(mockPlants);
+      expect(sorted.map((p) => p.name)).toEqual([
+        'Аґрус 3',
+        'Рукола 1',
+        'Рукола 2',
+        'Рукола 10',
+      ]);
+      // Не мутує вхідний масив
+      expect(mockPlants[0]?.name).toBe('Рукола 10');
+    });
+  });
+
+  describe('summarizeZonePlants', () => {
+    it('групує рослини за культурою або базовою назвою і рахує кількість', () => {
+      const mockPlants = [
+        { id: '1', name: 'Рукола 1', plantType: { name: 'Рукола' } },
+        { id: '2', name: 'Рукола 2', plantType: { name: 'Рукола' } },
+        { id: '3', name: 'Рукола 3' },
+        { id: '4', name: 'Аґрус 1' },
+        { id: '5', name: 'Аґрус 2' },
+      ] as unknown as PlantDto[];
+
+      const summary = summarizeZonePlants(mockPlants);
+      expect(summary).toHaveLength(2);
+      expect(summary[0]?.label).toBe('Рукола');
+      expect(summary[0]?.count).toBe(3);
+      expect(summary[1]?.label).toBe('Аґрус');
+      expect(summary[1]?.count).toBe(2);
     });
   });
 

@@ -12,7 +12,8 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, CheckCircle2, Lock, Map, Plus, Trees } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Check, CheckCircle2, Lock, Map, Plus, Settings, Trees } from 'lucide-react-native';
 
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import {
@@ -21,6 +22,8 @@ import {
   isQueryWaiting,
 } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
+import { fetchAllPlantTypes } from '@/src/lib/plant-types-query';
+import { fetchAllPlants } from '@/src/lib/plants-query';
 import type { GardenDto, PaginatedResponse, PlantDto, ZoneDto, ZoneType } from '@smart-garden/types';
 import { ENTITY_LIMITS, validateZoneDimensions } from '@smart-garden/validation';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -28,6 +31,7 @@ import { translate, useI18n } from '@/src/i18n';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useTheme } from '@/src/theme/theme-context';
+import { BotanicalBackdrop, CircleIconButton, GlassCard } from '@/src/components/ui/BotanicalChrome';
 import {
   STATUS_MAP,
   ZONE_TYPE_LABEL,
@@ -42,6 +46,7 @@ import { AddPlantModal } from '@/src/features/gardens/components/modals/AddPlant
 import { ZoneDetailModal } from '@/src/features/gardens/components/modals/ZoneDetailModal';
 import { HarvestModal } from '@/src/features/gardens/components/modals/HarvestModal';
 import { CareModal } from '@/src/features/gardens/components/modals/CareModal';
+import { RenamePlantModal } from '@/src/features/gardens/components/modals/RenamePlantModal';
 
 export { STATUS_MAP, ZONE_TYPE_LABEL };
 
@@ -78,6 +83,7 @@ function confirmAction(title: string, message: string, onConfirm: () => void) {
 
 export default function GardensScreen() {
   const { theme } = useTheme();
+  const isDark = theme.name === 'dark';
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { isCompact, horizontalPadding, contentContainerStyle } = useResponsiveLayout();
@@ -101,6 +107,8 @@ export default function GardensScreen() {
   const [detailZone, setDetailZone] = useState<ZoneDto | null>(null);
   const [harvestPlant, setHarvestPlant] = useState<{ id: string; name: string } | null>(null);
   const [carePlant, setCarePlant] = useState<{ id: string; name: string } | null>(null);
+  const [renamePlant, setRenamePlant] = useState<{ id: string; name: string; version: number } | null>(null);
+  const [renameValue, setRenameValue] = useState('');
 
   // Form inputs state
   const [gardenName, setGardenName] = useState('');
@@ -154,13 +162,13 @@ export default function GardensScreen() {
 
   const plantsQuery = useQuery({
     queryKey: ['plants', 'all'],
-    queryFn: () => api.listPlants({ limit: 100 }),
+    queryFn: () => fetchAllPlants(),
     staleTime: 30_000,
   });
 
   const plantTypesQuery = useQuery({
     queryKey: ['plant-types'],
-    queryFn: () => api.listPlantTypes({ limit: 100 }),
+    queryFn: () => fetchAllPlantTypes(),
     staleTime: 10 * 60_000,
   });
 
@@ -179,6 +187,7 @@ export default function GardensScreen() {
       gardensQuery.refetch(),
       activeGardenId ? zonesQuery.refetch() : Promise.resolve(),
       plantsQuery.refetch(),
+      queryClient.invalidateQueries({ queryKey: ['bed-layout'] }),
     ]),
   );
 
@@ -358,10 +367,36 @@ export default function GardensScreen() {
       setPlantTypeId('');
       setPlantQuantity('1');
       void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['bed-layout'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.createPlantErr')));
+    },
+  });
+
+  const renamePlantMutation = useMutation({
+    mutationFn: () =>
+      api.updatePlant(renamePlant!.id, {
+        name: renameValue.trim(),
+        version: renamePlant!.version,
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<PaginatedResponse<PlantDto>>(['plants', 'all'], (old) => {
+        if (!old || !Array.isArray(old.data)) return old;
+        return {
+          ...old,
+          data: old.data.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)),
+        };
+      });
+      setRenamePlant(null);
+      setRenameValue('');
+      void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['bed-layout'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (err) => {
+      Alert.alert(t('common.error'), formatApiError(err, t('gardens.screen.renamePlantErr')));
     },
   });
 
@@ -387,6 +422,7 @@ export default function GardensScreen() {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['plants'] });
+      void queryClient.invalidateQueries({ queryKey: ['bed-layout'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
@@ -530,6 +566,14 @@ export default function GardensScreen() {
     setHarvestPlant(plant);
   }, []);
 
+  const handleRenamePlant = useCallback(
+    (plant: { id: string; name: string; version: number }) => {
+      setRenamePlant(plant);
+      setRenameValue(plant.name);
+    },
+    [],
+  );
+
   const handleDeletePlant = useCallback(
     (plantId: string, plantNameVal: string) => {
       confirmAction(
@@ -564,6 +608,7 @@ export default function GardensScreen() {
           onToggleHighlightPlant={handleToggleHighlightPlant}
           onCarePlant={handleCarePlant}
           onHarvestPlant={handleHarvestPlant}
+          onRenamePlant={handleRenamePlant}
           onDeletePlant={handleDeletePlant}
           onQuickHarvestZone={() => router.push('/harvests' as never)}
         />
@@ -581,151 +626,249 @@ export default function GardensScreen() {
       handleToggleHighlightPlant,
       handleCarePlant,
       handleHarvestPlant,
+      handleRenamePlant,
       handleDeletePlant,
     ],
   );
 
   const keyExtractor = useCallback((item: ZoneDto) => item.id, []);
 
-  return (
-    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 16 }]}>
-      <View style={[contentContainerStyle, { flex: 1 }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
-        <View style={styles.headerTextWrap}>
-          <Text style={[styles.title, { color: theme.tx, fontSize: isCompact ? 21 : 24 }]}>
-            {t('gardens.screen.title')}
-          </Text>
-          <Text style={[styles.subtitle, { color: theme.mu }]}>
-            {t('gardens.screen.subtitle')}
-          </Text>
-        </View>
-      </View>
-
-      {/* Step 1: Garden Selector & Creation */}
-      <View
-        style={[
-          styles.stepCard,
-          {
-            backgroundColor: theme.pn,
-            borderColor: gardens.length > 0 ? theme.bd : theme.ac,
-            marginHorizontal: horizontalPadding,
-          },
-        ]}
-      >
-        <View style={styles.stepTopRow}>
-          <View style={styles.stepInfoRow}>
-            <View style={[styles.stepBadge, { backgroundColor: theme.ac }]}>
-              {gardens.length > 0 ? (
-                <Check size={14} color="#fff" strokeWidth={3} />
-              ) : (
-                <Text style={styles.stepBadgeText}>1</Text>
-              )}
-            </View>
-            <View style={styles.stepTextWrap}>
-              <Text style={[styles.stepTitle, { color: theme.tx }]} numberOfLines={1}>
-                {t('gardens.screen.step1Title')}
-              </Text>
-              <Text style={[styles.stepHint, { color: theme.mu }]}>
-                {t('gardens.screen.step1Hint')}
-              </Text>
-            </View>
+  const listHeader = useMemo(
+    () => (
+      <View>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerTextWrap}>
+            <Text
+              style={[styles.title, { color: theme.tx, fontSize: isCompact ? 24 : 28 }]}
+              maxFontSizeMultiplier={1.25}
+            >
+              {t('gardens.screen.titlePrefix')}
+              <Text style={{ color: theme.glow }}>{t('gardens.screen.titleAccent')}</Text>
+              {t('gardens.screen.titleSuffix')}
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.mu }]}>
+              {t('gardens.screen.subtitle')}
+            </Text>
           </View>
-          <Pressable
-            style={[styles.addGardenBtn, { backgroundColor: theme.ac }]}
-            onPress={openAddGardenModal}
+          <CircleIconButton
+            size={44}
+            accessibilityLabel={t('tabs.more')}
+            onPress={() => router.push('/more' as never)}
           >
-            <Plus size={16} color="#fff" />
-            <Text style={styles.addGardenBtnText}>{t('gardens.screen.addGarden')}</Text>
-          </Pressable>
+            <Settings size={20} color={theme.tx} />
+          </CircleIconButton>
         </View>
 
-        {gardensWaiting ? (
-          <View style={styles.stepChipsWrap}>
-            <GardenChipsSkeleton />
+        {/* Step 1: Garden Selector & Creation */}
+        <GlassCard
+          variant="neutral"
+          botanicalDecor="trees"
+          borderRadius={22}
+          style={[
+            styles.stepCard,
+            gardens.length === 0 ? { borderColor: theme.glow } : null,
+          ]}
+        >
+          <View style={styles.stepTopRow}>
+            <View style={styles.stepInfoRow}>
+              <View
+                style={[
+                  styles.stepBadgeHalo,
+                  {
+                    borderColor: isDark ? 'rgba(78,232,138,0.34)' : 'rgba(47,143,87,0.28)',
+                    backgroundColor: isDark ? 'rgba(56,217,120,0.12)' : 'rgba(47,143,87,0.08)',
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={isDark ? ['#48e686', '#218a4c'] : ['#3fae6d', '#247344']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.stepBadgeInner}
+                >
+                  {gardens.length > 0 ? (
+                    <Check size={14} color="#fff" strokeWidth={3} />
+                  ) : (
+                    <Text style={styles.stepBadgeText}>1</Text>
+                  )}
+                </LinearGradient>
+              </View>
+              <View style={styles.stepTextWrap}>
+                <Text style={[styles.stepTitle, { color: theme.tx }]} numberOfLines={1}>
+                  {t('gardens.screen.step1Title')}
+                </Text>
+                <Text style={[styles.stepHint, { color: theme.mu }]}>
+                  {t('gardens.screen.step1Hint')}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              style={[
+                styles.addGardenBtn,
+                {
+                  borderColor: isDark ? 'rgba(126,248,176,0.52)' : '#2f8f57',
+                },
+              ]}
+              onPress={openAddGardenModal}
+            >
+              <LinearGradient
+                colors={isDark ? ['#34a862', '#1d6f3d'] : ['#3fae6d', '#247344']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
+              <Plus size={16} color="#fff" strokeWidth={2.5} />
+              <Text style={styles.addGardenBtnText}>{t('gardens.screen.addGarden')}</Text>
+            </Pressable>
           </View>
-        ) : gardens.length > 0 ? (
-          <View style={styles.stepChipsWrap}>
-            <GardenChips
-              gardens={gardens}
-              activeGardenId={activeGardenId}
-              horizontalPadding={0}
-              theme={theme}
-              onSelectGarden={setSelectedGardenId}
-              onDeleteGarden={handleDeleteGarden}
-            />
+
+          {gardensWaiting ? (
+            <View style={styles.stepChipsWrap}>
+              <GardenChipsSkeleton />
+            </View>
+          ) : gardens.length > 0 ? (
+            <View style={styles.stepChipsWrap}>
+              <GardenChips
+                gardens={gardens}
+                activeGardenId={activeGardenId}
+                horizontalPadding={0}
+                theme={theme}
+                onSelectGarden={setSelectedGardenId}
+                onDeleteGarden={handleDeleteGarden}
+              />
+            </View>
+          ) : null}
+        </GlassCard>
+
+        {/* Step 2: Zones Header (unlocked once a garden exists) */}
+        {activeGarden ? (
+          <View style={styles.zonesHeader}>
+            <View style={styles.zonesTitleRow}>
+              {zones.length > 0 ? (
+                <View
+                  style={[
+                    styles.stepBadgeHalo,
+                    {
+                      borderColor: isDark ? 'rgba(78,232,138,0.34)' : 'rgba(47,143,87,0.28)',
+                      backgroundColor: isDark ? 'rgba(56,217,120,0.12)' : 'rgba(47,143,87,0.08)',
+                    },
+                  ]}
+                >
+                  <LinearGradient
+                    colors={isDark ? ['#48e686', '#218a4c'] : ['#3fae6d', '#247344']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.stepBadgeInner}
+                  >
+                    <Check size={14} color="#fff" strokeWidth={3} />
+                  </LinearGradient>
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.stepBadge,
+                    { backgroundColor: theme.ac3, borderWidth: 1, borderColor: theme.glow },
+                  ]}
+                >
+                  <Text style={[styles.stepBadgeText, { color: theme.glow }]}>2</Text>
+                </View>
+              )}
+              <Text style={[styles.zonesTitle, { color: theme.tx }]} numberOfLines={2}>
+                {t('gardens.screen.step2Title', {
+                  name: activeGarden.name,
+                  count: zones.length,
+                })}
+              </Text>
+            </View>
+            <View style={styles.zonesActionsRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('gardens.screen.plannerA11y')}
+                style={[
+                  styles.addZoneBtn,
+                  {
+                    backgroundColor: isDark ? '#111b16' : '#ffffff',
+                    borderColor: isDark ? '#263a2f' : '#d2e4d8',
+                  },
+                ]}
+                onPress={() => router.push(`/gardens/${activeGarden.id}/planner` as never)}
+              >
+                <Map size={15} color={theme.glow} />
+                <Text
+                  style={[
+                    styles.addZoneBtnText,
+                    { color: isDark ? '#8af2b2' : theme.ac },
+                  ]}
+                >
+                  {t('gardens.screen.plannerBtn')}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('gardens.screen.addZoneA11y')}
+                style={[
+                  styles.addZoneBtn,
+                  {
+                    backgroundColor: isDark ? '#111b16' : '#ffffff',
+                    borderColor: isDark ? '#263a2f' : '#d2e4d8',
+                  },
+                ]}
+                onPress={openAddZoneModal}
+              >
+                <Plus size={15} color={theme.glow} strokeWidth={2.5} />
+                <Text
+                  style={[
+                    styles.addZoneBtnText,
+                    { color: isDark ? '#8af2b2' : theme.ac },
+                  ]}
+                >
+                  {t('gardens.screen.addZoneBtn')}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         ) : null}
       </View>
+    ),
+    [
+      theme,
+      isCompact,
+      isDark,
+      t,
+      gardens,
+      gardensWaiting,
+      activeGardenId,
+      activeGarden,
+      zones.length,
+      openAddGardenModal,
+      handleDeleteGarden,
+      openAddZoneModal,
+    ],
+  );
 
-      {/* Step 2: Zones Header (unlocked once a garden exists) */}
-      {activeGarden ? (
-        <View style={[styles.zonesHeader, { paddingHorizontal: horizontalPadding }]}>
-          <View style={styles.zonesTitleRow}>
-            <View
-              style={[
-                styles.stepBadge,
-                zones.length > 0
-                  ? { backgroundColor: theme.ac }
-                  : { backgroundColor: theme.ac3, borderWidth: 1, borderColor: theme.ac },
-              ]}
-            >
-              {zones.length > 0 ? (
-                <Check size={14} color="#fff" strokeWidth={3} />
-              ) : (
-                <Text style={[styles.stepBadgeText, { color: theme.ac }]}>2</Text>
-              )}
-            </View>
-            <Text style={[styles.zonesTitle, { color: theme.tx }]} numberOfLines={2}>
-              {t('gardens.screen.step2Title', {
-                name: activeGarden.name,
-                count: zones.length,
-              })}
-            </Text>
-          </View>
-          <View style={styles.zonesActionsRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('gardens.screen.plannerA11y')}
-              style={[styles.addZoneBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
-              onPress={() => router.push(`/gardens/${activeGarden.id}/planner` as never)}
-            >
-              <Map size={14} color={theme.ac} />
-              <Text style={[styles.addZoneBtnText, { color: theme.ac }]}>
-                {t('gardens.screen.plannerBtn')}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('gardens.screen.addZoneA11y')}
-              style={[styles.addZoneBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
-              onPress={openAddZoneModal}
-            >
-              <Plus size={14} color={theme.ac} />
-              <Text style={[styles.addZoneBtnText, { color: theme.ac }]}>
-                {t('gardens.screen.addZoneBtn')}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
-
+  return (
+    <BotanicalBackdrop style={{ paddingTop: insets.top + 10 }}>
+      <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Zones and Plants List */}
       <FlatList
         data={zones}
         keyExtractor={keyExtractor}
         renderItem={renderZoneItem}
+        ListHeaderComponent={listHeader}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.zonesContent,
           {
             paddingHorizontal: horizontalPadding,
-            paddingBottom: Math.max(40, insets.bottom + 24),
+            paddingBottom: Math.max(116, insets.bottom + 104),
           },
         ]}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
-        removeClippedSubviews={true}
+        removeClippedSubviews={Platform.OS === 'android'}
         initialNumToRender={5}
         maxToRenderPerBatch={5}
         windowSize={5}
@@ -751,8 +894,13 @@ export default function GardensScreen() {
               }}
             />
           ) : !activeGarden ? (
-            <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-              <Trees size={36} color={theme.ac} />
+            <GlassCard
+              variant="neutral"
+              botanicalDecor="leaf"
+              borderRadius={22}
+              style={styles.emptyCard}
+            >
+              <Trees size={36} color={theme.glow} />
               <Text style={[styles.emptyTitle, { color: theme.tx, fontSize: theme.fontSize.lg }]}>
                 {t('gardens.screen.emptyGardensTitle')}
               </Text>
@@ -803,20 +951,35 @@ export default function GardensScreen() {
               </View>
 
               <Pressable
-                style={[styles.createFirstBtn, { backgroundColor: theme.ac }]}
+                style={[
+                  styles.createFirstBtn,
+                  { borderColor: isDark ? 'rgba(126,248,176,0.45)' : '#2f8f57' },
+                ]}
                 onPress={openAddGardenModal}
               >
+                <LinearGradient
+                  colors={isDark ? ['#34a862', '#1d6f3d'] : ['#3fae6d', '#247344']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                />
                 <Plus size={16} color="#fff" />
                 <Text style={[styles.createFirstBtnText, { fontSize: theme.fontSize.md }]}>
                   {t('gardens.screen.createFirstGarden')}
                 </Text>
               </Pressable>
-            </View>
+            </GlassCard>
           ) : (
-            <View style={[styles.emptyCard, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+            <GlassCard
+              variant="neutral"
+              botanicalDecor="leaf"
+              borderRadius={22}
+              style={styles.emptyCard}
+            >
               <View style={[styles.readyBadge, { backgroundColor: theme.ac3 }]}>
-                <CheckCircle2 size={14} color={theme.ac} />
-                <Text style={[styles.readyBadgeText, { color: theme.ac }]} numberOfLines={2}>
+                <CheckCircle2 size={14} color={theme.glow} />
+                <Text style={[styles.readyBadgeText, { color: theme.glow }]} numberOfLines={2}>
                   {t('gardens.screen.gardenReadyBadge', { name: activeGarden.name })}
                 </Text>
               </View>
@@ -828,15 +991,25 @@ export default function GardensScreen() {
                 {t('gardens.screen.emptyZonesHint')}
               </Text>
               <Pressable
-                style={[styles.createFirstBtn, { backgroundColor: theme.ac }]}
+                style={[
+                  styles.createFirstBtn,
+                  { borderColor: isDark ? 'rgba(126,248,176,0.45)' : '#2f8f57' },
+                ]}
                 onPress={openAddZoneModal}
               >
+                <LinearGradient
+                  colors={isDark ? ['#34a862', '#1d6f3d'] : ['#3fae6d', '#247344']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                />
                 <Plus size={16} color="#fff" />
                 <Text style={[styles.createFirstBtnText, { fontSize: theme.fontSize.md }]}>
                   {t('gardens.screen.createFirstZone')}
                 </Text>
               </Pressable>
-            </View>
+            </GlassCard>
           )
         }
       />
@@ -960,7 +1133,19 @@ export default function GardensScreen() {
           onClose={() => setCarePlant(null)}
         />
       ) : null}
-    </View>
+
+      {renamePlant ? (
+        <RenamePlantModal
+          plant={renamePlant}
+          value={renameValue}
+          loading={renamePlantMutation.isPending}
+          theme={theme}
+          onChangeValue={setRenameValue}
+          onSubmit={() => renamePlantMutation.mutate()}
+          onClose={() => setRenamePlant(null)}
+        />
+      ) : null}
+    </BotanicalBackdrop>
   );
 }
 
@@ -971,49 +1156,65 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    paddingHorizontal: 18,
-    marginBottom: 12,
+    paddingHorizontal: 0,
+    marginBottom: 10,
   },
   headerTextWrap: {
     flex: 1,
     minWidth: 0,
   },
-  title: { fontSize: 24, fontWeight: '800' },
+  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.4 },
   subtitle: { fontSize: 13, marginTop: 4 },
   addGardenBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 0,
-    gap: 4,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-  },
-  addGardenBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  stepCard: {
-    borderRadius: 16,
+    gap: 5,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: 999,
     borderWidth: 1,
-    padding: 12,
-    marginBottom: 14,
-    gap: 10,
+    overflow: 'hidden',
+  },
+  addGardenBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  stepCard: {
+    padding: 14,
+    marginBottom: 12,
+    gap: 12,
   },
   stepTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
   stepInfoRow: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+  },
+  stepBadgeHalo: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  stepBadgeInner: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   stepBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -1028,16 +1229,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   stepTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
   },
   stepHint: {
     fontSize: 12,
     lineHeight: 16,
-    marginTop: 1,
+    marginTop: 2,
   },
   stepChipsWrap: {
-    marginTop: 2,
+    marginTop: 0,
   },
   zonesHeader: {
     flexDirection: 'row',
@@ -1045,13 +1246,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 18,
+    paddingHorizontal: 0,
     marginBottom: 10,
   },
   zonesTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     flex: 1,
     minWidth: 140,
   },
@@ -1060,18 +1261,16 @@ const styles = StyleSheet.create({
   addZoneBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 10,
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: 999,
     borderWidth: 1,
   },
-  addZoneBtnText: { fontSize: 12, fontWeight: '700' },
+  addZoneBtnText: { fontSize: 13, fontWeight: '700' },
   zonesContent: { paddingHorizontal: 18, paddingBottom: 50 },
   emptyCard: {
     padding: 24,
-    borderRadius: 18,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
@@ -1133,10 +1332,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
     marginTop: 8,
   },
-  createFirstBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  createFirstBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 });
