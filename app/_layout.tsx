@@ -12,6 +12,10 @@ import { AuthProvider, useAuth } from '@/src/features/auth/auth-context';
 import { NetworkProvider, useNetwork } from '@/src/features/network/network-context';
 import { I18nProvider, useI18n } from '@/src/i18n';
 import { ApiClientError, api } from '@/src/lib/api';
+import {
+  createTelegramFadeScreenOptions,
+  createTelegramStackOptions,
+} from '@/src/navigation/telegram-transitions';
 import { ThemeProvider, useTheme } from '@/src/theme/theme-context';
 
 if (Platform.OS !== 'web') {
@@ -138,6 +142,23 @@ function OfflineGate({ children }: { children: ReactNode }) {
   );
 }
 
+function RootStackNavigator() {
+  const { theme } = useTheme();
+  const stackOptions = createTelegramStackOptions(theme.bg);
+  const fadeOptions = createTelegramFadeScreenOptions(theme.bg);
+
+  return (
+    <Stack screenOptions={stackOptions}>
+      <Stack.Screen name="index" options={fadeOptions} />
+      <Stack.Screen name="welcome" options={fadeOptions} />
+      <Stack.Screen name="login" />
+      <Stack.Screen name="register" />
+      <Stack.Screen name="offline" options={fadeOptions} />
+      <Stack.Screen name="(app)" options={fadeOptions} />
+    </Stack>
+  );
+}
+
 export default function RootLayout() {
   const [queryClient] = useState(
     () =>
@@ -171,14 +192,7 @@ export default function RootLayout() {
                   <AppLifecycleBridge />
                   <LanguageProfileSync />
                   <OfflineGate>
-                    <Stack screenOptions={{ headerShown: false }}>
-                      <Stack.Screen name="index" />
-                      <Stack.Screen name="welcome" />
-                      <Stack.Screen name="login" />
-                      <Stack.Screen name="register" />
-                      <Stack.Screen name="offline" />
-                      <Stack.Screen name="(app)" />
-                    </Stack>
+                    <RootStackNavigator />
                   </OfflineGate>
                   <ThemedStatusBar />
                 </AuthProvider>
