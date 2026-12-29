@@ -344,6 +344,7 @@ model PlantType {
   recommendedTemperatureMin  Decimal?          @db.Decimal(5, 2)
   recommendedTemperatureMax  Decimal?          @db.Decimal(5, 2)
   typicalGrowingDays         Int?
+  spacingCm                  Int               @default(30)
   createdAt                  DateTime          @default(now())
   updatedAt                  DateTime          @updatedAt
 

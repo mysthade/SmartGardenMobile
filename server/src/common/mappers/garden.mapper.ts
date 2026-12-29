@@ -57,6 +57,7 @@ export function toPlantTypeDto(plantType: PlantType): PlantTypeDto {
     recommendedTemperatureMin: decimalToString(plantType.recommendedTemperatureMin),
     recommendedTemperatureMax: decimalToString(plantType.recommendedTemperatureMax),
     typicalGrowingDays: plantType.typicalGrowingDays,
+    spacingCm: plantType.spacingCm,
     createdAt: plantType.createdAt.toISOString(),
     updatedAt: plantType.updatedAt.toISOString(),
   };
@@ -65,7 +66,9 @@ export function toPlantTypeDto(plantType: PlantType): PlantTypeDto {
 export function toPlantDto(
   plant: Plant & {
     zone: { gardenId: string };
-    plantType?: Pick<PlantType, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'>;
+    plantType?: Pick<PlantType, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'> & {
+      spacingCm?: number;
+    };
     _count?: { problems?: number };
   },
 ): PlantDto {
@@ -99,6 +102,7 @@ export function toPlantDto(
           scientificName: plant.plantType.scientificName,
           category: plant.plantType.category,
           iconKey: plant.plantType.iconKey,
+          spacingCm: plant.plantType.spacingCm,
         }
       : undefined,
   };

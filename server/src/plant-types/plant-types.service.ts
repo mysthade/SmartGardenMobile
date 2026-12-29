@@ -77,6 +77,7 @@ export class PlantTypesService {
         description: input.description ?? null,
         category: input.category,
         iconKey: input.iconKey ?? null,
+        spacingCm: input.spacingCm ?? 30,
       },
     });
 

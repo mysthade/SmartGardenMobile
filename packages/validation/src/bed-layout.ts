@@ -52,6 +52,7 @@ export const createPlantTypeSchema = z.object({
   description: optionalTrimmed(2000),
   category: plantTypeCategorySchema.default('OTHER'),
   iconKey: optionalTrimmed(64),
+  spacingCm: z.coerce.number().int().min(5).max(300).optional(),
 });
 
 export const listPlantTypesQuerySchema = z.object({

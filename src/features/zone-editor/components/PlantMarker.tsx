@@ -39,6 +39,7 @@ type PlantMarkerProps = {
   onDragStart: () => void;
   onDragMove?: (id: string, xM: number, yM: number) => void;
   isDraggingCanvas?: SharedValue<boolean>;
+  disabled?: boolean;
 };
 
 function PlantMarkerInner({
@@ -62,6 +63,7 @@ function PlantMarkerInner({
   onDragEnd,
   onDragStart,
   isDraggingCanvas,
+  disabled = false,
 }: PlantMarkerProps) {
   // Живий офсет під час перетягування — оновлюється на UI thread без зайвих ререндерів стору.
   const translateX = useSharedValue(0);
@@ -101,6 +103,7 @@ function PlantMarkerInner({
 
   const composed = useMemo(() => {
     const pan = Gesture.Pan()
+      .enabled(!disabled)
       .activateAfterLongPress(LONG_PRESS_MS)
       .onStart(() => {
         'worklet';
@@ -145,6 +148,7 @@ function PlantMarkerInner({
       });
 
     const tap = Gesture.Tap()
+      .enabled(!disabled)
       .maxDuration(LONG_PRESS_MS)
       .onEnd((_e, success) => {
         'worklet';
@@ -155,6 +159,7 @@ function PlantMarkerInner({
 
     return Gesture.Exclusive(pan, tap);
   }, [
+    disabled,
     dragBoundsSV,
     handleDragEnd,
     handleDragStart,
@@ -204,7 +209,7 @@ function PlantMarkerInner({
           },
           animatedStyle,
         ]}
-        pointerEvents="box-only"
+        pointerEvents={disabled ? 'none' : 'box-only'}
       >
         <View
           style={[

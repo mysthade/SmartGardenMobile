@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "PlantType" ADD COLUMN "spacingCm" INTEGER NOT NULL DEFAULT 30;
+

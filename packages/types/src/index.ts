@@ -199,6 +199,7 @@ export interface PlantTypeDto {
   recommendedTemperatureMin: string | null;
   recommendedTemperatureMax: string | null;
   typicalGrowingDays: number | null;
+  spacingCm: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -225,7 +226,9 @@ export interface PlantDto {
   version: number;
   createdAt: string;
   updatedAt: string;
-  plantType?: Pick<PlantTypeDto, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'>;
+  plantType?: Pick<PlantTypeDto, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'> & {
+    spacingCm?: number;
+  };
   openProblemsCount?: number;
 }
 
@@ -246,7 +249,9 @@ export interface BedLayoutPlantDto {
   version: number;
   createdAt: string;
   updatedAt: string;
-  plantType: Pick<PlantTypeDto, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'>;
+  plantType: Pick<PlantTypeDto, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'> & {
+    spacingCm?: number;
+  };
   openProblemsCount: number;
 }
 
