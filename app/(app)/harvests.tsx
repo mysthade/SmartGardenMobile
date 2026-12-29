@@ -18,6 +18,7 @@ import { useI18n } from '@/src/i18n';
 import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
+import { BotanicalBackdrop, CircleIconButton } from '@/src/components/ui/BotanicalChrome';
 import { QuickHarvestSheet } from '@/src/features/harvests/components/QuickHarvestSheet';
 import { HarvestDetailsModal } from '@/src/features/harvests/components/HarvestDetailsModal';
 import { StockTab } from '@/src/features/harvests/components/StockTab';
@@ -342,23 +343,19 @@ export default function HarvestsScreen() {
   );
 
   return (
-    <View
-      style={[
-        styles.screen,
-        { backgroundColor: theme.bg, paddingTop: insets.top + 10, paddingBottom: insets.bottom },
-      ]}
+    <BotanicalBackdrop
+      style={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom }}
     >
       <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Top Bar */}
       <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
-        <Pressable
-          style={[styles.backBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
+        <CircleIconButton
           onPress={() => router.back()}
-          accessibilityRole="button"
+          size={40}
           accessibilityLabel={t('common.back')}
         >
           <ArrowLeft size={18} color={theme.tx} />
-        </Pressable>
+        </CircleIconButton>
 
         <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
           {t('harvests.title')}
@@ -579,7 +576,7 @@ export default function HarvestsScreen() {
           }}
         />
       ) : null}
-    </View>
+    </BotanicalBackdrop>
   );
 }
 

@@ -28,6 +28,7 @@ import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
+import { BotanicalBackdrop } from '@/src/components/ui/BotanicalChrome';
 import { type ThemeTokens } from '@/src/theme/tokens';
 import {
   Bug,
@@ -417,7 +418,7 @@ export default function TasksScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 16 }]}>
+    <BotanicalBackdrop style={{ paddingTop: insets.top + 16 }}>
       <View style={[contentContainerStyle, styles.flex1]}>
         {/* Header */}
         <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
@@ -485,7 +486,7 @@ export default function TasksScreen() {
             styles.listContent,
             {
               paddingHorizontal: horizontalPadding,
-              paddingBottom: Math.max(40, insets.bottom + 24),
+              paddingBottom: Math.max(116, insets.bottom + 104),
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -513,7 +514,7 @@ export default function TasksScreen() {
         initialTitle={presetTitle}
         theme={theme}
       />
-    </View>
+    </BotanicalBackdrop>
   );
 }
 

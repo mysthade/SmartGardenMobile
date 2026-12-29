@@ -27,6 +27,7 @@ import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
+import { BotanicalBackdrop, CircleIconButton } from '@/src/components/ui/BotanicalChrome';
 import { type ThemeTokens } from '@/src/theme/tokens';
 
 export default function AnalyticsScreen() {
@@ -92,36 +93,34 @@ export default function AnalyticsScreen() {
   );
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: theme.bg }]}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: insets.top + 12,
-          paddingHorizontal: horizontalPadding,
-          paddingBottom: Math.max(40, insets.bottom + 24),
-        },
-      ]}
-      showsVerticalScrollIndicator={false}
-      contentInsetAdjustmentBehavior="never"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          colors={[theme.ac]}
-          tintColor={theme.ac}
-        />
-      }
-    >
-      <View style={contentContainerStyle}>
-      {/* Top Bar */}
-      <View style={styles.topBar}>
-        <Pressable
-          style={[styles.backBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
-          onPress={() => router.back()}
-        >
-          <ArrowLeft size={18} color={theme.tx} />
-        </Pressable>
+    <BotanicalBackdrop>
+      <ScrollView
+        style={[styles.screen, { paddingTop: insets.top }]}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: 12,
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: Math.max(40, insets.bottom + 24),
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.glow]}
+            tintColor={theme.glow}
+          />
+        }
+      >
+        <View style={contentContainerStyle}>
+        {/* Top Bar */}
+        <View style={styles.topBar}>
+          <CircleIconButton onPress={() => router.back()} size={40} accessibilityLabel={t('common.back')}>
+            <ArrowLeft size={18} color={theme.tx} />
+          </CircleIconButton>
         <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
           {t('analytics.title')}
         </Text>
@@ -426,7 +425,8 @@ export default function AnalyticsScreen() {
         </>
       )}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </BotanicalBackdrop>
   );
 }
 

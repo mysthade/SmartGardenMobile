@@ -17,18 +17,18 @@ describe('welcome theme tokens (з референсу)', () => {
     });
   });
 
-  it('темна тема — точні значення', () => {
+  it('темна тема — точні значення (Obsidian Botanical)', () => {
     expect(darkTheme).toMatchObject({
       name: 'dark',
-      bg: '#0e1512',
-      pn: '#151f1a',
-      tx: '#eaf2ec',
-      mu: '#8ea497',
-      bd: '#243228',
-      ac: '#3fae6d',
-      ac2: '#2f8f57',
-      ac3: '#17251c',
-      danger: '#e5695f',
+      bg: '#070b09',
+      pn: '#101714',
+      tx: '#f2f7f4',
+      mu: '#8a9e93',
+      bd: '#1f2d25',
+      ac: '#38d978',
+      ac2: '#27a359',
+      ac3: '#112419',
+      danger: '#f06868',
     });
   });
 });

@@ -1,6 +1,7 @@
 /**
- * Дизайн-токени Smart Garden (єдине джерело для світлої/темної теми).
- * Власна ботанічна колірна схема без перекриття динамічним кольором зі шпалер.
+ * Дизайн-токени Smart Garden (Obsidian Botanical Glassmorphism / Light Botanical).
+ * Єдине джерело для світлої та темної теми; усі кольори у форматі #RRGGBB,
+ * щоб безпечно додавати hex-альфу (`${theme.ac}22`).
  */
 export type ThemeName = 'light' | 'dark';
 
@@ -23,7 +24,16 @@ export interface ThemeTokens {
   ac: string;
   ac2: string;
   ac3: string;
-  /** Колір помилок/небезпечних дій: світла #d64545, темна #e5695f. */
+  /** Яскравий смарагдовий акцент для світіння, іконок і числових підсвіток. */
+  glow: string;
+  /** Верхній і нижній кольори градієнта скляної картки. */
+  cardTop: string;
+  cardBottom: string;
+  /** Світла скляна рамка картки. */
+  cardRim: string;
+  /** Фон плаваючої нижньої панелі вкладок. */
+  tabBarBg: string;
+  /** Колір помилок/небезпечних дій: світла #d64545, темна #f06868. */
   danger: string;
   errorBg: string;
   mutedSurface: string;
@@ -55,6 +65,11 @@ export const lightTheme: ThemeTokens = {
   ac: '#2f8f57',
   ac2: '#1f6e42',
   ac3: '#eaf6ee',
+  glow: '#23824b',
+  cardTop: '#ffffff',
+  cardBottom: '#f4faf6',
+  cardRim: '#d7e7dc',
+  tabBarBg: '#ffffff',
   danger: '#d64545',
   errorBg: '#fdeeed',
   mutedSurface: '#f0f4f1',
@@ -69,23 +84,28 @@ export const lightTheme: ThemeTokens = {
 
 export const darkTheme: ThemeTokens = {
   name: 'dark',
-  bg: '#0e1512',
-  pn: '#151f1a',
-  tx: '#eaf2ec',
-  mu: '#8ea497',
-  bd: '#243228',
-  ac: '#3fae6d',
-  ac2: '#2f8f57',
-  ac3: '#17251c',
-  danger: '#e5695f',
-  errorBg: '#2e1919',
-  mutedSurface: '#1d2a23',
-  warnBg: '#332814',
-  warnBorder: '#a16207',
-  warnText: '#fcd34d',
-  infoBg: '#142a3a',
-  infoBorder: '#0369a1',
-  infoText: '#7dd3fc',
+  bg: '#070b09',
+  pn: '#101714',
+  tx: '#f2f7f4',
+  mu: '#8a9e93',
+  bd: '#1f2d25',
+  ac: '#38d978',
+  ac2: '#27a359',
+  ac3: '#112419',
+  glow: '#4ee88a',
+  cardTop: '#141f1a',
+  cardBottom: '#0d1310',
+  cardRim: '#223229',
+  tabBarBg: '#0e1612',
+  danger: '#f06868',
+  errorBg: '#2b1616',
+  mutedSurface: '#141f19',
+  warnBg: '#271e0f',
+  warnBorder: '#a16c17',
+  warnText: '#f6b73c',
+  infoBg: '#102234',
+  infoBorder: '#2463a6',
+  infoText: '#4da6ff',
   fontSize: fontSizes,
 };
 

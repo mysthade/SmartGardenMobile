@@ -20,6 +20,7 @@ import { useI18n } from '@/src/i18n';
 import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
+import { BotanicalBackdrop } from '@/src/components/ui/BotanicalChrome';
 import { api } from '@/src/lib/api';
 import { useWeather } from '@/src/features/weather/hooks/use-weather';
 import { useWeatherStore } from '@/src/features/weather/lib/weather-store';
@@ -129,27 +130,28 @@ export default function WeatherScreen() {
   };
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: theme.bg }]}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: insets.top + 16,
-          paddingHorizontal: horizontalPadding,
-          paddingBottom: Math.max(40, insets.bottom + 24),
-        },
-      ]}
-      showsVerticalScrollIndicator={false}
-      contentInsetAdjustmentBehavior="never"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={theme.ac}
-          colors={[theme.ac]}
-        />
-      }
-    >
+    <BotanicalBackdrop>
+      <ScrollView
+        style={[styles.screen, { paddingTop: insets.top }]}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: 16,
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: Math.max(116, insets.bottom + 104),
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.glow}
+            colors={[theme.glow]}
+          />
+        }
+      >
       <View style={contentContainerStyle}>
       {/* Garden / My Location Mode Switcher (if user has a garden) */}
       {firstGarden && (
@@ -301,7 +303,8 @@ export default function WeatherScreen() {
         onClose={() => setSettingsModalVisible(false)}
       />
       </View>
-    </ScrollView>
+      </ScrollView>
+    </BotanicalBackdrop>
   );
 }
 

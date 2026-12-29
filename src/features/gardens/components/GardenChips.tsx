@@ -1,9 +1,12 @@
 import { memo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Trash2, Trees } from 'lucide-react-native';
 import type { GardenDto } from '@smart-garden/types';
 
 type Theme = {
+  name?: string;
+  glow?: string;
   ac: string;
   pn: string;
   bd: string;
@@ -30,6 +33,9 @@ function GardenChipsInner({
 }: GardenChipsProps) {
   if (gardens.length === 0) return null;
 
+  const isDark = theme.name === 'dark';
+  const glowColor = theme.glow ?? theme.ac;
+
   return (
     <View style={styles.selectorWrap}>
       <FlatList
@@ -44,15 +50,42 @@ function GardenChipsInner({
             <Pressable
               style={[
                 styles.gardenChip,
-                {
-                  backgroundColor: isSelected ? theme.ac : theme.pn,
-                  borderColor: isSelected ? theme.ac : theme.bd,
-                },
+                isSelected
+                  ? {
+                      borderWidth: 1.5,
+                      borderColor: isDark ? glowColor : theme.ac,
+                      backgroundColor: isDark ? '#153c25' : '#237544',
+                    }
+                  : {
+                      borderWidth: 1,
+                      backgroundColor: isDark ? 'rgba(17, 27, 22, 0.88)' : '#ffffff',
+                      borderColor: isDark ? '#2a3c32' : '#d2e4d8',
+                    },
               ]}
               onPress={() => onSelectGarden(item.id)}
             >
-              <Trees size={16} color={isSelected ? '#ffffff' : theme.mu} />
-              <Text style={[styles.gardenChipText, { color: isSelected ? '#ffffff' : theme.tx }]}>
+              {isSelected ? (
+                <LinearGradient
+                  colors={isDark ? ['#2e8552', '#153c25'] : ['#3aa565', '#237544']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                />
+              ) : null}
+              <Trees
+                size={16}
+                color={isSelected ? '#ffffff' : isDark ? '#c6d9ce' : theme.mu}
+              />
+              <Text
+                style={[
+                  styles.gardenChipText,
+                  {
+                    color: isSelected ? '#ffffff' : isDark ? '#e8f2ec' : theme.tx,
+                    fontWeight: isSelected ? '700' : '600',
+                  },
+                ]}
+              >
                 {item.name}
               </Text>
               {isSelected && gardens.length > 1 ? (
@@ -60,7 +93,11 @@ function GardenChipsInner({
                   hitSlop={8}
                   onPress={() => onDeleteGarden(item.id, item.name)}
                 >
-                  <Trash2 size={13} color="#ffffff" style={{ marginLeft: 4, opacity: 0.8 }} />
+                  <Trash2
+                    size={15}
+                    color={isDark ? '#7cf5ad' : '#ffffff'}
+                    style={{ marginLeft: 2, opacity: isDark ? 0.95 : 0.88 }}
+                  />
                 </Pressable>
               ) : null}
             </Pressable>
@@ -73,15 +110,15 @@ function GardenChipsInner({
 
 const styles = StyleSheet.create({
   selectorWrap: { marginBottom: 0 },
-  gardensList: { paddingHorizontal: 18, gap: 8 },
+  gardensList: { paddingHorizontal: 18, gap: 10 },
   gardenChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    overflow: 'hidden',
   },
   gardenChipText: { fontSize: 14, fontWeight: '600' },
 });

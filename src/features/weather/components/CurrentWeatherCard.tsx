@@ -18,6 +18,7 @@ import {
 import { useI18n } from '@/src/i18n';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
+import { GlassCard } from '@/src/components/ui/BotanicalChrome';
 import type { WeatherData, WeatherSettings } from '../types';
 import { getWeatherCodeInfo } from '../lib/weather-codes';
 import {
@@ -79,12 +80,13 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
     typeof currentHourly?.soilMoisture0to1cm === 'number';
 
   return (
-    <View
+    <GlassCard
+      variant="emerald"
+      botanicalDecor="wave"
+      borderRadius={22}
       style={[
         styles.card,
         {
-          backgroundColor: theme.name === 'dark' ? '#142219' : '#eaf6ee',
-          borderColor: theme.bd,
           padding: isCompact ? 14 : 20,
         },
       ]}
@@ -230,7 +232,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({ weather, se
           </View>
         </View>
       )}
-    </View>
+    </GlassCard>
   );
 });
 

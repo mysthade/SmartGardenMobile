@@ -6,6 +6,8 @@ export const navigationUk = {
   'tabs.more': 'Більше',
 
   'dashboard.greeting': 'Привіт, {{name}} 👋',
+  'dashboard.greetingPrefix': 'Привіт,',
+  'dashboard.detailsBtn': 'Детальніше →',
   'dashboard.defaultName': 'садівнику',
   'dashboard.subtitle': 'Ваш сад — планування, догляд та облік врожаю',
   'dashboard.weatherAccessibility': 'Відкрити детальний прогноз погоди',
@@ -230,6 +232,8 @@ export const navigationEn: Record<keyof typeof navigationUk, string> = {
   'tabs.more': 'More',
 
   'dashboard.greeting': 'Hi, {{name}} 👋',
+  'dashboard.greetingPrefix': 'Hi,',
+  'dashboard.detailsBtn': 'Details →',
   'dashboard.defaultName': 'gardener',
   'dashboard.subtitle': 'Your garden — planning, care, and harvest tracking',
   'dashboard.weatherAccessibility': 'Open detailed weather forecast',

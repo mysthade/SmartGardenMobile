@@ -19,10 +19,14 @@ import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { resolveAssetUrl } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
 import {
+  BotanicalBackdrop,
+  ChevronCircle,
+  GlassCard,
+} from '@/src/components/ui/BotanicalChrome';
+import {
   AlertTriangle,
   BarChart3,
   BookOpen,
-  ChevronRight,
   Compass,
   Globe,
   LogOut,
@@ -74,15 +78,15 @@ export default function MoreMenuScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <BotanicalBackdrop>
       <ScrollView
-        style={styles.flex1}
+        style={[styles.flex1, { paddingTop: insets.top }]}
         contentContainerStyle={[
           styles.content,
           {
             paddingTop: 16,
             paddingHorizontal: horizontalPadding,
-            paddingBottom: Math.max(40, insets.bottom + 24),
+            paddingBottom: Math.max(116, insets.bottom + 104),
           },
         ]}
         showsVerticalScrollIndicator={false}
@@ -90,7 +94,7 @@ export default function MoreMenuScreen() {
         <View style={narrowContainerStyle}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.tx, fontSize: isCompact ? 21 : 24 }]}>
+            <Text style={[styles.title, { color: theme.tx, fontSize: isCompact ? 22 : 26 }]}>
               {t('more.title')}
             </Text>
             <Text style={[styles.subtitle, { color: theme.mu }]}>
@@ -102,49 +106,44 @@ export default function MoreMenuScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/profile' as never)}
-            style={({ pressed }) => [
-              styles.userCard,
-              {
-                backgroundColor: theme.pn,
-                borderColor: theme.bd,
-                opacity: pressed ? 0.78 : 1,
-              },
-            ]}
+            style={({ pressed }) => [{ marginBottom: 20, opacity: pressed ? 0.84 : 1 }]}
           >
-            <View
-              style={[
-                styles.avatarWrap,
-                { backgroundColor: isDark ? '#17251c' : '#eaf6ee', overflow: 'hidden' },
-              ]}
-            >
-              {avatarUri && !avatarError ? (
-                <Image
-                  source={{ uri: avatarUri }}
-                  style={styles.avatarImage}
-                  resizeMode="cover"
-                  onError={() => setAvatarError(true)}
-                />
-              ) : (
-                <User size={24} color={theme.ac} />
-              )}
-            </View>
-            <View style={styles.userInfo}>
-              <Text
-                style={[styles.userName, { color: theme.tx }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.3}
+            <GlassCard variant="emerald" accentBar borderRadius={20} style={styles.userCard}>
+              <View
+                style={[
+                  styles.avatarWrap,
+                  { backgroundColor: isDark ? '#172e21' : '#eaf6ee', overflow: 'hidden' },
+                ]}
               >
-                {user?.name || t('more.defaultUser')}
-              </Text>
-              <Text
-                style={[styles.userEmail, { color: theme.mu }]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.3}
-              >
-                {user?.email || ''}
-              </Text>
-            </View>
-            <ChevronRight size={18} color={theme.mu} style={styles.noShrink} />
+                {avatarUri && !avatarError ? (
+                  <Image
+                    source={{ uri: avatarUri }}
+                    style={styles.avatarImage}
+                    resizeMode="cover"
+                    onError={() => setAvatarError(true)}
+                  />
+                ) : (
+                  <User size={24} color={theme.glow} />
+                )}
+              </View>
+              <View style={styles.userInfo}>
+                <Text
+                  style={[styles.userName, { color: theme.tx }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {user?.name || t('more.defaultUser')}
+                </Text>
+                <Text
+                  style={[styles.userEmail, { color: theme.mu }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {user?.email || ''}
+                </Text>
+              </View>
+              <ChevronCircle size={30} />
+            </GlassCard>
           </Pressable>
 
           {/* Section: Звітність та аналітика */}
@@ -302,7 +301,7 @@ export default function MoreMenuScreen() {
           </Pressable>
         </View>
       </ScrollView>
-    </View>
+    </BotanicalBackdrop>
   );
 }
 
@@ -388,7 +387,7 @@ function MenuItem({
       {rightElement ? (
         <View style={styles.noShrink}>{rightElement}</View>
       ) : !disabled ? (
-        <ChevronRight size={18} color={theme.mu} style={styles.noShrink} />
+        <ChevronCircle size={26} />
       ) : null}
     </Pressable>
   );

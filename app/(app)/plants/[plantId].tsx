@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PlantDto } from '@smart-garden/types';
 import { useTheme } from '@/src/theme/theme-context';
+import { BotanicalBackdrop } from '@/src/components/ui/BotanicalChrome';
 import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
@@ -216,17 +217,13 @@ export default function PlantDetailScreen() {
   }
 
   return (
-    <View
-      style={[
-        styles.screen,
-        {
-          backgroundColor: theme.bg,
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-        },
-      ]}
+    <BotanicalBackdrop
+      style={{
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
     >
       {/* 1. Header (Fixed, not inside scroll to prevent horizontal tabs conflict) */}
       <PlantHeader
@@ -286,7 +283,7 @@ export default function PlantDetailScreen() {
           <PlantTasksTab plantId={plantId} theme={theme} />
         ) : null}
       </ModalKeyboardView>
-    </View>
+    </BotanicalBackdrop>
   );
 }
 

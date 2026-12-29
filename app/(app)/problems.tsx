@@ -18,6 +18,7 @@ import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
+import { BotanicalBackdrop, CircleIconButton } from '@/src/components/ui/BotanicalChrome';
 import { ArrowLeft, CheckCircle2, ShieldAlert } from 'lucide-react-native';
 
 export default function ProblemsScreen() {
@@ -83,16 +84,13 @@ export default function ProblemsScreen() {
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg, paddingTop: insets.top + 12 }]}>
+    <BotanicalBackdrop style={{ paddingTop: insets.top + 12 }}>
       <View style={[contentContainerStyle, { flex: 1 }]}>
       {/* Top Bar */}
       <View style={[styles.topBar, { paddingHorizontal: horizontalPadding }]}>
-        <Pressable
-          style={[styles.backBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
-          onPress={() => router.back()}
-        >
+        <CircleIconButton onPress={() => router.back()} size={40} accessibilityLabel={t('common.back')}>
           <ArrowLeft size={18} color={theme.tx} />
-        </Pressable>
+        </CircleIconButton>
         <Text style={[styles.screenTitle, { color: theme.tx }]} numberOfLines={1}>
           {t('problems.title')}
         </Text>
@@ -142,7 +140,7 @@ export default function ProblemsScreen() {
         }
       />
       </View>
-    </View>
+    </BotanicalBackdrop>
   );
 }
 
