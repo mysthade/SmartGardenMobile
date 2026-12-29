@@ -16,6 +16,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react-native';
+import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import type { ZoneType } from '@smart-garden/types';
 import { zoneTypeLabel } from '@/src/lib/zone-labels';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
@@ -32,6 +33,8 @@ type Props = {
   hasSelection: boolean;
   showGrid: boolean;
   snapToGrid: boolean;
+  rowModeActive?: boolean;
+  fillModeActive?: boolean;
   catalogOpen?: boolean;
   isLandscape?: boolean;
   onBack: () => void;
@@ -42,6 +45,8 @@ type Props = {
   onFit: () => void;
   onToggleGrid: () => void;
   onToggleSnap: () => void;
+  onToggleRowMode?: () => void;
+  onToggleFillMode?: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onOpenCatalog: () => void;
@@ -167,6 +172,67 @@ function EditorToolbarInner(props: Props) {
           isDark={isDark}
           glowColor={glowColor}
         />
+        {props.onToggleRowMode ? (
+          <ToolBtn
+            label={t('zoneEditor.toolbar.rowToolA11y')}
+            icon={
+              <Svg width={iconSz} height={iconSz} viewBox="0 0 20 20" fill="none">
+                <Line
+                  x1={3}
+                  y1={15}
+                  x2={17}
+                  y2={5}
+                  stroke={props.rowModeActive ? glowColor : theme.mu}
+                  strokeWidth={1.6}
+                  strokeDasharray="2.5 2"
+                />
+                <Circle cx={4} cy={14.3} r={2.2} fill={props.rowModeActive ? glowColor : theme.mu} />
+                <Circle cx={10} cy={10} r={2.2} fill={props.rowModeActive ? glowColor : theme.mu} />
+                <Circle cx={16} cy={5.7} r={2.2} fill={props.rowModeActive ? glowColor : theme.mu} />
+              </Svg>
+            }
+            active={Boolean(props.rowModeActive)}
+            onPress={props.onToggleRowMode}
+            extraCompact={isExtraCompact}
+            compact={isLandscape}
+            isDark={isDark}
+            glowColor={glowColor}
+          />
+        ) : null}
+        {props.onToggleFillMode ? (
+          <ToolBtn
+            label={t('zoneEditor.toolbar.fillToolA11y')}
+            icon={
+              <Svg width={iconSz} height={iconSz} viewBox="0 0 20 20" fill="none">
+                <Rect
+                  x={2.5}
+                  y={2.5}
+                  width={15}
+                  height={15}
+                  rx={3}
+                  stroke={props.fillModeActive ? glowColor : theme.mu}
+                  strokeWidth={1.4}
+                  strokeDasharray="2.5 2"
+                />
+                <Circle cx={6.5} cy={6.5} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={10} cy={6.5} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={13.5} cy={6.5} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={6.5} cy={10} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={10} cy={10} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={13.5} cy={10} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={6.5} cy={13.5} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={10} cy={13.5} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+                <Circle cx={13.5} cy={13.5} r={1.6} fill={props.fillModeActive ? glowColor : theme.mu} />
+              </Svg>
+            }
+            active={Boolean(props.fillModeActive)}
+            onPress={props.onToggleFillMode}
+            extraCompact={isExtraCompact}
+            compact={isLandscape}
+            isDark={isDark}
+            glowColor={glowColor}
+          />
+        ) : null}
       </View>
 
       {/* Capsule 4: Duplicate / Delete (shown only when a plant is selected) */}

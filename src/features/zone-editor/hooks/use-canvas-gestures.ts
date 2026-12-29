@@ -22,6 +22,16 @@ type Options = {
   panTranslateX: SharedValue<number>;
   panTranslateY: SharedValue<number>;
   pinchScale: SharedValue<number>;
+  /** Опціональна інтеграція режиму «Рядок» / «Заповнити область» (малювання одним пальцем, пан/зум — двома). */
+  rowModeActive?: SharedValue<boolean>;
+  fillAreaModeActive?: SharedValue<boolean>;
+  rowGestureActive?: SharedValue<boolean>;
+  rowStartPxX?: SharedValue<number>;
+  rowStartPxY?: SharedValue<number>;
+  rowEndPxX?: SharedValue<number>;
+  rowEndPxY?: SharedValue<number>;
+  onRowCommit?: (startPxX: number, startPxY: number, endPxX: number, endPxY: number) => void;
+  onFillAreaCommit?: (startPxX: number, startPxY: number, endPxX: number, endPxY: number) => void;
 };
 
 /** Поріг руху для початку пану (px). */
@@ -30,10 +40,9 @@ const PAN_MIN_DISTANCE = 3;
 const ZOOM_EPSILON = 0.001;
 
 /**
- * Жести самого полотна (не маркерів): пан одним пальцем по порожній області,
- * pinch-zoom двома пальцями (обмежений pinchBounds), тап — знімає вибір.
- * Рух та масштабування виконуються на UI-потоці через SharedValues із
- * суворим клампом у межах полотна, а фіксація у стейт стору — на завершенні жесту.
+ * Жести самого полотна (не маркерів):
+ * - У звичайному режимі: пан одним пальцем, pinch-zoom двома, тап — зняти вибір.
+ * - У режимі «Рядок»: 1 палець малює лінію ряду (UI thread), 2 пальці — пан і pinch-zoom.
  */
 export function useCanvasGestures({
   onZoomEnd,
@@ -45,18 +54,53 @@ export function useCanvasGestures({
   panTranslateX,
   panTranslateY,
   pinchScale,
+  rowModeActive,
+  fillAreaModeActive,
+  rowGestureActive,
+  rowStartPxX,
+  rowStartPxY,
+  rowEndPxX,
+  rowEndPxY,
+  onRowCommit,
+  onFillAreaCommit,
 }: Options) {
   return useMemo(() => {
-    const pan = Gesture.Pan()
+    const oneFingerPan = Gesture.Pan()
       .minDistance(PAN_MIN_DISTANCE)
+      .minPointers(1)
       .maxPointers(1)
-      .onStart(() => {
+      .onStart((e) => {
         'worklet';
+        const drawActive = Boolean(
+          (rowModeActive && rowModeActive.value) ||
+            (fillAreaModeActive && fillAreaModeActive.value),
+        );
+        if (drawActive) {
+          if (rowStartPxX && rowStartPxY && rowEndPxX && rowEndPxY && rowGestureActive) {
+            rowStartPxX.value = e.x;
+            rowStartPxY.value = e.y;
+            rowEndPxX.value = e.x;
+            rowEndPxY.value = e.y;
+            rowGestureActive.value = true;
+          }
+          return;
+        }
         panTranslateX.value = 0;
         panTranslateY.value = 0;
       })
       .onUpdate((e) => {
         'worklet';
+        const drawActive = Boolean(
+          (rowModeActive && rowModeActive.value) ||
+            (fillAreaModeActive && fillAreaModeActive.value),
+        );
+        if (drawActive) {
+          if (rowEndPxX && rowEndPxY && rowGestureActive && rowGestureActive.value) {
+            rowEndPxX.value = e.x;
+            rowEndPxY.value = e.y;
+          }
+          return;
+        }
         if (isDragging && isDragging.value) {
           return;
         }
@@ -66,7 +110,83 @@ export function useCanvasGestures({
       })
       .onEnd((e) => {
         'worklet';
+        const isRow = Boolean(rowModeActive && rowModeActive.value);
+        const isFillArea = Boolean(fillAreaModeActive && fillAreaModeActive.value);
+        if (isRow || isFillArea) {
+          if (
+            rowStartPxX &&
+            rowStartPxY &&
+            rowEndPxX &&
+            rowEndPxY &&
+            rowGestureActive &&
+            rowGestureActive.value
+          ) {
+            const sx = rowStartPxX.value;
+            const sy = rowStartPxY.value;
+            const ex = e.x;
+            const ey = e.y;
+            rowGestureActive.value = false;
+            if (isFillArea && onFillAreaCommit) {
+              runOnJS(onFillAreaCommit)(sx, sy, ex, ey);
+            } else if (isRow && onRowCommit) {
+              runOnJS(onRowCommit)(sx, sy, ex, ey);
+            }
+          }
+          return;
+        }
         if (isDragging && isDragging.value) {
+          return;
+        }
+        const b = panBounds.value;
+        const dx = Math.min(Math.max(e.translationX, b.minX), b.maxX);
+        const dy = Math.min(Math.max(e.translationY, b.minY), b.maxY);
+        panTranslateX.value = 0;
+        panTranslateY.value = 0;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          runOnJS(onPanEnd)(dx, dy);
+        }
+      })
+      .onFinalize(() => {
+        'worklet';
+        if (rowGestureActive) {
+          rowGestureActive.value = false;
+        }
+        panTranslateX.value = 0;
+        panTranslateY.value = 0;
+      });
+
+    const twoFingerPan = Gesture.Pan()
+      .minDistance(PAN_MIN_DISTANCE)
+      .minPointers(2)
+      .maxPointers(2)
+      .onStart(() => {
+        'worklet';
+        if (rowGestureActive) {
+          rowGestureActive.value = false;
+        }
+        panTranslateX.value = 0;
+        panTranslateY.value = 0;
+      })
+      .onUpdate((e) => {
+        'worklet';
+        const drawActive = Boolean(
+          (rowModeActive && rowModeActive.value) ||
+            (fillAreaModeActive && fillAreaModeActive.value),
+        );
+        if (!drawActive) {
+          return;
+        }
+        const b = panBounds.value;
+        panTranslateX.value = Math.min(Math.max(e.translationX, b.minX), b.maxX);
+        panTranslateY.value = Math.min(Math.max(e.translationY, b.minY), b.maxY);
+      })
+      .onEnd((e) => {
+        'worklet';
+        const drawActive = Boolean(
+          (rowModeActive && rowModeActive.value) ||
+            (fillAreaModeActive && fillAreaModeActive.value),
+        );
+        if (!drawActive) {
           return;
         }
         const b = panBounds.value;
@@ -117,13 +237,19 @@ export function useCanvasGestures({
       .maxDuration(300)
       .onEnd((_e, success) => {
         'worklet';
-        if (success) {
+        const drawActive = Boolean(
+          (rowModeActive && rowModeActive.value) ||
+            (fillAreaModeActive && fillAreaModeActive.value),
+        );
+        if (success && !drawActive) {
           runOnJS(onTapBackground)();
         }
       });
 
-    // Пан/пінч працюють одночасно (різна кількість пальців); тап — запасний варіант.
-    return Gesture.Race(Gesture.Simultaneous(pan, pinch), tapBackground);
+    return Gesture.Race(
+      Gesture.Simultaneous(oneFingerPan, twoFingerPan, pinch),
+      tapBackground,
+    );
   }, [
     onZoomEnd,
     onPanEnd,
@@ -134,6 +260,15 @@ export function useCanvasGestures({
     panTranslateX,
     panTranslateY,
     pinchScale,
+    rowModeActive,
+    fillAreaModeActive,
+    rowGestureActive,
+    rowStartPxX,
+    rowStartPxY,
+    rowEndPxX,
+    rowEndPxY,
+    onRowCommit,
+    onFillAreaCommit,
   ]);
 }
 
