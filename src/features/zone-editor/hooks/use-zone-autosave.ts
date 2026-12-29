@@ -1,15 +1,71 @@
 import { ApiClientError, api, newIdempotencyKey } from '@/src/lib/api';
+import { formatApiError } from '@/src/lib/api-errors';
 import { translate } from '@/src/i18n';
+import type { BedLayoutDto } from '@smart-garden/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { clampToZone, roundCoordM } from '../lib/geometry';
-import { useZoneEditorStore } from '../store';
+import { useZoneEditorStore, type CanvasPlant } from '../store';
 
-const AUTOSAVE_DELAY_MS = 1500;
+const AUTOSAVE_DELAY_MS = 700;
+/**
+ * Адаптивний розмір пакета:
+ * - На оптимізованому сервері повна грядка (50 рослин) зберігається 1 запитом (~0.3 с).
+ * - Якщо старий сервер повертає 500/502/503/504 (таймаут транзакції), клієнт
+ *   автоматично зменшує пакет до 12 шт. і безперебійно зберігає решту без банера помилки.
+ */
+const FAST_CHUNK_SIZE = 50;
+const SAFE_CHUNK_SIZE = 12;
+let adaptiveChunkSize = FAST_CHUNK_SIZE;
+
+function isServerTimeoutError(err: unknown): boolean {
+  return err instanceof ApiClientError && [500, 502, 503, 504].includes(err.statusCode);
+}
 
 function safeCoord(val: number, fallback: number): string {
   const safe = Number.isFinite(val) ? roundCoordM(val) : roundCoordM(fallback);
   return String(safe);
+}
+
+function toPlantPayload(
+  plant: CanvasPlant,
+  safeW: number,
+  safeH: number,
+  zoneType: ReturnType<typeof useZoneEditorStore.getState>['zoneType'],
+  settings: ReturnType<typeof useZoneEditorStore.getState>['settings'],
+) {
+  if (plant.deleted) {
+    return { op: 'delete' as const, id: plant.id };
+  }
+  const defaultX = safeW / 2;
+  const defaultY = safeH / 2;
+  const safeSize = Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4;
+  const clamped = clampToZone({
+    x: Number.isFinite(plant.positionX) ? plant.positionX : defaultX,
+    y: Number.isFinite(plant.positionY) ? plant.positionY : defaultY,
+    widthM: safeW,
+    heightM: safeH,
+    sizeM: safeSize,
+    zoneType,
+    settings,
+  });
+  return {
+    op: 'upsert' as const,
+    id: plant.isNew ? undefined : plant.id,
+    clientId: plant.clientId ?? (plant.isNew ? plant.id : undefined),
+    plantTypeId: plant.plantTypeId,
+    name: plant.name,
+    variety: plant.variety,
+    quantity: plant.quantity,
+    status: plant.status,
+    plantedAt: plant.plantedAt,
+    description: plant.description,
+    positionX: String(clamped.x),
+    positionY: String(clamped.y),
+    size: String(safeSize),
+    rotation: safeCoord(plant.rotation, 0),
+    version: plant.isNew ? undefined : plant.version,
+  };
 }
 
 export function useZoneAutosave(zoneId: string) {
@@ -20,77 +76,97 @@ export function useZoneAutosave(zoneId: string) {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const state = useZoneEditorStore.getState();
-      const sentRevision = state.editRevision;
-      const safeW = Math.max(0.1, Number(state.zone.widthM) || 4);
-      const safeH = Math.max(0.1, Number(state.zone.heightM) || 2);
-      const defaultX = safeW / 2;
-      const defaultY = safeH / 2;
+      const initialState = useZoneEditorStore.getState();
+      const sentRevision = initialState.editRevision;
+      const safeW = Math.max(0.1, Number(initialState.zone.widthM) || 4);
+      const safeH = Math.max(0.1, Number(initialState.zone.heightM) || 2);
 
-      const plants = Object.values(state.plants).map((plant) => {
-        if (plant.deleted) {
-          return { op: 'delete' as const, id: plant.id };
-        }
-        const safeSize = Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4;
-        const clamped = clampToZone({
-          x: Number.isFinite(plant.positionX) ? plant.positionX : defaultX,
-          y: Number.isFinite(plant.positionY) ? plant.positionY : defaultY,
-          widthM: safeW,
-          heightM: safeH,
-          sizeM: safeSize,
-          zoneType: state.zoneType,
-          settings: state.settings,
-        });
-        return {
-          op: 'upsert' as const,
-          id: plant.isNew ? undefined : plant.id,
-          clientId: plant.clientId ?? (plant.isNew ? plant.id : undefined),
-          plantTypeId: plant.plantTypeId,
-          name: plant.name,
-          variety: plant.variety,
-          quantity: plant.quantity,
-          status: plant.status,
-          plantedAt: plant.plantedAt,
-          description: plant.description,
-          positionX: String(clamped.x),
-          positionY: String(clamped.y),
-          size: String(safeSize),
-          rotation: safeCoord(plant.rotation, 0),
-          version: plant.isNew ? undefined : plant.version,
-        };
+      // Надсилаємо ТІЛЬКИ змінені/нові/видалені рослини (delta-збереження).
+      const dirtyEntries = Object.entries(initialState.plants).filter(
+        ([, plant]) => Boolean(plant.dirty || plant.isNew || plant.deleted),
+      );
+      // Порядок: спочатку delete → потім update → потім create (щоб не впертися в квоту 100 при заміні)
+      dirtyEntries.sort(([, a], [, b]) => {
+        const rank = (p: CanvasPlant) => (p.deleted ? 0 : p.isNew ? 2 : 1);
+        return rank(a) - rank(b);
       });
 
-      const payload = {
-        zoneUpdatedAt: state.zone.updatedAt,
-        bed: {
-          name: state.zone.name,
-          width: String(safeW),
-          height: String(safeH),
-        },
-        settings: state.settings,
-        plants,
+      const mergedIdMap: Record<string, string> = {};
+      let lastLayout: BedLayoutDto | null = null;
+
+      const sendChunk = async (chunk: Array<[string, CanvasPlant]>) => {
+        const latestState = useZoneEditorStore.getState();
+        const chunkKeys = chunk.map(([key]) => key);
+        const payload = {
+          zoneUpdatedAt: latestState.zone.updatedAt,
+          bed: {
+            name: latestState.zone.name,
+            width: String(safeW),
+            height: String(safeH),
+          },
+          settings: latestState.settings,
+          plants: chunk.map(([, plant]) =>
+            toPlantPayload(plant, safeW, safeH, latestState.zoneType, latestState.settings),
+          ),
+        };
+
+        const res = await api.saveBedLayout(
+          zoneId,
+          payload,
+          newIdempotencyKey('zone-layout'),
+        );
+
+        Object.assign(mergedIdMap, res.idMap);
+        lastLayout = res.layout;
+        queryClient.setQueryData(['bed-layout', zoneId], res.layout);
+
+        const afterChunk = useZoneEditorStore.getState();
+        if (afterChunk.editRevision === sentRevision) {
+          afterChunk.applyChunkSaved(chunkKeys, res.idMap, res.layout, true);
+        } else {
+          afterChunk.applyChunkSaved(chunkKeys, res.idMap, res.layout, false);
+          afterChunk.mergeSavedLayout(res.idMap, res.layout);
+        }
       };
 
-      const res = await api.saveBedLayout(
-        zoneId,
-        payload,
-        newIdempotencyKey('zone-layout'),
-      );
-      return { res, sentRevision };
+      if (dirtyEntries.length === 0) {
+        // Зміна лише назви/розмірів/налаштувань зони без правок рослин
+        await sendChunk([]);
+      } else {
+        const queue = [...dirtyEntries];
+        while (queue.length > 0) {
+          const batchSize = Math.min(adaptiveChunkSize, queue.length);
+          const chunk = queue.slice(0, batchSize);
+          try {
+            await sendChunk(chunk);
+            queue.splice(0, batchSize);
+          } catch (err) {
+            if (batchSize > SAFE_CHUNK_SIZE && isServerTimeoutError(err)) {
+              adaptiveChunkSize = SAFE_CHUNK_SIZE;
+              continue;
+            }
+            throw err;
+          }
+        }
+      }
+
+      return { mergedIdMap, lastLayout, sentRevision };
     },
     onMutate: () => {
       useZoneEditorStore.getState().setSaveStatus('saving');
     },
-    onSuccess: ({ res, sentRevision }) => {
+    onSuccess: ({ mergedIdMap, lastLayout, sentRevision }) => {
       const store = useZoneEditorStore.getState();
-      queryClient.setQueryData(['bed-layout', zoneId], res.layout);
-
-      if (store.editRevision === sentRevision) {
-        store.applyIdMap(res.idMap, res.layout);
+      if (lastLayout) {
+        queryClient.setQueryData(['bed-layout', zoneId], lastLayout);
+        if (store.editRevision === sentRevision) {
+          store.applyIdMap(mergedIdMap, lastLayout);
+          useZoneEditorStore.getState().setSaveStatus('saved');
+        } else {
+          store.mergeSavedLayout(mergedIdMap, lastLayout);
+        }
+      } else if (store.editRevision === sentRevision) {
         useZoneEditorStore.getState().setSaveStatus('saved');
-      } else {
-        // Під час запиту користувач зробив нові правки — не затираємо їх, лише оновлюємо ID, версії та updatedAt
-        store.mergeSavedLayout(res.idMap, res.layout);
       }
 
       void Promise.all([
@@ -98,6 +174,7 @@ export function useZoneAutosave(zoneId: string) {
         queryClient.invalidateQueries({ queryKey: ['plants'] }),
         queryClient.invalidateQueries({ queryKey: ['zones'] }),
         queryClient.invalidateQueries({ queryKey: ['gardens'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
     },
     onError: (err) => {
@@ -105,9 +182,7 @@ export function useZoneAutosave(zoneId: string) {
         err instanceof ApiClientError && (err.statusCode === 409 || /інш/i.test(err.message));
       const message = conflict
         ? translate('zoneEditor.conflictErr')
-        : err instanceof ApiClientError
-          ? err.message
-          : translate('zoneEditor.saveErr');
+        : formatApiError(err, translate('zoneEditor.saveErr'));
       useZoneEditorStore.getState().setSaveStatus('error', message);
     },
   });

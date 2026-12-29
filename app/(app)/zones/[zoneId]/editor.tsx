@@ -20,6 +20,7 @@ import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
 import { useI18n } from '@/src/i18n';
+import { BotanicalBackdrop } from '@/src/components/ui/BotanicalChrome';
 import { useZoneEditorStore } from '@/src/features/zone-editor/store';
 import { useZoneAutosave } from '@/src/features/zone-editor/hooks/use-zone-autosave';
 import { EditorToolbar } from '@/src/features/zone-editor/components/EditorToolbar';
@@ -145,10 +146,15 @@ export default function ZoneEditorScreen() {
   const handleDuplicate = useCallback(() => {
     const ok = duplicateSelected();
     if (!ok) {
-      Alert.alert(
-        t('zoneEditor.maxPlantsTitle'),
-        t('zoneEditor.maxPlantsMsg', { max: ENTITY_LIMITS.maxPlantsPerZone }),
-      );
+      const reason = useZoneEditorStore.getState().lastBlockReason;
+      if (reason === 'full') {
+        Alert.alert(t('zoneEditor.bedFullTitle'), t('zoneEditor.bedFullMsg'));
+      } else {
+        Alert.alert(
+          t('zoneEditor.maxPlantsTitle'),
+          t('zoneEditor.maxPlantsMsg', { max: ENTITY_LIMITS.maxPlantsPerZone }),
+        );
+      }
     }
   }, [duplicateSelected, t]);
   const handleCloseDetail = useCallback(() => {
@@ -198,24 +204,24 @@ export default function ZoneEditorScreen() {
 
   if (layoutQuery.isLoading) {
     return (
-      <View
+      <BotanicalBackdrop
         style={[
           styles.center,
-          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+          { paddingTop: insets.top, paddingBottom: insets.bottom },
         ]}
       >
-        <ActivityIndicator size="large" color={theme.ac} />
+        <ActivityIndicator size="large" color={theme.glow} />
         <Text style={[styles.centerText, { color: theme.mu }]}>{t('zoneEditor.loading')}</Text>
-      </View>
+      </BotanicalBackdrop>
     );
   }
 
   if (layoutQuery.isError || !zoneId) {
     return (
-      <View
+      <BotanicalBackdrop
         style={[
           styles.center,
-          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+          { paddingTop: insets.top, paddingBottom: insets.bottom },
         ]}
       >
         <Leaf size={40} color={theme.mu} />
@@ -224,27 +230,27 @@ export default function ZoneEditorScreen() {
             ? formatApiError(layoutQuery.error, t('zoneEditor.loadErr'))
             : t('zoneEditor.notFound')}
         </Text>
-        <Pressable onPress={goBack} style={[styles.retryBtn, { borderColor: theme.ac }]}>
-          <Text style={[styles.retryText, { color: theme.ac }]}>{t('common.back')}</Text>
+        <Pressable onPress={goBack} style={[styles.retryBtn, { borderColor: theme.glow }]}>
+          <Text style={[styles.retryText, { color: theme.glow }]}>{t('common.back')}</Text>
         </Pressable>
-      </View>
+      </BotanicalBackdrop>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[
-        styles.root,
-        {
-          backgroundColor: theme.bg,
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-        },
-      ]}
-    >
+    <BotanicalBackdrop>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[
+          styles.root,
+          {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
+        ]}
+      >
       <EditorToolbar
         zoneName={zone.name || t('zoneEditor.fallbackZone')}
         zoneType={zoneType}
@@ -334,7 +340,8 @@ export default function ZoneEditorScreen() {
         onClose={() => setCreateTypeOpen(false)}
         theme={theme}
       />
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </BotanicalBackdrop>
   );
 }
 

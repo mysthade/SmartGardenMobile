@@ -10,24 +10,28 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronUp,
   Crosshair,
   FileText,
+  Info,
   Minus,
+  Pencil,
   Plus,
-  Sprout,
   Trash2,
   X,
 } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { translate, useI18n, type TranslationKey } from '@/src/i18n';
+import { PlantPhotoAvatar } from '@/src/components/ui/PlantPhotoAvatar';
 import { NUDGE_STEPS_M, parseCoordInput, roundCoordM } from '../lib/geometry';
 import type { CatalogTheme } from './PlantCatalogSheet';
 import type { CanvasPlant } from '../store';
@@ -72,6 +76,7 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
   const { width, height } = useWindowDimensions();
   const router = useRouter();
   const deleteSelected = useZoneEditorStore((s) => s.deleteSelected);
+  const updatePlantFields = useZoneEditorStore((s) => s.updatePlantFields);
   const previewPlantPosition = useZoneEditorStore((s) => s.previewPlantPosition);
   const commitPlantPosition = useZoneEditorStore((s) => s.commitPlantPosition);
   const gridStepM = useZoneEditorStore((s) => s.gridStepM);
@@ -79,6 +84,8 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
 
   const [stepM, setStepM] = useState<number>(() => initialStepFromGrid(gridStepM));
   const [expanded, setExpanded] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [nameDraft, setNameDraft] = useState(plant?.name ?? '');
 
   const [xText, setXText] = useState('');
   const [yText, setYText] = useState('');
@@ -136,6 +143,25 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
       setYText(roundCoordM(plant.positionY).toFixed(2));
     }
   }, [plant, plant?.positionX, plant?.positionY, plant?.id]);
+
+  useEffect(() => {
+    setIsRenaming(false);
+    setNameDraft(plant?.name ?? '');
+  }, [plant?.id, plant?.name]);
+
+  const commitRename = useCallback(() => {
+    if (!plant) return;
+    const trimmed = nameDraft.trim();
+    if (trimmed.length >= 2 && trimmed !== plant.name) {
+      updatePlantFields(plant.id, { name: trimmed });
+    }
+    setIsRenaming(false);
+  }, [nameDraft, plant, updatePlantFields]);
+
+  const cancelRename = useCallback(() => {
+    setNameDraft(plant?.name ?? '');
+    setIsRenaming(false);
+  }, [plant?.name]);
 
   const applyDeltaPreview = useCallback(
     (dx: number, dy: number) => {
@@ -226,6 +252,8 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
     return null;
   }
 
+  const isDark = theme.name === 'dark';
+  const glowColor = theme.glow ?? theme.ac;
   const stackControls = asSidePanel || width < 335;
   const sidePanelWidth = Math.min(290, Math.max(228, Math.round(width * 0.35)));
   const compactLandscapeSide = asSidePanel && height < 430;
@@ -233,6 +261,50 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
     Number.isFinite(plant.positionX) && Number.isFinite(plant.positionY)
       ? `${roundCoordM(plant.positionX).toFixed(2)} × ${roundCoordM(plant.positionY).toFixed(2)} ${t('zoneEditor.detail.unitM')}`
       : t('zoneEditor.detail.posUnset');
+
+  const detailsActionButtons = (
+    <View style={styles.actions}>
+      <Pressable
+        onPress={() => {
+          onClose();
+          router.push(`/plants/${plant.id}` as Href);
+        }}
+        style={[
+          styles.btn,
+          styles.primaryBtn,
+          { borderColor: isDark ? 'rgba(126,248,176,0.5)' : '#2f8f57' },
+        ]}
+      >
+        <LinearGradient
+          colors={isDark ? ['#34a862', '#1d6f3d'] : ['#3fae6d', '#247344']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <FileText size={16} color="#ffffff" />
+        <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: '#ffffff' }]}>
+          {t('zoneEditor.detail.openCardBtn')}
+        </Text>
+      </Pressable>
+
+      <Pressable
+        onPress={confirmDelete}
+        style={[
+          styles.btn,
+          {
+            borderColor: theme.danger,
+            backgroundColor: isDark ? 'rgba(240,104,104,0.1)' : 'transparent',
+          },
+        ]}
+      >
+        <Trash2 size={16} color={theme.danger} />
+        <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: theme.danger }]}>
+          {t('common.delete')}
+        </Text>
+      </Pressable>
+    </View>
+  );
 
   const controlsBody = (
     <>
@@ -253,14 +325,30 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
                 onPress={() => setStepM(s)}
                 style={[
                   styles.stepPill,
-                  {
-                    backgroundColor: active ? theme.ac : theme.bg,
-                    borderColor: active ? theme.ac : theme.bd,
-                  },
+                  active
+                    ? {
+                        borderColor: isDark ? 'rgba(126,248,176,0.55)' : '#2f8f57',
+                      }
+                    : {
+                        backgroundColor: isDark ? '#0e1712' : '#f4faf6',
+                        borderColor: isDark ? '#24362c' : '#d2e4d8',
+                      },
                 ]}
               >
+                {active ? (
+                  <LinearGradient
+                    colors={isDark ? ['#38c471', '#218248'] : ['#3fae6d', '#247344']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                    pointerEvents="none"
+                  />
+                ) : null}
                 <Text
-                  style={[styles.stepPillText, { color: active ? '#ffffff' : theme.tx }]}
+                  style={[
+                    styles.stepPillText,
+                    { color: active ? '#ffffff' : theme.tx },
+                  ]}
                   maxFontSizeMultiplier={1.2}
                 >
                   {t('zoneEditor.detail.stepCm', { cm })}
@@ -277,7 +365,10 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
           styles.controlsWrap,
           stackControls ? styles.controlsStacked : styles.controlsRow,
           compactLandscapeSide && styles.controlsWrapCompact,
-          { backgroundColor: theme.bg, borderColor: theme.bd },
+          {
+            backgroundColor: isDark ? 'rgba(8, 15, 11, 0.72)' : '#f5faf7',
+            borderColor: isDark ? '#1d2f25' : '#d6e7dc',
+          },
         ]}
       >
         {/* Cross D-Pad with Hold-to-Repeat + Center */}
@@ -290,8 +381,12 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
               styles.dpadBtn,
               compactLandscapeSide && styles.dpadBtnCompact,
               {
-                backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                borderColor: pressed ? theme.ac : theme.bd,
+                backgroundColor: pressed
+                  ? `${glowColor}28`
+                  : isDark
+                    ? '#14201a'
+                    : '#ffffff',
+                borderColor: pressed ? glowColor : isDark ? '#273a30' : '#d2e4d8',
               },
             ]}
           >
@@ -306,8 +401,12 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
                 styles.dpadBtn,
                 compactLandscapeSide && styles.dpadBtnCompact,
                 {
-                  backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                  borderColor: pressed ? theme.ac : theme.bd,
+                  backgroundColor: pressed
+                    ? `${glowColor}28`
+                    : isDark
+                      ? '#14201a'
+                      : '#ffffff',
+                  borderColor: pressed ? glowColor : isDark ? '#273a30' : '#d2e4d8',
                 },
               ]}
             >
@@ -321,12 +420,16 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
                 styles.dpadCenterBtn,
                 compactLandscapeSide && styles.dpadBtnCompact,
                 {
-                  backgroundColor: pressed ? `${theme.ac}30` : `${theme.ac}14`,
-                  borderColor: `${theme.ac}66`,
+                  backgroundColor: pressed
+                    ? `${glowColor}38`
+                    : isDark
+                      ? 'rgba(56,217,120,0.16)'
+                      : '#e7f6ec',
+                  borderColor: glowColor,
                 },
               ]}
             >
-              <Crosshair size={compactLandscapeSide ? 14 : 16} color={theme.ac} />
+              <Crosshair size={compactLandscapeSide ? 14 : 17} color={glowColor} />
             </Pressable>
             <Pressable
               accessibilityLabel={t('zoneEditor.detail.nudgeRightA11y')}
@@ -336,8 +439,12 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
                 styles.dpadBtn,
                 compactLandscapeSide && styles.dpadBtnCompact,
                 {
-                  backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                  borderColor: pressed ? theme.ac : theme.bd,
+                  backgroundColor: pressed
+                    ? `${glowColor}28`
+                    : isDark
+                      ? '#14201a'
+                      : '#ffffff',
+                  borderColor: pressed ? glowColor : isDark ? '#273a30' : '#d2e4d8',
                 },
               ]}
             >
@@ -352,8 +459,12 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
               styles.dpadBtn,
               compactLandscapeSide && styles.dpadBtnCompact,
               {
-                backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                borderColor: pressed ? theme.ac : theme.bd,
+                backgroundColor: pressed
+                  ? `${glowColor}28`
+                  : isDark
+                    ? '#14201a'
+                    : '#ffffff',
+                borderColor: pressed ? glowColor : isDark ? '#273a30' : '#d2e4d8',
               },
             ]}
           >
@@ -381,6 +492,8 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
             onIncrementIn={() => startHold(stepM, 0)}
             onStepOut={() => stopHold(true)}
             theme={theme}
+            isDark={isDark}
+            glowColor={glowColor}
           />
           <CoordRow
             label="Y"
@@ -400,14 +513,19 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
             onIncrementIn={() => startHold(0, stepM)}
             onStepOut={() => stopHold(true)}
             theme={theme}
+            isDark={isDark}
+            glowColor={glowColor}
           />
-          <Text
-            style={[styles.holdHint, { color: theme.mu }]}
-            numberOfLines={2}
-            maxFontSizeMultiplier={1.2}
-          >
-            {t('zoneEditor.detail.holdHint')}
-          </Text>
+          <View style={styles.holdHintRow}>
+            <Info size={13} color={theme.mu} />
+            <Text
+              style={[styles.holdHint, { color: theme.mu }]}
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.2}
+            >
+              {t('zoneEditor.detail.holdHint')}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -443,31 +561,7 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
                 theme={theme}
               />
             </View>
-
-            <View style={styles.actions}>
-              <Pressable
-                onPress={() => {
-                  onClose();
-                  router.push(`/plants/${plant.id}` as Href);
-                }}
-                style={[styles.btn, { borderColor: theme.ac, backgroundColor: theme.ac }]}
-              >
-                <FileText size={16} color="#ffffff" />
-                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: '#ffffff' }]}>
-                  {t('zoneEditor.detail.openCardBtn')}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={confirmDelete}
-                style={[styles.btn, { borderColor: theme.danger }]}
-              >
-                <Trash2 size={16} color={theme.danger} />
-                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: theme.danger }]}>
-                  {t('common.delete')}
-                </Text>
-              </Pressable>
-            </View>
+            {detailsActionButtons}
           </View>
         ) : (
           <ScrollView
@@ -503,31 +597,7 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
                 theme={theme}
               />
             </View>
-
-            <View style={styles.actions}>
-              <Pressable
-                onPress={() => {
-                  onClose();
-                  router.push(`/plants/${plant.id}` as Href);
-                }}
-                style={[styles.btn, { borderColor: theme.ac, backgroundColor: theme.ac }]}
-              >
-                <FileText size={16} color="#ffffff" />
-                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: '#ffffff' }]}>
-                  {t('zoneEditor.detail.openCardBtn')}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={confirmDelete}
-                style={[styles.btn, { borderColor: theme.danger }]}
-              >
-                <Trash2 size={16} color={theme.danger} />
-                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: theme.danger }]}>
-                  {t('common.delete')}
-                </Text>
-              </Pressable>
-            </View>
+            {detailsActionButtons}
           </ScrollView>
         )
       ) : null}
@@ -539,27 +609,109 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
       style={[
         styles.panel,
         asSidePanel ? [styles.sidePanel, { width: sidePanelWidth }] : styles.bottomPanel,
-        { backgroundColor: theme.pn, borderColor: theme.bd },
+        { borderColor: isDark ? '#233b2d' : '#d2e4d8' },
       ]}
     >
-      {/* Compact Header */}
+      <LinearGradient
+        colors={isDark ? ['#14241c', '#0b120e'] : ['#ffffff', '#f5faf7']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      {/* Header */}
       <View style={styles.header}>
         <View style={styles.titleBlock}>
-          <View style={styles.titleRow}>
-            <Sprout size={17} color={theme.ac} style={styles.noShrink} />
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              maxFontSizeMultiplier={1.25}
-              style={[styles.title, { color: theme.tx }]}
+          <PlantPhotoAvatar
+            name={plant.name}
+            scientificName={plant.plantType?.scientificName}
+            category={plant.plantType?.category}
+            size={compactLandscapeSide ? 34 : 44}
+            isDark={isDark}
+            borderColor={isDark ? 'rgba(78,232,138,0.48)' : '#b8dec5'}
+          />
+          <View style={styles.titleMetaCol}>
+            {isRenaming ? (
+              <View style={styles.renameRow}>
+                <TextInput
+                  style={[
+                    styles.renameInput,
+                    {
+                      color: theme.tx,
+                      borderColor: glowColor,
+                      backgroundColor: isDark ? '#0b140f' : '#ffffff',
+                    },
+                  ]}
+                  value={nameDraft}
+                  onChangeText={setNameDraft}
+                  placeholder={t('zoneEditor.detail.namePlaceholder')}
+                  placeholderTextColor={theme.mu}
+                  autoFocus
+                  selectTextOnFocus
+                  maxLength={120}
+                  returnKeyType="done"
+                  onSubmitEditing={commitRename}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('zoneEditor.detail.saveNameA11y')}
+                  hitSlop={6}
+                  onPress={commitRename}
+                  style={[
+                    styles.renameIconBtn,
+                    { backgroundColor: glowColor },
+                  ]}
+                >
+                  <Check size={14} color="#06140c" strokeWidth={2.8} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.cancel')}
+                  hitSlop={6}
+                  onPress={cancelRename}
+                  style={[
+                    styles.renameIconBtn,
+                    { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' },
+                  ]}
+                >
+                  <X size={14} color={theme.mu} />
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('zoneEditor.detail.renameA11y')}
+                hitSlop={6}
+                onPress={() => {
+                  setNameDraft(plant.name);
+                  setIsRenaming(true);
+                }}
+                style={styles.titlePressable}
+              >
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  maxFontSizeMultiplier={1.25}
+                  style={[styles.title, { color: theme.tx }]}
+                >
+                  {plant.name}
+                </Text>
+                <Pencil size={13} color={glowColor} style={styles.renamePencil} />
+              </Pressable>
+            )}
+            <View
+              style={[
+                styles.posPill,
+                {
+                  backgroundColor: isDark ? '#0f2317' : '#e8f6ed',
+                  borderColor: isDark ? '#244a34' : '#cbe4d4',
+                },
+              ]}
             >
-              {plant.name}
-            </Text>
-          </View>
-          <View style={[styles.posPill, { backgroundColor: theme.bg, borderColor: theme.bd }]}>
-            <Text style={[styles.posPillText, { color: theme.ac }]} maxFontSizeMultiplier={1.2}>
-              {livePos}
-            </Text>
+              <Text style={[styles.posPillText, { color: glowColor }]} maxFontSizeMultiplier={1.2}>
+                {livePos}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -572,19 +724,25 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
             style={[
               styles.detailsToggle,
               {
-                backgroundColor: expanded ? `${theme.ac}1A` : theme.bg,
-                borderColor: expanded ? theme.ac : theme.bd,
+                backgroundColor: expanded
+                  ? isDark
+                    ? 'rgba(56,217,120,0.18)'
+                    : '#e6f6ec'
+                  : isDark
+                    ? '#111d17'
+                    : '#ffffff',
+                borderColor: expanded ? glowColor : isDark ? '#293e32' : '#d2e4d8',
               },
             ]}
             hitSlop={4}
           >
             {expanded ? (
-              <ChevronDown size={15} color={theme.ac} />
+              <ChevronDown size={15} color={glowColor} />
             ) : (
               <ChevronUp size={15} color={theme.tx} />
             )}
             <Text
-              style={[styles.detailsToggleText, { color: expanded ? theme.ac : theme.tx }]}
+              style={[styles.detailsToggleText, { color: expanded ? glowColor : theme.tx }]}
               maxFontSizeMultiplier={1.2}
             >
               {expanded ? t('zoneEditor.detail.hideDetails') : t('zoneEditor.detail.detailsToggle')}
@@ -594,9 +752,14 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
             accessibilityLabel={t('zoneEditor.toolbar.closeA11y')}
             hitSlop={8}
             onPress={onClose}
-            style={styles.iconActionBtn}
+            style={[
+              styles.iconActionBtn,
+              {
+                backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+              },
+            ]}
           >
-            <X size={19} color={theme.mu} />
+            <X size={17} color={theme.mu} />
           </Pressable>
         </View>
       </View>
@@ -630,6 +793,8 @@ function CoordRow({
   onIncrementIn,
   onStepOut,
   theme,
+  isDark,
+  glowColor,
 }: {
   label: string;
   value: string;
@@ -643,7 +808,10 @@ function CoordRow({
   onIncrementIn: () => void;
   onStepOut: () => void;
   theme: CatalogTheme;
+  isDark: boolean;
+  glowColor: string;
 }) {
+  const stepperBorder = isDark ? '#26392e' : '#d2e4d8';
   return (
     <View style={styles.coordRow}>
       <View style={styles.coordAxisWrap}>
@@ -652,14 +820,25 @@ function CoordRow({
           /{roundCoordM(maxVal)}
         </Text>
       </View>
-      <View style={[styles.stepperWrap, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+      <View
+        style={[
+          styles.stepperWrap,
+          {
+            backgroundColor: isDark ? '#121d17' : '#ffffff',
+            borderColor: stepperBorder,
+          },
+        ]}
+      >
         <Pressable
           accessibilityLabel={`${a11yLabel} -`}
           onPressIn={onDecrementIn}
           onPressOut={onStepOut}
           style={({ pressed }) => [
             styles.stepperBtn,
-            { borderRightColor: theme.bd, backgroundColor: pressed ? `${theme.ac}1E` : 'transparent' },
+            {
+              borderRightColor: stepperBorder,
+              backgroundColor: pressed ? `${glowColor}22` : 'transparent',
+            },
           ]}
         >
           <Minus size={14} color={theme.tx} />
@@ -685,7 +864,10 @@ function CoordRow({
           style={({ pressed }) => [
             styles.stepperBtn,
             styles.stepperBtnRight,
-            { borderLeftColor: theme.bd, backgroundColor: pressed ? `${theme.ac}1E` : 'transparent' },
+            {
+              borderLeftColor: stepperBorder,
+              backgroundColor: pressed ? `${glowColor}22` : 'transparent',
+            },
           ]}
         >
           <Plus size={14} color={theme.tx} />
@@ -719,20 +901,20 @@ function Meta({
 const styles = StyleSheet.create({
   panel: {
     paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingTop: 12,
+    paddingBottom: 14,
+    overflow: 'hidden',
   },
   bottomPanel: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 1,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    marginHorizontal: 10,
+    marginBottom: 4,
+    borderWidth: 1,
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
+    shadowOpacity: 0.25,
+    shadowRadius: 14,
     shadowOffset: { width: 0, height: -2 },
-    elevation: 6,
+    elevation: 8,
   },
   sidePanel: {
     width: 280,
@@ -750,29 +932,62 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 8,
+    gap: 10,
+    marginBottom: 12,
   },
   titleBlock: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
-  titleRow: {
+  titleMetaCol: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  titlePressable: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flexShrink: 1,
-    minWidth: 0,
+    maxWidth: '100%',
   },
-  noShrink: { flexShrink: 0 },
-  title: { fontSize: 15, fontWeight: '800', flexShrink: 1 },
+  renamePencil: {
+    flexShrink: 0,
+    opacity: 0.9,
+  },
+  renameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    width: '100%',
+  },
+  renameInput: {
+    flex: 1,
+    minWidth: 72,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: 1.2,
+    paddingHorizontal: 8,
+    paddingVertical: 0,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  renameIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  title: { fontSize: 17, fontWeight: '800', flexShrink: 1 },
   posPill: {
-    borderRadius: 8,
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 7,
+    paddingHorizontal: 9,
     paddingVertical: 2,
     flexShrink: 0,
   },
@@ -780,23 +995,24 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
     flexShrink: 0,
   },
   detailsToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
-    minHeight: 32,
+    minHeight: 34,
   },
-  detailsToggleText: { fontSize: 11, fontWeight: '700' },
+  detailsToggleText: { fontSize: 12, fontWeight: '700' },
   iconActionBtn: {
     width: 34,
     height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -804,7 +1020,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   stepLabel: { fontSize: 12, fontWeight: '600' },
   stepPills: {
@@ -816,16 +1032,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
-    borderRadius: 8,
+    paddingVertical: 6,
+    borderRadius: 999,
     borderWidth: 1,
-    minHeight: 30,
+    overflow: 'hidden',
+    minHeight: 34,
   },
   stepPillText: { fontSize: 11, fontWeight: '700' },
   controlsWrap: {
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: 10,
+    padding: 12,
     gap: 12,
   },
   controlsWrapCompact: {
@@ -843,18 +1060,18 @@ const styles = StyleSheet.create({
   dpad: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
     flexShrink: 0,
   },
   dpadMidRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   dpadBtn: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -862,10 +1079,11 @@ const styles = StyleSheet.create({
   dpadBtnCompact: {
     width: 34,
     height: 34,
-    borderRadius: 8,
+    borderRadius: 9,
   },
   dpadCenterBtn: {
     borderRadius: 20,
+    borderWidth: 1.8,
   },
   coordsCol: {
     flex: 1,
@@ -879,7 +1097,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   coordAxisWrap: {
-    width: 34,
+    width: 36,
     flexDirection: 'row',
     alignItems: 'baseline',
   },
@@ -889,8 +1107,8 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 38,
-    borderRadius: 10,
+    height: 40,
+    borderRadius: 12,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -919,7 +1137,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     paddingRight: 6,
   },
+  holdHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   holdHint: {
+    flex: 1,
     fontSize: 10,
     fontWeight: '500',
     lineHeight: 13,
@@ -935,14 +1159,18 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10 },
   btn: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 999,
+    overflow: 'hidden',
     paddingVertical: 8,
+  },
+  primaryBtn: {
+    borderWidth: 1,
   },
   btnText: { fontSize: 13, fontWeight: '700' },
 });

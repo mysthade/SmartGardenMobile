@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   Copy,
   Grid3x3,
@@ -10,6 +11,7 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Sprout,
   Trash2,
   Undo2,
   X,
@@ -44,14 +46,24 @@ type Props = {
   onDelete: () => void;
   onOpenCatalog: () => void;
   onSave: () => void;
-  theme: { bg: string; pn: string; tx: string; mu: string; bd: string; ac: string; danger: string };
+  theme: {
+    name?: string;
+    glow?: string;
+    bg: string;
+    pn: string;
+    tx: string;
+    mu: string;
+    bd: string;
+    ac: string;
+    danger: string;
+  };
 };
 
 const STATUS_COLOR: Record<SaveStatus, string> = {
-  idle: '#2f8f57',
+  idle: '#4ee88a',
   dirty: '#dc9b2b',
   saving: '#2980b9',
-  saved: '#2f8f57',
+  saved: '#4ee88a',
   error: '#d64545',
 };
 
@@ -59,92 +71,129 @@ function EditorToolbarInner(props: Props) {
   const { t } = useI18n();
   const { width, isCompact } = useResponsiveLayout();
   const isLandscape = Boolean(props.isLandscape);
+  const isExtraCompact = width < 385 && !isLandscape;
   const isNarrowToolbar = width < 420 || isLandscape;
   const { theme } = props;
+  const isDark = theme.name === 'dark';
+  const glowColor = theme.glow ?? theme.ac;
+  const capsuleBg = isDark ? 'rgba(15, 24, 19, 0.9)' : '#ffffff';
+  const capsuleBorder = isDark ? '#24352b' : '#d5e5da';
+  const iconSz = isLandscape ? 16 : isExtraCompact ? 16 : 17;
 
   const toolsContent = (
     <>
-      <ToolBtn
-        label={t('zoneEditor.toolbar.undoA11y')}
-        icon={<Undo2 size={isLandscape ? 17 : 19} color={props.canUndo ? theme.tx : theme.mu} />}
-        disabled={!props.canUndo}
-        onPress={props.onUndo}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.redoA11y')}
-        icon={<Redo2 size={isLandscape ? 17 : 19} color={props.canRedo ? theme.tx : theme.mu} />}
-        disabled={!props.canRedo}
-        onPress={props.onRedo}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <View style={[styles.separator, isNarrowToolbar && styles.separatorNarrow, { backgroundColor: theme.bd }]} />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.zoomOutA11y')}
-        icon={<Minus size={isLandscape ? 17 : 19} color={theme.tx} />}
-        onPress={props.onZoomOut}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.zoomInA11y')}
-        icon={<Plus size={isLandscape ? 17 : 19} color={theme.tx} />}
-        onPress={props.onZoomIn}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.fitA11y')}
-        icon={<Maximize size={isLandscape ? 17 : 19} color={theme.tx} />}
-        onPress={props.onFit}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <View style={[styles.separator, isNarrowToolbar && styles.separatorNarrow, { backgroundColor: theme.bd }]} />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.gridA11y')}
-        icon={<Grid3x3 size={isLandscape ? 17 : 19} color={props.showGrid ? theme.ac : theme.mu} />}
-        active={props.showGrid}
-        onPress={props.onToggleGrid}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.snapA11y')}
-        icon={<Magnet size={isLandscape ? 17 : 19} color={props.snapToGrid ? theme.ac : theme.mu} />}
-        active={props.snapToGrid}
-        onPress={props.onToggleSnap}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <View style={[styles.separator, isNarrowToolbar && styles.separatorNarrow, { backgroundColor: theme.bd }]} />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.duplicateA11y')}
-        icon={<Copy size={isLandscape ? 17 : 19} color={props.hasSelection ? theme.tx : theme.mu} />}
-        disabled={!props.hasSelection}
-        onPress={props.onDuplicate}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
-      <ToolBtn
-        label={t('zoneEditor.toolbar.deleteA11y')}
-        icon={<Trash2 size={isLandscape ? 17 : 19} color={props.hasSelection ? theme.danger : theme.mu} />}
-        disabled={!props.hasSelection}
-        onPress={props.onDelete}
-        narrow={isNarrowToolbar}
-        compact={isLandscape}
-        theme={theme}
-      />
+      {/* Capsule 1: Undo / Redo */}
+      <View
+        style={[
+          styles.capsuleGroup,
+          isLandscape && styles.capsuleGroupCompact,
+          { backgroundColor: capsuleBg, borderColor: capsuleBorder },
+        ]}
+      >
+        <ToolBtn
+          label={t('zoneEditor.toolbar.undoA11y')}
+          icon={<Undo2 size={iconSz} color={props.canUndo ? theme.tx : theme.mu} />}
+          disabled={!props.canUndo}
+          onPress={props.onUndo}
+          extraCompact={isExtraCompact}
+          compact={isLandscape}
+        />
+        <ToolBtn
+          label={t('zoneEditor.toolbar.redoA11y')}
+          icon={<Redo2 size={iconSz} color={props.canRedo ? theme.tx : theme.mu} />}
+          disabled={!props.canRedo}
+          onPress={props.onRedo}
+          extraCompact={isExtraCompact}
+          compact={isLandscape}
+        />
+      </View>
+
+      {/* Capsule 2: Zoom Out / Zoom In / Fit */}
+      <View
+        style={[
+          styles.capsuleGroup,
+          isLandscape && styles.capsuleGroupCompact,
+          { backgroundColor: capsuleBg, borderColor: capsuleBorder },
+        ]}
+      >
+        <ToolBtn
+          label={t('zoneEditor.toolbar.zoomOutA11y')}
+          icon={<Minus size={iconSz} color={theme.tx} />}
+          onPress={props.onZoomOut}
+          extraCompact={isExtraCompact}
+          compact={isLandscape}
+        />
+        <ToolBtn
+          label={t('zoneEditor.toolbar.zoomInA11y')}
+          icon={<Plus size={iconSz} color={theme.tx} />}
+          onPress={props.onZoomIn}
+          extraCompact={isExtraCompact}
+          compact={isLandscape}
+        />
+        <ToolBtn
+          label={t('zoneEditor.toolbar.fitA11y')}
+          icon={<Maximize size={iconSz} color={theme.tx} />}
+          onPress={props.onFit}
+          extraCompact={isExtraCompact}
+          compact={isLandscape}
+        />
+      </View>
+
+      {/* Capsule 3: Grid & Snap (Magnet) */}
+      <View
+        style={[
+          styles.capsuleGroup,
+          isLandscape && styles.capsuleGroupCompact,
+          { backgroundColor: capsuleBg, borderColor: capsuleBorder },
+        ]}
+      >
+        <ToolBtn
+          label={t('zoneEditor.toolbar.gridA11y')}
+          icon={<Grid3x3 size={iconSz} color={props.showGrid ? glowColor : theme.mu} />}
+          active={props.showGrid}
+          onPress={props.onToggleGrid}
+          extraCompact={isExtraCompact}
+          compact={isLandscape}
+          isDark={isDark}
+          glowColor={glowColor}
+        />
+        <ToolBtn
+          label={t('zoneEditor.toolbar.snapA11y')}
+          icon={<Magnet size={iconSz} color={props.snapToGrid ? glowColor : theme.mu} />}
+          active={props.snapToGrid}
+          onPress={props.onToggleSnap}
+          extraCompact={isExtraCompact}
+          compact={isLandscape}
+          isDark={isDark}
+          glowColor={glowColor}
+        />
+      </View>
+
+      {/* Capsule 4: Duplicate / Delete (shown only when a plant is selected) */}
+      {props.hasSelection ? (
+        <View
+          style={[
+            styles.capsuleGroup,
+            isLandscape && styles.capsuleGroupCompact,
+            { backgroundColor: capsuleBg, borderColor: capsuleBorder },
+          ]}
+        >
+          <ToolBtn
+            label={t('zoneEditor.toolbar.duplicateA11y')}
+            icon={<Copy size={iconSz} color={theme.tx} />}
+            onPress={props.onDuplicate}
+            extraCompact={isExtraCompact}
+            compact={isLandscape}
+          />
+          <ToolBtn
+            label={t('zoneEditor.toolbar.deleteA11y')}
+            icon={<Trash2 size={iconSz} color={theme.danger} />}
+            onPress={props.onDelete}
+            extraCompact={isExtraCompact}
+            compact={isLandscape}
+          />
+        </View>
+      ) : null}
     </>
   );
 
@@ -155,21 +204,33 @@ function EditorToolbarInner(props: Props) {
       onPress={props.onOpenCatalog}
       style={[
         styles.addPlantBtn,
+        isExtraCompact && styles.addPlantBtnExtraCompact,
         isLandscape && styles.addPlantBtnCompact,
         {
-          backgroundColor: theme.ac,
-          borderColor: props.catalogOpen ? theme.tx : theme.ac,
+          borderColor: props.catalogOpen
+            ? theme.tx
+            : isDark
+              ? 'rgba(126,248,176,0.55)'
+              : '#2f8f57',
           opacity: props.catalogOpen ? 0.92 : 1,
         },
       ]}
     >
-      <Plus size={16} color="#fff" />
+      <LinearGradient
+        colors={isDark ? ['#38c16f', '#1f7b44'] : ['#3fae6d', '#247344']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <Plus size={15} color="#fff" strokeWidth={2.5} />
       <Text maxFontSizeMultiplier={1.2} style={styles.addPlantText} numberOfLines={1}>
         {t('zoneEditor.plantBtn')}
       </Text>
     </Pressable>
   );
 
+  const isDirty = props.saveStatus === 'dirty';
   const saveBtn = (
     <Pressable
       accessibilityLabel={t('zoneEditor.toolbar.saveA11y')}
@@ -178,19 +239,33 @@ function EditorToolbarInner(props: Props) {
       style={[
         styles.saveBtn,
         isLandscape && styles.saveBtnCompact,
-        {
-          backgroundColor: props.saveStatus === 'dirty' ? theme.ac : theme.bd,
-          opacity: props.saveStatus === 'saving' ? 0.7 : 1,
-        },
+        isDirty
+          ? {
+              borderColor: isDark ? 'rgba(126,248,176,0.52)' : '#2f8f57',
+            }
+          : {
+              backgroundColor: isDark ? '#102017' : '#ffffff',
+              borderColor: isDark ? '#274835' : '#cde5d5',
+            },
+        { opacity: props.saveStatus === 'saving' ? 0.7 : 1 },
       ]}
     >
-      <Save size={16} color={props.saveStatus === 'dirty' ? '#fff' : theme.tx} />
+      {isDirty ? (
+        <LinearGradient
+          colors={isDark ? ['#34a862', '#1d6f3d'] : ['#3fae6d', '#247344']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      ) : null}
+      <Save size={16} color={isDirty ? '#fff' : glowColor} />
       {!isCompact && (!isLandscape || width >= 720) && (
         <Text
           maxFontSizeMultiplier={1.3}
           style={[
             styles.saveText,
-            { color: props.saveStatus === 'dirty' ? '#fff' : theme.tx },
+            { color: isDirty ? '#fff' : theme.tx },
           ]}
         >
           {props.saveStatus === 'saving' ? '…' : t('zoneEditor.toolbar.saveBtn')}
@@ -201,26 +276,32 @@ function EditorToolbarInner(props: Props) {
 
   if (isLandscape) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
+      <View style={styles.root}>
         <View style={styles.landscapeRow}>
           <Pressable
             accessibilityLabel={t('zoneEditor.toolbar.closeA11y')}
             hitSlop={8}
             onPress={props.onBack}
-            style={styles.iconBtnCompact}
+            style={[
+              styles.iconBtnCompact,
+              { backgroundColor: capsuleBg, borderColor: capsuleBorder },
+            ]}
           >
-            <X size={20} color={theme.tx} />
+            <X size={18} color={theme.tx} />
           </Pressable>
 
           <View style={styles.landscapeTitleWrap}>
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              maxFontSizeMultiplier={1.2}
-              style={[styles.titleCompact, { color: theme.tx }]}
-            >
-              {props.zoneName}
-            </Text>
+            <View style={styles.titleNameRow}>
+              <Sprout size={15} color={glowColor} style={styles.noShrink} />
+              <Text
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                maxFontSizeMultiplier={1.2}
+                style={[styles.titleCompact, { color: theme.tx }]}
+              >
+                {props.zoneName}
+              </Text>
+            </View>
             <View style={styles.subRow}>
               <Text
                 numberOfLines={1}
@@ -244,8 +325,6 @@ function EditorToolbarInner(props: Props) {
             </View>
           </View>
 
-          <View style={[styles.separator, styles.separatorNarrow, { backgroundColor: theme.bd }]} />
-
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -254,8 +333,6 @@ function EditorToolbarInner(props: Props) {
           >
             {toolsContent}
           </ScrollView>
-
-          <View style={[styles.separator, styles.separatorNarrow, { backgroundColor: theme.bd }]} />
 
           <View style={styles.landscapeRightActions}>
             {addPlantBtn}
@@ -267,36 +344,54 @@ function EditorToolbarInner(props: Props) {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
-      {/* Верхній рядок: Закрити, назва + бейдж типу, компактна крапка статусу, «Зберегти» */}
+    <View style={styles.root}>
+      {/* Верхній рядок: кругла кнопка «X», паросток + назва + бейдж розміру, пігулка «Зберегти» */}
       <View style={styles.topRow}>
         <Pressable
           accessibilityLabel={t('zoneEditor.toolbar.closeA11y')}
           hitSlop={8}
           onPress={props.onBack}
-          style={styles.iconBtn}
+          style={[
+            styles.iconBtn,
+            { backgroundColor: capsuleBg, borderColor: capsuleBorder },
+          ]}
         >
-          <X size={22} color={theme.tx} />
+          <X size={20} color={theme.tx} />
         </Pressable>
 
         <View style={styles.titleWrap}>
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            maxFontSizeMultiplier={1.3}
-            style={[styles.title, { color: theme.tx }]}
-          >
-            {props.zoneName}
-          </Text>
+          <View style={styles.titleNameRow}>
+            <Sprout size={20} color={glowColor} style={styles.noShrink} />
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              maxFontSizeMultiplier={1.3}
+              style={[styles.title, { color: theme.tx }]}
+            >
+              {props.zoneName}
+            </Text>
+          </View>
           <View style={styles.subRow}>
-            <View style={[styles.badge, { backgroundColor: theme.bd, flexShrink: 1 }]}>
-              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.badgeText, { color: theme.tx }]}>
+            <View
+              style={[
+                styles.badge,
+                {
+                  backgroundColor: isDark ? 'rgba(16, 27, 21, 0.88)' : '#eaf5ee',
+                  borderColor: isDark ? '#25382e' : '#d2e4d8',
+                  flexShrink: 1,
+                },
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
+                style={[styles.badgeText, { color: isDark ? '#d7e6dc' : theme.tx }]}
+              >
                 {props.dimensionsText
                   ? `${zoneTypeLabel(props.zoneType)} · ${props.dimensionsText}`
                   : zoneTypeLabel(props.zoneType)}
               </Text>
             </View>
-            {/* Компактна крапка статусу замість довгого тексту */}
             <View style={styles.statusIndicator}>
               {props.saveStatus === 'saving' ? (
                 <ActivityIndicator size={10} color="#2980b9" />
@@ -327,8 +422,8 @@ function EditorToolbarInner(props: Props) {
         {saveBtn}
       </View>
 
-      {/* Нижній рядок: горизонтальний скрол інструментів + закріплена кнопка «+ Рослина» */}
-      <View style={[styles.bottomRow, { borderTopColor: theme.bd }]}>
+      {/* Нижній рядок: плаваючі скляні капсули інструментів + закріплена кнопка «+ Рослина» */}
+      <View style={styles.bottomRow}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -336,12 +431,13 @@ function EditorToolbarInner(props: Props) {
           contentContainerStyle={[
             styles.actionsContent,
             isNarrowToolbar && styles.actionsContentNarrow,
+            isExtraCompact && styles.actionsContentExtraCompact,
           ]}
         >
           {toolsContent}
         </ScrollView>
 
-        <View style={[styles.addPlantDock, { borderLeftColor: theme.bd }]}>
+        <View style={styles.addPlantDock}>
           {addPlantBtn}
         </View>
       </View>
@@ -354,19 +450,21 @@ function ToolBtn({
   onPress,
   disabled,
   active,
-  narrow,
+  extraCompact,
   compact,
   label,
-  theme,
+  isDark,
+  glowColor,
 }: {
   icon: React.ReactNode;
   onPress: () => void;
   disabled?: boolean;
   active?: boolean;
-  narrow?: boolean;
+  extraCompact?: boolean;
   compact?: boolean;
   label: string;
-  theme: { bd: string; ac: string };
+  isDark?: boolean;
+  glowColor?: string;
 }) {
   return (
     <Pressable
@@ -375,9 +473,15 @@ function ToolBtn({
       onPress={onPress}
       style={[
         styles.toolBtn,
-        narrow && styles.toolBtnNarrow,
+        extraCompact && styles.toolBtnExtraCompact,
         compact && styles.toolBtnCompact,
-        active && [styles.toolBtnActive, { borderColor: theme.ac }],
+        active && [
+          styles.toolBtnActiveInGroup,
+          {
+            backgroundColor: isDark ? 'rgba(56, 217, 120, 0.22)' : '#e2f6ea',
+            borderColor: glowColor,
+          },
+        ],
       ]}
       hitSlop={4}
     >
@@ -388,40 +492,57 @@ function ToolBtn({
 
 const styles = StyleSheet.create({
   root: {
-    borderBottomWidth: 1,
+    backgroundColor: 'transparent',
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    gap: 8,
-    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 6,
+    gap: 10,
+    minHeight: 54,
   },
   landscapeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    gap: 6,
     minHeight: 46,
   },
   iconBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   iconBtnCompact: {
-    minWidth: 36,
-    minHeight: 36,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   titleWrap: {
     flex: 1,
     minWidth: 0,
     justifyContent: 'center',
+    gap: 3,
+  },
+  titleNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
+  },
+  noShrink: {
+    flexShrink: 0,
   },
   landscapeTitleWrap: {
     maxWidth: 150,
@@ -429,27 +550,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
+    flexShrink: 1,
   },
   titleCompact: {
     fontSize: 14,
     fontWeight: '800',
+    flexShrink: 1,
   },
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 1,
   },
   badge: {
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
   },
   badgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '600',
   },
   statusIndicator: {
     flexDirection: 'row',
@@ -475,29 +598,35 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     minWidth: 44,
-    minHeight: 44,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    flexShrink: 0,
   },
   saveBtnCompact: {
     minWidth: 36,
-    minHeight: 36,
+    minHeight: 34,
     paddingHorizontal: 10,
-    borderRadius: 10,
+    borderRadius: 12,
   },
   saveText: {
     fontSize: 13,
     fontWeight: '700',
   },
   bottomRow: {
-    borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    paddingHorizontal: 10,
+    paddingTop: 4,
+    paddingBottom: 6,
+    gap: 6,
+    minHeight: 44,
   },
   toolsScroll: {
     flex: 1,
@@ -506,19 +635,37 @@ const styles = StyleSheet.create({
   actionsContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    gap: 4,
+    paddingLeft: 0,
+    paddingRight: 2,
+    gap: 6,
   },
   actionsContentNarrow: {
-    paddingHorizontal: 4,
+    paddingLeft: 0,
+    paddingRight: 2,
+    gap: 6,
+  },
+  actionsContentExtraCompact: {
+    gap: 5,
+  },
+  capsuleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 3,
     gap: 2,
+    height: 38,
+  },
+  capsuleGroupCompact: {
+    height: 34,
+    borderRadius: 11,
+    paddingHorizontal: 2,
+    gap: 1,
   },
   addPlantDock: {
-    borderLeftWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
     justifyContent: 'center',
     alignItems: 'center',
+    flexShrink: 0,
   },
   landscapeRightActions: {
     flexDirection: 'row',
@@ -526,50 +673,48 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   addPlantBtn: {
-    minHeight: 36,
+    height: 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    paddingHorizontal: 11,
-    borderRadius: 10,
+    paddingHorizontal: 12,
+    borderRadius: 13,
     borderWidth: 1,
+    overflow: 'hidden',
+  },
+  addPlantBtnExtraCompact: {
+    paddingHorizontal: 10,
   },
   addPlantBtnCompact: {
-    minHeight: 34,
-    paddingHorizontal: 9,
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: 11,
   },
   addPlantText: {
     color: '#fff',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
   },
   toolBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: 9,
   },
-  toolBtnNarrow: {
-    minWidth: 36,
-    minHeight: 38,
-  },
-  toolBtnCompact: {
-    minWidth: 34,
-    minHeight: 34,
+  toolBtnExtraCompact: {
+    minWidth: 28,
+    height: 30,
     borderRadius: 8,
   },
-  toolBtnActive: {
-    borderWidth: 1,
+  toolBtnCompact: {
+    minWidth: 28,
+    height: 28,
+    borderRadius: 8,
   },
-  separator: {
-    width: 1,
-    height: 20,
-    marginHorizontal: 4,
-  },
-  separatorNarrow: {
-    marginHorizontal: 2,
+  toolBtnActiveInGroup: {
+    borderWidth: 1.2,
   },
 });
 

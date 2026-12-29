@@ -19,7 +19,6 @@ import {
   type ZoneSettingsInput,
 } from '@smart-garden/validation';
 import { create } from 'zustand';
-import { translate } from '../../i18n';
 import {
   cellPlantDiameterM,
   clampToZone,
@@ -32,12 +31,14 @@ import {
 } from './lib/geometry';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
+export type BlockReason = 'limit' | 'full' | null;
 
 export type CanvasPlant = {
   id: string;
   clientId?: string;
   isNew?: boolean;
   deleted?: boolean;
+  dirty?: boolean;
   plantTypeId: string;
   name: string;
   variety: string | null;
@@ -79,6 +80,7 @@ export type ZoneEditorState = {
   saveStatus: SaveStatus;
   editRevision: number;
   lastError: string | null;
+  lastBlockReason: BlockReason;
   history: { past: Snapshot[]; future: Snapshot[] };
 
   hydrate: (layout: BedLayoutDto) => void;
@@ -101,6 +103,12 @@ export type ZoneEditorState = {
   markDirty: () => void;
   setSaveStatus: (status: SaveStatus, error?: string | null) => void;
   applyIdMap: (idMap: Record<string, string>, layout: BedLayoutDto) => void;
+  applyChunkSaved: (
+    savedKeys: string[],
+    idMap: Record<string, string>,
+    layout: BedLayoutDto,
+    clearDirty?: boolean,
+  ) => void;
   mergeSavedLayout: (idMap: Record<string, string>, layout: BedLayoutDto) => void;
   getActivePlants: () => CanvasPlant[];
   getSelectedPlant: () => CanvasPlant | null;
@@ -187,11 +195,39 @@ function plantSizeForZone(state: ZoneEditorState): number {
   });
 }
 
+function overlapsAnyPlant(
+  plants: CanvasPlant[],
+  x: number,
+  y: number,
+  minDistM: number,
+  excludeId?: string,
+): boolean {
+  const minDistSq = minDistM * minDistM;
+  for (let i = 0; i < plants.length; i += 1) {
+    const p = plants[i];
+    if (p.deleted || p.id === excludeId) {
+      continue;
+    }
+    if (!Number.isFinite(p.positionX) || !Number.isFinite(p.positionY)) {
+      continue;
+    }
+    const dx = p.positionX - x;
+    const dy = p.positionY - y;
+    if (dx * dx + dy * dy < minDistSq) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Знаходить вільний квадрат сітки для рослини (1 рослина = 1 великий квадрат, із
- * комфортним відступом від ліній). Якщо всі великі квадрати вже зайняті (напр.
- * масовий імпорт або стрес-тест), плавно переходить на підсітку cell/2, cell/4, cell/8.
- * Працює за O(1) на зайняті клітинки, тому навіть на великих грядках 50×50 м працює миттєво.
+ * комфортним відступом від ліній).
+ * - При `strict = true` (додавання/клонування користувачем): шукає ТІЛЬКИ серед
+ *   реальних великих квадратів сітки і повертає `null`, якщо всі місця зайняті.
+ *   Це гарантує, що не можна поставити рослину поверх іншої.
+ * - При `strict = false` (лише `hydrate` для вже збережених у БД рослин без координат):
+ *   за потреби переходить на підсітку cell/2, cell/4, cell/8.
  */
 function findFreeSpot(
   existing: CanvasPlant[],
@@ -200,14 +236,15 @@ function findFreeSpot(
   settings: ZoneSettingsInput,
   zoneType: ZoneType,
   cellSizeM?: number,
-): { x: number; y: number } {
+  strict = false,
+): { x: number; y: number } | null {
   const cell =
     typeof cellSizeM === 'number' && Number.isFinite(cellSizeM) && cellSizeM > 0
       ? cellSizeM
       : resolveGridCellSizeM(zone.widthM, zone.heightM);
   const radius = sizeM / 2;
   const MAX_CANDIDATES = 1600;
-  const divisors = [1, 2, 4, 8];
+  const divisors = strict ? [1] : [1, 2, 4, 8];
 
   const active = existing.filter(
     (p) => !p.deleted && Number.isFinite(p.positionX) && Number.isFinite(p.positionY),
@@ -225,7 +262,8 @@ function findFreeSpot(
     const cols = Math.max(1, Math.floor(zone.widthM / subCell));
     const rows = Math.max(1, Math.floor(zone.heightM / subCell));
     // Для першого рівня тримаємо 1 рослину на великий квадрат; для підсіток (переповнення) — достатньо не накладатися.
-    const minClearSq = (div === 1 ? Math.max(cell * 0.55, sizeM * 0.85) : subCell * 0.45) ** 2;
+    const minClear = div === 1 ? Math.max(cell * 0.55, sizeM * 0.85) : subCell * 0.45;
+    const minClearSq = minClear * minClear;
 
     const occupiedCells = new Set<string>();
     for (let i = 0; i < active.length; i += 1) {
@@ -289,6 +327,10 @@ function findFreeSpot(
     }
   }
 
+  if (strict) {
+    return null;
+  }
+
   return placeInGridCell({
     x: zone.widthM / 2,
     y: zone.heightM / 2,
@@ -322,8 +364,88 @@ function createInitialZoneEditorData() {
     saveStatus: 'idle' as SaveStatus,
     editRevision: 0,
     lastError: null as string | null,
+    lastBlockReason: null as BlockReason,
     history: { past: [] as Snapshot[], future: [] as Snapshot[] },
   };
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Генерує наступну чисту назву для клонованої рослини:
+ * «Аґрус» → «Аґрус 1» → «Аґрус 2» → …
+ * Автоматично очищає старі суфікси «(копія)» / «(copy)» та хвостові номери,
+ * щоб назви ніколи не накопичували «(копія) (копія)».
+ */
+export function nextClonePlantName(sourceName: string, existingNames: string[]): string {
+  const trimmed = sourceName.trim() || 'Рослина';
+  const withoutLegacyCopy = trimmed.replace(/(?:\s*\((?:копія|copy)\))+$/gi, '').trim();
+  const baseCandidate = withoutLegacyCopy.replace(/\s+\d+$/, '').trim();
+  const baseName = baseCandidate || withoutLegacyCopy || trimmed;
+
+  const pattern = new RegExp(`^${escapeRegExp(baseName)}\\s+(\\d+)$`, 'i');
+  const used = new Set<number>();
+  for (const name of existingNames) {
+    const match = name.trim().match(pattern);
+    if (match) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > 0) {
+        used.add(n);
+      }
+    }
+  }
+
+  let next = 1;
+  while (used.has(next)) {
+    next += 1;
+  }
+  const suffix = ` ${next}`;
+  const maxBaseLen = Math.max(1, 120 - suffix.length);
+  const safeBase = baseName.length > maxBaseLen ? baseName.slice(0, maxBaseLen).trim() : baseName;
+  return `${safeBase}${suffix}`;
+}
+
+function plantsDiffer(a: CanvasPlant | undefined, b: CanvasPlant | undefined): boolean {
+  if (!a || !b) return Boolean(a) !== Boolean(b);
+  return (
+    Boolean(a.deleted) !== Boolean(b.deleted) ||
+    a.name !== b.name ||
+    a.variety !== b.variety ||
+    a.description !== b.description ||
+    a.quantity !== b.quantity ||
+    a.status !== b.status ||
+    a.plantedAt !== b.plantedAt ||
+    Math.abs((a.positionX ?? 0) - (b.positionX ?? 0)) > 1e-6 ||
+    Math.abs((a.positionY ?? 0) - (b.positionY ?? 0)) > 1e-6 ||
+    Math.abs((a.size ?? 0) - (b.size ?? 0)) > 1e-6 ||
+    Math.abs((a.rotation ?? 0) - (b.rotation ?? 0)) > 1e-6
+  );
+}
+
+/**
+ * Порівнює відновлений з історії стан зі стартовим, щоб:
+ * - помітити dirty: true тільки для змінених рослин,
+ * - не загубити вже збережені на сервері рослини, які undo «видалив».
+ */
+function reconcileHistoryPlants(
+  current: Record<string, CanvasPlant>,
+  restored: Record<string, CanvasPlant>,
+): Record<string, CanvasPlant> {
+  const next: Record<string, CanvasPlant> = {};
+  for (const [id, plant] of Object.entries(restored)) {
+    const cur = current[id];
+    const changed = plantsDiffer(cur, plant);
+    next[id] = changed ? { ...plant, dirty: true } : { ...plant };
+  }
+  for (const [id, cur] of Object.entries(current)) {
+    if (!next[id] && !cur.isNew) {
+      // Якщо рослина вже існує на сервері, але відсутня у старому знімку — позначаємо її на видалення
+      next[id] = { ...cur, deleted: true, dirty: true };
+    }
+  }
+  return next;
 }
 
 export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
@@ -372,14 +494,33 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
           size: cellSize,
           positionX: clamped.x,
           positionY: clamped.y,
+          dirty: false,
         };
         plants[sized.id] = sized;
         placed.push(sized);
       }
     }
     for (const plant of missingCoords) {
-      const spot = findFreeSpot(placed, cellSize, zone, settings, zoneType, gridStepM);
-      const fixed: CanvasPlant = { ...plant, size: cellSize, positionX: spot.x, positionY: spot.y };
+      const spot =
+        findFreeSpot(placed, cellSize, zone, settings, zoneType, gridStepM, false) ??
+        placeInGridCell({
+          x: zone.widthM / 2,
+          y: zone.heightM / 2,
+          sizeM: cellSize,
+          cellSizeM: gridStepM,
+          widthM: zone.widthM,
+          heightM: zone.heightM,
+          zoneType,
+          settings,
+          snap: true,
+        });
+      const fixed: CanvasPlant = {
+        ...plant,
+        size: cellSize,
+        positionX: spot.x,
+        positionY: spot.y,
+        dirty: true,
+      };
       plants[fixed.id] = fixed;
       placed.push(fixed);
     }
@@ -412,31 +553,34 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     const state = get();
     const active = Object.values(state.plants).filter((p) => !p.deleted);
     if (active.length >= ENTITY_LIMITS.maxPlantsPerZone) {
+      set({ lastBlockReason: 'limit' });
       return false;
     }
     const sizeM = plantSizeForZone(state);
     let placed = computePlacement(state, at.x, at.y, sizeM, true);
-    const minDistSq = (Math.max(state.gridStepM * 0.55, sizeM * 0.85)) ** 2;
-    const overlapsExisting = active.some((p) => {
-      const dx = p.positionX - placed.x;
-      const dy = p.positionY - placed.y;
-      return dx * dx + dy * dy < minDistSq;
-    });
-    if (overlapsExisting) {
-      placed = findFreeSpot(
+    const minDistM = Math.max(state.gridStepM * 0.55, sizeM * 0.85);
+    if (overlapsAnyPlant(active, placed.x, placed.y, minDistM)) {
+      const free = findFreeSpot(
         active,
         sizeM,
         state.zone,
         state.settings,
         state.zoneType,
         state.gridStepM,
+        true,
       );
+      if (!free) {
+        set({ lastBlockReason: 'full' });
+        return false;
+      }
+      placed = free;
     }
     const clientId = newClientId();
     const plant: CanvasPlant = {
       id: clientId,
       clientId,
       isNew: true,
+      dirty: true,
       plantTypeId: type.id,
       name: type.name,
       variety: null,
@@ -464,6 +608,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       selectedId: clientId,
       saveStatus: 'dirty',
       editRevision: state.editRevision + 1,
+      lastBlockReason: null,
     });
     return true;
   },
@@ -476,6 +621,10 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     }
     const sizeM = plantSizeForZone(state);
     const placed = computePlacement(state, xM, yM, sizeM, false);
+    const active = Object.values(state.plants).filter((p) => !p.deleted);
+    if (overlapsAnyPlant(active, placed.x, placed.y, sizeM * 0.85, id)) {
+      return;
+    }
     set({
       plants: { ...state.plants, [id]: { ...plant, positionX: placed.x, positionY: placed.y } },
     });
@@ -489,15 +638,21 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     }
     const sizeM = plantSizeForZone(state);
     const placed = computePlacement(state, xM, yM, sizeM, options?.snap ?? state.snapToGrid);
+    const active = Object.values(state.plants).filter((p) => !p.deleted);
+    if (overlapsAnyPlant(active, placed.x, placed.y, sizeM * 0.85, id)) {
+      set({ isDragging: false, lastBlockReason: 'full' });
+      return;
+    }
     set({
       ...pushHistory(state),
       plants: {
         ...state.plants,
-        [id]: { ...plant, size: sizeM, positionX: placed.x, positionY: placed.y },
+        [id]: { ...plant, size: sizeM, positionX: placed.x, positionY: placed.y, dirty: true },
       },
       isDragging: false,
       saveStatus: 'dirty',
       editRevision: state.editRevision + 1,
+      lastBlockReason: null,
     });
   },
 
@@ -509,7 +664,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     }
     set({
       ...pushHistory(state),
-      plants: { ...state.plants, [id]: { ...plant, ...patch } },
+      plants: { ...state.plants, [id]: { ...plant, ...patch, dirty: true } },
       saveStatus: 'dirty',
       editRevision: state.editRevision + 1,
     });
@@ -526,6 +681,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     }
     const active = Object.values(state.plants).filter((p) => !p.deleted);
     if (active.length >= ENTITY_LIMITS.maxPlantsPerZone) {
+      set({ lastBlockReason: 'limit' });
       return false;
     }
     const sizeM = plantSizeForZone(state);
@@ -536,21 +692,22 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       sizeM,
       true,
     );
-    const minDistSq = (Math.max(state.gridStepM * 0.55, sizeM * 0.85)) ** 2;
-    const overlaps = active.some((p) => {
-      const dx = p.positionX - placed.x;
-      const dy = p.positionY - placed.y;
-      return dx * dx + dy * dy < minDistSq;
-    });
-    if (overlaps) {
-      placed = findFreeSpot(
+    const minDistM = Math.max(state.gridStepM * 0.55, sizeM * 0.85);
+    if (overlapsAnyPlant(active, placed.x, placed.y, minDistM)) {
+      const free = findFreeSpot(
         active,
         sizeM,
         state.zone,
         state.settings,
         state.zoneType,
         state.gridStepM,
+        true,
       );
+      if (!free) {
+        set({ lastBlockReason: 'full' });
+        return false;
+      }
+      placed = free;
     }
     const clientId = newClientId();
     const copy: CanvasPlant = {
@@ -558,11 +715,15 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       id: clientId,
       clientId,
       isNew: true,
+      dirty: true,
       version: 1,
       size: sizeM,
       positionX: placed.x,
       positionY: placed.y,
-      name: `${source.name} (${translate('zoneEditor.copySuffix')})`,
+      name: nextClonePlantName(
+        source.name,
+        active.map((p) => p.name),
+      ),
     };
     set({
       ...pushHistory(state),
@@ -570,6 +731,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       selectedId: clientId,
       saveStatus: 'dirty',
       editRevision: state.editRevision + 1,
+      lastBlockReason: null,
     });
     return true;
   },
@@ -587,7 +749,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     if (plant.isNew) {
       delete next[state.selectedId];
     } else {
-      next[state.selectedId] = { ...plant, deleted: true };
+      next[state.selectedId] = { ...plant, deleted: true, dirty: true };
     }
     set({
       ...pushHistory(state),
@@ -625,7 +787,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     const past = state.history.past.slice(0, -1);
     const future = [snapshotFrom(state), ...state.history.future];
     set({
-      plants: previous.plants,
+      plants: reconcileHistoryPlants(state.plants, previous.plants),
       zone: { ...state.zone, ...previous.zone },
       settings: previous.settings,
       history: { past, future },
@@ -641,7 +803,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       return;
     }
     set({
-      plants: next.plants,
+      plants: reconcileHistoryPlants(state.plants, next.plants),
       zone: { ...state.zone, ...next.zone },
       settings: next.settings,
       history: {
@@ -664,6 +826,56 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     if (mapped && get().plants[mapped]) {
       set({ selectedId: mapped });
     }
+  },
+
+  applyChunkSaved: (savedKeys, idMap, layout, clearDirty = true) => {
+    const state = get();
+    const savedKeySet = new Set(savedKeys);
+    const serverPlantById: Record<string, BedLayoutDto['plants'][number]> = {};
+    for (const p of layout.plants) {
+      serverPlantById[p.id] = p;
+    }
+    const nextPlants: Record<string, CanvasPlant> = {};
+    for (const [key, plant] of Object.entries(state.plants)) {
+      const mappedId = idMap[key] ?? idMap[plant.clientId ?? ''] ?? plant.id;
+      const serverPlant = serverPlantById[mappedId];
+      const wasInChunk = savedKeySet.has(key) || savedKeySet.has(plant.id);
+
+      if (plant.deleted) {
+        if (!serverPlant) {
+          continue;
+        }
+        nextPlants[mappedId] = {
+          ...plant,
+          id: mappedId,
+          clientId: undefined,
+          isNew: false,
+          version: serverPlant.version,
+        };
+        continue;
+      }
+
+      if (serverPlant && (wasInChunk || !plant.isNew)) {
+        nextPlants[mappedId] = {
+          ...plant,
+          id: mappedId,
+          clientId: undefined,
+          isNew: false,
+          version: serverPlant.version,
+          dirty: wasInChunk && clearDirty ? false : plant.dirty,
+        };
+      } else {
+        nextPlants[key] = plant;
+      }
+    }
+
+    const selected = state.selectedId;
+    const nextSelected = selected ? (idMap[selected] ?? selected) : null;
+    set({
+      zone: { ...state.zone, updatedAt: layout.zone.updatedAt },
+      plants: nextPlants,
+      selectedId: nextSelected && nextPlants[nextSelected] ? nextSelected : null,
+    });
   },
 
   mergeSavedLayout: (idMap, layout) => {

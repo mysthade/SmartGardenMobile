@@ -1,4 +1,4 @@
-import { Fragment, memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -6,11 +6,18 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  G,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { computePxPerMeter, resolveGridCellSizeM } from '@/src/features/zone-editor/lib/geometry';
 import { api } from '@/src/lib/api';
-import { CATEGORY_EMOJI } from '@/src/lib/zone-labels';
 import { useI18n } from '@/src/i18n';
 import { GridLayer } from './GridLayer';
 
@@ -48,12 +55,12 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
   const heightM = Number(layout?.zone.height) || 2;
   const gridStepM = useMemo(() => resolveGridCellSizeM(widthM, heightM), [widthM, heightM]);
 
-  // Висота слота під міні-схему (від 90 до 190 dp) пропорційно реальному співвідношенню сторін
+  // Висота слота під міні-схему (від 112 до 176 dp) пропорційно реальному співвідношенню сторін
   const slotHeight = useMemo(() => {
-    if (availableWidth <= 0 || widthM <= 0 || heightM <= 0) return 130;
+    if (availableWidth <= 0 || widthM <= 0 || heightM <= 0) return 140;
     const aspect = heightM / widthM;
     const computedH = availableWidth * aspect + MINIMAP_PADDING_DP * 2;
-    return Math.max(90, Math.min(Math.round(computedH), 190));
+    return Math.max(112, Math.min(Math.round(computedH), 176));
   }, [availableWidth, widthM, heightM]);
 
   // Масштаб через ту саму функцію computePxPerMeter
@@ -82,7 +89,45 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
     [layout],
   );
 
+  const isDark = theme.name === 'dark';
   const miniRadius = Math.min(10, drawW * 0.04, drawH * 0.04);
+
+  const plantMarkers = useMemo(() => {
+    if (plants.length === 0 || drawW <= 0 || drawH <= 0) return [];
+    const cols = Math.max(1, Math.min(6, Math.round(drawW / 28)));
+    const rows = Math.max(1, Math.min(8, Math.ceil(plants.length / cols), Math.round(drawH / 24) || 1));
+    const cellW = drawW / cols;
+    const cellH = drawH / rows;
+    let unplacedIdx = 0;
+
+    return plants.map((plant) => {
+      const rawPlantSize = Number(plant.size) || 0.4;
+      const r = Math.max(MIN_MARKER_RADIUS_DP, (rawPlantSize * pxPerMeter) / 2);
+      const boundR = Math.min(r, drawW / 2, drawH / 2);
+      const posX = Number(plant.positionX);
+      const posY = Number(plant.positionY);
+      const isPlaced = posX > 0 || posY > 0;
+
+      let rawX: number;
+      let rawY: number;
+      if (isPlaced) {
+        rawX = posX * pxPerMeter;
+        rawY = posY * pxPerMeter;
+      } else {
+        const col = unplacedIdx % cols;
+        const row = Math.floor(unplacedIdx / cols) % rows;
+        unplacedIdx += 1;
+        rawX = (col + 0.5) * cellW;
+        rawY = (row + 0.5) * cellH;
+      }
+
+      // Центр маркера клампиться з урахуванням радіуса, щоб не обрізався на краях
+      const cx = Math.min(Math.max(rawX, boundR), drawW - boundR);
+      const cy = Math.min(Math.max(rawY, boundR), drawH - boundR);
+
+      return { id: plant.id, cx, cy, boundR };
+    });
+  }, [plants, drawW, drawH, pxPerMeter]);
 
   if (availableWidth <= 0) return null;
 
@@ -94,11 +139,46 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
         {
           width: availableWidth,
           height: slotHeight,
-          backgroundColor: theme.name === 'dark' ? '#121a15' : '#f2ede4',
-          borderColor: theme.bd,
+          backgroundColor: isDark ? '#0b1510' : '#edf5ef',
+          borderColor: isDark ? '#203629' : '#d2e4d8',
         },
       ]}
     >
+      {/* Декоративні ботанічні гілочки з боків за грядкою */}
+      <Svg
+        width={availableWidth}
+        height={slotHeight}
+        viewBox="0 0 340 200"
+        preserveAspectRatio="xMidYMid slice"
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      >
+        <G opacity={isDark ? 0.14 : 0.1}>
+          {/* Ліва гілочка */}
+          <Path
+            d="M-4,196 C18,150 32,110 40,62"
+            stroke={isDark ? '#4ee88a' : '#2f8f57'}
+            strokeWidth={1.6}
+            fill="none"
+          />
+          <Path d="M12,162 C-4,152 -2,134 18,140 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+          <Path d="M22,136 C42,126 48,110 26,118 Z" fill={isDark ? '#27a359' : '#2f8f57'} />
+          <Path d="M28,112 C10,100 12,84 32,92 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+          <Path d="M34,88 C52,78 56,64 36,72 Z" fill={isDark ? '#27a359' : '#2f8f57'} />
+          {/* Права гілочка */}
+          <Path
+            d="M344,196 C322,150 308,110 300,62"
+            stroke={isDark ? '#4ee88a' : '#2f8f57'}
+            strokeWidth={1.6}
+            fill="none"
+          />
+          <Path d="M328,162 C344,152 342,134 322,140 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+          <Path d="M318,136 C298,126 292,110 314,118 Z" fill={isDark ? '#27a359' : '#2f8f57'} />
+          <Path d="M312,112 C330,100 328,84 308,92 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+          <Path d="M306,88 C288,78 284,64 304,72 Z" fill={isDark ? '#27a359' : '#2f8f57'} />
+        </G>
+      </Svg>
+
       {layoutQuery.isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator size="small" color={theme.mu} />
@@ -119,8 +199,8 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
           <Svg width={drawW} height={drawH} style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id={`mm-${zoneId}`} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={theme.name === 'dark' ? '#2a3a2c' : '#c7a17a'} />
-                <Stop offset="1" stopColor={theme.name === 'dark' ? '#1d2a1f' : '#a97e52'} />
+                <Stop offset="0" stopColor={isDark ? '#2e2822' : '#c7a17a'} />
+                <Stop offset="1" stopColor={isDark ? '#1f1b16' : '#a97e52'} />
               </LinearGradient>
             </Defs>
             <Rect
@@ -136,75 +216,58 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
               pxPerMeter={pxPerMeter}
               gridStepM={gridStepM}
               minStepPx={6}
-              minorColor={theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
-              majorColor={theme.name === 'dark' ? 'rgba(63,174,109,0.48)' : 'rgba(47,143,87,0.45)'}
+              minorColor={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)'}
+              majorColor={isDark ? 'rgba(78,232,138,0.22)' : 'rgba(47,143,87,0.32)'}
               originX={0}
               originY={0}
             />
             <Rect
-              x={0.5}
-              y={0.5}
-              width={Math.max(0, drawW - 1)}
-              height={Math.max(0, drawH - 1)}
+              x={1}
+              y={1}
+              width={Math.max(0, drawW - 2)}
+              height={Math.max(0, drawH - 2)}
               rx={Math.max(0, miniRadius - 0.5)}
               fill="none"
-              stroke={theme.bd}
-              strokeWidth={1}
+              stroke={isDark ? 'rgba(255,255,255,0.52)' : 'rgba(62,48,34,0.45)'}
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
             />
-            {plants.map((plant) => {
-              const rawPlantSize = Number(plant.size) || 0.4;
-              const r = Math.max(MIN_MARKER_RADIUS_DP, (rawPlantSize * pxPerMeter) / 2);
-              const boundR = Math.min(r, drawW / 2, drawH / 2);
-              // Центр маркера клампиться з урахуванням радіуса, щоб не обрізався на краях
-              const cx = Math.min(
-                Math.max(Number(plant.positionX) * pxPerMeter, boundR),
-                drawW - boundR,
-              );
-              const cy = Math.min(
-                Math.max(Number(plant.positionY) * pxPerMeter, boundR),
-                drawH - boundR,
-              );
-              const active = highlightedId === plant.id;
-
-              if (plants.length > 40 && !active) {
-                return (
-                  <Circle
-                    key={plant.id}
-                    cx={cx}
-                    cy={cy}
-                    r={Math.min(5, boundR)}
-                    fill="#ffffff"
-                    stroke="#e67e22"
-                    strokeWidth={1.2}
-                  />
-                );
-              }
-
-              const emoji =
-                CATEGORY_EMOJI[plant.plantType.category] ?? plant.plantType.name.slice(0, 1);
+            {plantMarkers.map((marker) => {
+              const { id, cx, cy, boundR } = marker;
+              const active = highlightedId === id;
+              const sproutScale = Math.max(0.65, Math.min(1.45, boundR / 6.5));
 
               return (
-                <Fragment key={plant.id}>
-                  {/* Круглий білий маркер з помаранчевою рамкою */}
-                  <Rect
-                    x={cx - boundR}
-                    y={cy - boundR}
-                    width={boundR * 2}
-                    height={boundR * 2}
-                    rx={boundR}
-                    fill="#ffffff"
-                    stroke={active ? theme.ac : '#e67e22'}
-                    strokeWidth={active ? 2.5 : 1.5}
-                  />
-                  <SvgText
-                    x={cx}
-                    y={cy + boundR * 0.38}
-                    fontSize={Math.max(8, boundR * 1.1)}
-                    textAnchor="middle"
-                  >
-                    {emoji}
-                  </SvgText>
-                </Fragment>
+                <G key={id} transform={`translate(${cx}, ${cy})`}>
+                  {active ? (
+                    <Circle
+                      cx={0}
+                      cy={0}
+                      r={Math.max(9, boundR + 2)}
+                      fill={isDark ? 'rgba(78,232,138,0.22)' : 'rgba(47,143,87,0.18)'}
+                      stroke={theme.ac}
+                      strokeWidth={1.6}
+                    />
+                  ) : null}
+                  <G transform={`scale(${sproutScale})`}>
+                    <Path
+                      d="M0,5 L0,-1"
+                      stroke={isDark ? '#4bb872' : '#2f8f57'}
+                      strokeWidth={1.3}
+                      strokeLinecap="round"
+                    />
+                    <Path
+                      d="M0,0 C-5,-1 -6,-6 -1,-5 C-0.5,-3 0,-1 0,0 Z"
+                      fill={isDark ? '#72e89d' : '#2f8f57'}
+                      opacity={isDark ? 0.92 : 0.85}
+                    />
+                    <Path
+                      d="M0,0 C5,-1 6,-6 1,-5 C0.5,-3 0,-1 0,0 Z"
+                      fill={isDark ? '#4bb872' : '#257345'}
+                      opacity={isDark ? 0.95 : 0.9}
+                    />
+                  </G>
+                </G>
               );
             })}
           </Svg>
@@ -224,10 +287,10 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
 
 const styles = StyleSheet.create({
   wrap: {
-    borderRadius: 12,
+    borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
-    marginVertical: 8,
+    marginVertical: 6,
   },
   center: {
     position: 'absolute',

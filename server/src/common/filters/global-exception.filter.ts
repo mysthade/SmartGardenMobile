@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import type { ApiErrorBody, ApiErrorCode } from '@smart-garden/types';
 import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -49,6 +50,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       } else {
         code = this.mapStatusToCode(statusCode);
       }
+    } else if (
+      (exception instanceof Prisma.PrismaClientKnownRequestError &&
+        ['P2024', 'P2028', 'P1001', 'P1008', 'P1017'].includes(exception.code)) ||
+      exception instanceof Prisma.PrismaClientInitializationError
+    ) {
+      statusCode = HttpStatus.SERVICE_UNAVAILABLE;
+      code = 'DATABASE_UNAVAILABLE';
+      message = 'Сервіс тимчасово перевантажений. Спробуйте ще раз.';
     }
 
     if (statusCode >= 500) {

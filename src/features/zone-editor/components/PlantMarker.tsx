@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useMemo } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { CATEGORY_EMOJI } from '@/src/lib/zone-labels';
+import { resolvePlantPhoto } from '@/src/lib/plant-photos';
 import type { CanvasPlant } from '../store';
 
 /** Тривалість затримки перед початком перетягування (мс). */
@@ -171,9 +171,19 @@ function PlantMarkerInner({
 
   const validRadius = Number.isFinite(radius) && radius > 0 ? radius : MIN_TOUCH_TARGET_DP / 2;
   const diameter = validRadius * 2;
-  const emoji = plant.plantType?.category
-    ? (CATEGORY_EMOJI[plant.plantType.category] ?? '🌱')
-    : '🌱';
+  const borderWidth = selected
+    ? Math.min(3.5, Math.max(2.5, validRadius * 0.16))
+    : Math.min(2.5, Math.max(1.6, validRadius * 0.12));
+  const innerDiameter = Math.max(4, diameter - borderWidth * 2);
+  const photoSource = useMemo(
+    () =>
+      resolvePlantPhoto({
+        name: plant.name,
+        scientificName: plant.plantType?.scientificName,
+        category: plant.plantType?.category,
+      }),
+    [plant.name, plant.plantType?.scientificName, plant.plantType?.category],
+  );
   const wrapSize = Math.max(diameter, MIN_TOUCH_TARGET_DP);
   const safeX = Number.isFinite(x) ? x : 0;
   const safeY = Number.isFinite(y) ? y : 0;
@@ -204,32 +214,30 @@ function PlantMarkerInner({
               height: diameter,
               borderRadius: validRadius,
               backgroundColor: fillColor,
-              borderWidth: selected
-                ? Math.min(3.5, Math.max(2.5, validRadius * 0.16))
-                : Math.min(2.5, Math.max(1.6, validRadius * 0.12)),
-              borderColor: selected ? '#2f8f57' : strokeColor,
+              borderWidth,
+              borderColor: selected ? '#4ee88a' : strokeColor,
               ...(useShadow
                 ? {
-                    shadowColor: '#000',
-                    shadowOpacity: selected ? 0.25 : 0.12,
-                    shadowRadius: selected ? 5 : 2,
+                    shadowColor: selected ? '#4ee88a' : '#000',
+                    shadowOpacity: selected ? 0.45 : 0.14,
+                    shadowRadius: selected ? 7 : 2,
                     shadowOffset: { width: 0, height: 1 },
-                    elevation: selected ? 4 : 2,
+                    elevation: selected ? 5 : 2,
                   }
                 : null),
             },
           ]}
         >
           {validRadius >= 6 ? (
-            <Text
+            <Image
+              source={photoSource}
+              resizeMode="cover"
               style={{
-                fontSize: Math.max(10, Math.min(30, validRadius * 1.05)),
-                textAlign: 'center',
-                includeFontPadding: false,
+                width: innerDiameter,
+                height: innerDiameter,
+                borderRadius: innerDiameter / 2,
               }}
-            >
-              {emoji}
-            </Text>
+            />
           ) : null}
         </View>
 
@@ -241,20 +249,30 @@ function PlantMarkerInner({
             ]}
             pointerEvents="none"
           >
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              maxFontSizeMultiplier={1.3}
+            <View
               style={[
-                styles.label,
+                styles.labelPill,
                 {
-                  color: inkColor,
-                  textShadowColor: isDark ? 'rgba(0, 0, 0, 0.78)' : 'rgba(255, 255, 255, 0.85)',
+                  backgroundColor: isDark ? 'rgba(11, 22, 16, 0.88)' : 'rgba(255, 255, 255, 0.92)',
+                  borderColor: selected
+                    ? isDark
+                      ? 'rgba(78,232,138,0.55)'
+                      : '#2f8f57'
+                    : isDark
+                      ? 'rgba(255,255,255,0.12)'
+                      : 'rgba(0,0,0,0.1)',
                 },
               ]}
             >
-              {plant.name}
-            </Text>
+              <Text
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                maxFontSizeMultiplier={1.3}
+                style={[styles.label, { color: inkColor }]}
+              >
+                {plant.name}
+              </Text>
+            </View>
           </View>
         ) : null}
       </Animated.View>
@@ -271,20 +289,25 @@ const styles = StyleSheet.create({
   circle: {
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   labelContainer: {
     position: 'absolute',
-    width: 96,
+    width: 108,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  labelPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    maxWidth: 104,
   },
   label: {
     fontSize: 10,
     fontWeight: '700',
     textAlign: 'center',
-    textShadowColor: 'rgba(255, 255, 255, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
   },
 });
 

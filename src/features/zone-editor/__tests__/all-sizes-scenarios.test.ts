@@ -199,15 +199,24 @@ describe('all-sizes & all-scenarios zone matrix', () => {
           ],
         });
 
+        let addedCount = 0;
         for (let i = 0; i < 8; i += 1) {
-          expect(store.getState().addPlantFromType(samplePlantType, { x: w / 2, y: h / 2 })).toBe(
-            true,
-          );
+          if (store.getState().addPlantFromType(samplePlantType, { x: w / 2, y: h / 2 })) {
+            addedCount += 1;
+          } else {
+            expect(store.getState().lastBlockReason).toBe('full');
+          }
         }
-        expect(store.getState().duplicateSelected()).toBe(true);
+        const dupOk = store.getState().duplicateSelected();
+        if (dupOk) {
+          addedCount += 1;
+        } else {
+          expect(store.getState().lastBlockReason).toBe('full');
+        }
 
         const active = store.getState().getActivePlants();
-        expect(active).toHaveLength(10);
+        expect(active).toHaveLength(1 + addedCount);
+        expect(active.length).toBeGreaterThanOrEqual(1);
         for (const p of active) {
           expect(Number.isFinite(p.positionX)).toBe(true);
           expect(Number.isFinite(p.positionY)).toBe(true);
@@ -222,6 +231,17 @@ describe('all-sizes & all-scenarios zone matrix', () => {
               settings,
             }),
           ).toBe(true);
+        }
+
+        // Жодна пара рослин не повинна накладатися одна на одну
+        for (let i = 0; i < active.length; i += 1) {
+          for (let j = i + 1; j < active.length; j += 1) {
+            const dist = Math.hypot(
+              active[i].positionX - active[j].positionX,
+              active[i].positionY - active[j].positionY,
+            );
+            expect(dist).toBeGreaterThanOrEqual(active[i].size * 0.85 - 1e-6);
+          }
         }
 
         // Corner, center, and out-of-bounds drag/commit checks
@@ -265,9 +285,10 @@ describe('all-sizes & all-scenarios zone matrix', () => {
         expect(store.getState().plants[pid].positionX).toBe(beforeUndo.positionX);
         expect(store.getState().plants[pid].positionY).toBe(beforeUndo.positionY);
 
+        const countBeforeDelete = store.getState().getActivePlants().length;
         store.getState().select(pid);
         store.getState().deleteSelected();
-        expect(store.getState().getActivePlants()).toHaveLength(9);
+        expect(store.getState().getActivePlants()).toHaveLength(countBeforeDelete - 1);
       }
 
       expect(testedCount).toBeGreaterThan(0);

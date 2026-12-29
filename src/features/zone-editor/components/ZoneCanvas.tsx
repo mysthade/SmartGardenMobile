@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import Svg, { Defs, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import {
   clampCanvasOffset,
   computePxPerMeter,
@@ -21,7 +21,7 @@ import { useZoneEditorStore } from '../store';
 const CANVAS_PADDING_DP = 16;
 const MIN_MARKER_RADIUS_DP = 7; // Візуальний мінімум 14 dp
 
-type CanvasTheme = { bd: string; mu: string; ac: string; name: string; pn?: string };
+type CanvasTheme = { bd: string; mu: string; ac: string; glow?: string; name: string; pn?: string };
 
 type BedSvgLayerProps = {
   zoneW: number;
@@ -110,14 +110,15 @@ const BedSvgLayer = memo(function BedSvgLayer({
         </>
       ) : null}
       <Rect
-        x={0.75}
-        y={0.75}
-        width={Math.max(0, zoneW - 1.5)}
-        height={Math.max(0, zoneH - 1.5)}
-        rx={Math.max(0, bedRadius - 0.75)}
+        x={1}
+        y={1}
+        width={Math.max(0, zoneW - 2)}
+        height={Math.max(0, zoneH - 2)}
+        rx={Math.max(0, bedRadius - 1)}
         fill="none"
         stroke={borderColor}
-        strokeWidth={1.5}
+        strokeWidth={2}
+        strokeDasharray="8 5"
       />
     </Svg>
   );
@@ -307,11 +308,15 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const onDragStart = useCallback(() => setDragging(true), [setDragging]);
   const onSelect = useCallback((id: string) => select(id), [select]);
 
-  const fillColor = theme.name === 'dark' ? '#2a3a2c' : '#c7a17a';
-  const fillEnd = theme.name === 'dark' ? '#1d2a1f' : '#a97e52';
-  const minorGrid = theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-  const majorGrid = theme.name === 'dark' ? 'rgba(63,174,109,0.48)' : 'rgba(47,143,87,0.45)';
-  const canvasBg = theme.pn ?? (theme.name === 'dark' ? '#121a15' : '#ffffff');
+  const isDark = theme.name === 'dark';
+  const glowColor = theme.glow ?? theme.ac;
+  const fillColor = isDark ? '#2e2720' : '#c7a17a';
+  const fillEnd = isDark ? '#1e1915' : '#a97e52';
+  const minorGrid = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)';
+  const majorGrid = isDark ? 'rgba(255,255,255,0.20)' : 'rgba(47,143,87,0.42)';
+  const borderColor = isDark ? '#4ee88a' : '#2f8f57';
+  const canvasBg = isDark ? '#09140e' : '#edf5ef';
+  const canvasBorder = isDark ? '#1f3629' : '#d2e4d8';
 
   const selectedGuides = useMemo(() => {
     const selectedPlant = selectedId ? (plantsMap[selectedId] ?? null) : null;
@@ -341,9 +346,42 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   return (
     <GestureDetector gesture={canvasGesture}>
       <View
-        style={[styles.canvasWrap, { borderColor: theme.bd, backgroundColor: canvasBg }]}
+        style={[styles.canvasWrap, { borderColor: canvasBorder, backgroundColor: canvasBg }]}
         onLayout={onLayout}
       >
+        {/* Делікатний ботанічний фон по боках рамки полотна */}
+        {size.width > 0 && size.height > 0 ? (
+          <Svg
+            width={size.width}
+            height={size.height}
+            viewBox="0 0 360 460"
+            preserveAspectRatio="xMidYMid slice"
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          >
+            <G opacity={isDark ? 0.22 : 0.11}>
+              {/* Ліве листя */}
+              <Path d="M-8,120 C24,96 42,68 48,30" stroke={isDark ? '#38d978' : '#2f8f57'} strokeWidth={1.8} fill="none" />
+              <Path d="M8,88 C-14,72 -10,48 16,60 Z" fill={isDark ? '#27a359' : '#2f8f57'} />
+              <Path d="M22,64 C44,50 48,30 22,40 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+              <Path d="M-10,330 C26,294 38,258 46,214" stroke={isDark ? '#38d978' : '#2f8f57'} strokeWidth={1.8} fill="none" />
+              <Path d="M10,294 C-12,276 -8,252 18,266 Z" fill={isDark ? '#1f7b44' : '#2f8f57'} />
+              <Path d="M22,262 C46,248 52,226 24,238 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+              <Path d="M-4,442 C24,412 40,382 52,344" stroke={isDark ? '#27a359' : '#2f8f57'} strokeWidth={1.6} fill="none" />
+              <Path d="M14,410 C-8,392 -2,370 22,384 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+              {/* Праве листя */}
+              <Path d="M368,140 C338,112 324,80 318,40" stroke={isDark ? '#38d978' : '#2f8f57'} strokeWidth={1.8} fill="none" />
+              <Path d="M350,104 C372,88 368,64 342,76 Z" fill={isDark ? '#27a359' : '#2f8f57'} />
+              <Path d="M336,78 C312,64 308,42 336,54 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+              <Path d="M368,360 C336,326 322,290 314,248" stroke={isDark ? '#38d978' : '#2f8f57'} strokeWidth={1.8} fill="none" />
+              <Path d="M348,322 C372,306 368,282 340,294 Z" fill={isDark ? '#1f7b44' : '#2f8f57'} />
+              <Path d="M334,292 C310,278 304,256 334,268 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+              <Path d="M362,452 C336,422 322,394 314,360" stroke={isDark ? '#27a359' : '#2f8f57'} strokeWidth={1.6} fill="none" />
+              <Path d="M344,424 C368,406 362,384 338,396 Z" fill={isDark ? '#38d978' : '#2f8f57'} />
+            </G>
+          </Svg>
+        ) : null}
+
         {size.width > 0 && size.height > 0 ? (
           <Animated.View style={[StyleSheet.absoluteFill, canvasAnimatedStyle]}>
             <View
@@ -369,10 +407,10 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
                 gridStepM={gridStepM}
                 fillColor={fillColor}
                 fillEnd={fillEnd}
-                borderColor={theme.bd}
+                borderColor={borderColor}
                 minorGrid={minorGrid}
                 majorGrid={majorGrid}
-                accentColor={theme.ac}
+                accentColor={glowColor}
                 guideX={selectedGuides.guideX}
                 guideY={selectedGuides.guideY}
               />
@@ -403,10 +441,10 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
                   radius={radius}
                   selected={selected}
                   pxPerMeter={pxPerMeter}
-                  strokeColor={selected ? theme.ac : '#e67e22'}
+                  strokeColor={selected ? glowColor : '#4bb872'}
                   fillColor="#ffffff"
-                  inkColor={theme.name === 'dark' ? '#f0f7f2' : '#1c2418'}
-                  isDark={theme.name === 'dark'}
+                  inkColor={isDark ? '#f0f7f2' : '#1c2418'}
+                  isDark={isDark}
                   showLabel={plants.length > 40 && safeScale < 1.5 ? selected : true}
                   labelAbove={labelAbove}
                   minDx={minX - clampedX}
@@ -430,7 +468,7 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
 const styles = StyleSheet.create({
   canvasWrap: {
     flex: 1,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     overflow: 'hidden',
   },

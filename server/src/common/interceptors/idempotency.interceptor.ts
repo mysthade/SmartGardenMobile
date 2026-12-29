@@ -77,9 +77,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     return next.handle().pipe(
-      tap(async (body) => {
+      tap((body) => {
         const statusCode = response.statusCode || 201;
-        await this.idempotency.complete(userId, key, statusCode, body);
+        void this.idempotency.complete(userId, key, statusCode, body).catch(() => {});
       }),
     );
   }

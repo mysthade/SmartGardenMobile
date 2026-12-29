@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { BedLayoutDto, BedLayoutPlantDto, BedLayoutSaveResponse } from '@smart-garden/types';
@@ -79,19 +80,6 @@ export class BedLayoutService {
       }
     }
 
-    const newCreates = input.plants.filter((item) => item.op !== 'delete' && !item.id).length;
-    const deletes = input.plants.filter((item) => item.op === 'delete' && item.id).length;
-    if (newCreates > 0) {
-      const existingCount = await this.prisma.plant.count({
-        where: { zoneId, deletedAt: null },
-      });
-      if (existingCount + newCreates - deletes > ENTITY_LIMITS.maxPlantsPerZone) {
-        throw validationError({
-          plants: [`Максимум ${ENTITY_LIMITS.maxPlantsPerZone} рослин в одній зоні`],
-        });
-      }
-    }
-
     const settings = parseZoneSettings(
       zone.type,
       input.settings !== undefined ? input.settings : zone.settings,
@@ -122,80 +110,85 @@ export class BedLayoutService {
       }
     }
 
+    const nonDeleteItems = input.plants.filter((item) => item.op !== 'delete');
+    const deleteItems = input.plants.filter((item) => item.op === 'delete' && item.id);
+    const updateItems = nonDeleteItems.filter((item) => Boolean(item.id));
+    const createItems = nonDeleteItems.filter((item) => !item.id);
+    const uniquePlantTypeIds = Array.from(
+      new Set(nonDeleteItems.map((item) => item.plantTypeId!).filter(Boolean)),
+    );
+
+    const [garden, validTypes, existingCount] = await Promise.all([
+      this.prisma.garden.findFirstOrThrow({
+        where: { id: zone.gardenId, deletedAt: null },
+        select: { id: true, name: true },
+      }),
+      uniquePlantTypeIds.length > 0
+        ? this.prisma.plantType.findMany({
+            where: {
+              id: { in: uniquePlantTypeIds },
+              OR: [{ ownerId: null }, { ownerId }],
+            },
+            select: { id: true },
+          })
+        : Promise.resolve([]),
+      createItems.length > 0
+        ? this.prisma.plant.count({ where: { zoneId, deletedAt: null } })
+        : Promise.resolve(0),
+    ]);
+
+    if (createItems.length > 0 && existingCount + createItems.length - deleteItems.length > ENTITY_LIMITS.maxPlantsPerZone) {
+      throw validationError({
+        plants: [`Максимум ${ENTITY_LIMITS.maxPlantsPerZone} рослин в одній зоні`],
+      });
+    }
+
+    if (validTypes.length !== uniquePlantTypeIds.length) {
+      throw validationError({ plantTypeId: ['Тип рослини недоступний'] });
+    }
+
     const idMap: Record<string, string> = {};
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.gardenZone.update({
-        where: { id: zoneId },
-        data: {
-          ...(input.bed.name ? { name: input.bed.name } : {}),
-          width: input.bed.width,
-          height: input.bed.height,
-          area: width * height,
-          ...(input.settings !== undefined
-            ? { settings: settings as unknown as Prisma.InputJsonValue }
-            : {}),
-        },
-      });
-
-      for (const item of input.plants) {
-        if (item.op === 'delete' && item.id) {
-          const owned = await tx.plant.findFirst({
-            where: { id: item.id, zoneId, deletedAt: null },
-          });
-          if (!owned) {
-            throw notFound('Рослину не знайдено');
-          }
-          await tx.plant.update({
-            where: { id: item.id },
-            data: { deletedAt: new Date() },
-          });
-          continue;
-        }
-
-        const plantTypeId = item.plantTypeId!;
-        const plantType = await tx.plantType.findFirst({
-          where: {
-            id: plantTypeId,
-            OR: [{ ownerId: null }, { ownerId }],
+    const updatedZone = await this.prisma.$transaction(
+      async (tx) => {
+        const nextZone = await tx.gardenZone.update({
+          where: { id: zoneId },
+          data: {
+            ...(input.bed.name ? { name: input.bed.name } : {}),
+            width: input.bed.width,
+            height: input.bed.height,
+            area: width * height,
+            ...(input.settings !== undefined
+              ? { settings: settings as unknown as Prisma.InputJsonValue }
+              : {}),
           },
         });
-        if (!plantType) {
-          throw validationError({ plantTypeId: ['Тип рослини недоступний'] });
+
+        if (deleteItems.length > 0) {
+          const deleteIds = deleteItems.map((item) => item.id!);
+          const owned = await tx.plant.findMany({
+            where: { id: { in: deleteIds }, zoneId, deletedAt: null },
+            select: { id: true },
+          });
+          if (owned.length !== deleteIds.length) {
+            throw notFound('Рослину не знайдено');
+          }
+          await tx.plant.updateMany({
+            where: { id: { in: deleteIds }, zoneId, deletedAt: null },
+            data: { deletedAt: new Date() },
+          });
         }
 
-        const size = item.size ?? String(DEFAULT_PLANT_SIZE_M);
-        const rotation = item.rotation ?? '0';
-
-        if (item.id) {
-          const updated = await tx.plant.updateMany({
-            where: { id: item.id, zoneId, deletedAt: null, version: item.version },
-            data: {
-              plantTypeId,
-              name: item.name!,
-              variety: item.variety ?? null,
-              description: item.description ?? null,
-              quantity: item.quantity ?? 1,
-              status: item.status,
-              plantedAt: item.plantedAt ? new Date(item.plantedAt) : null,
-              positionX: item.positionX!,
-              positionY: item.positionY!,
-              size,
-              rotation,
-              version: { increment: 1 },
-            },
-          });
-          if (updated.count === 0) {
-            throw conflict('Конфлікт версії рослини. Оновіть схему.');
-          }
-          if (item.clientId) {
-            idMap[item.clientId] = item.id;
-          }
-        } else {
-          const created = await tx.plant.create({
-            data: {
+        if (createItems.length > 0) {
+          const createData = createItems.map((item) => {
+            const id = randomUUID();
+            if (item.clientId) {
+              idMap[item.clientId] = id;
+            }
+            return {
+              id,
               zoneId,
-              plantTypeId,
+              plantTypeId: item.plantTypeId!,
               name: item.name!,
               variety: item.variety ?? null,
               description: item.description ?? null,
@@ -204,18 +197,75 @@ export class BedLayoutService {
               plantedAt: item.plantedAt ? new Date(item.plantedAt) : null,
               positionX: item.positionX!,
               positionY: item.positionY!,
-              size,
-              rotation,
-            },
+              size: item.size ?? String(DEFAULT_PLANT_SIZE_M),
+              rotation: item.rotation ?? '0',
+            };
           });
-          if (item.clientId) {
-            idMap[item.clientId] = created.id;
+          await tx.plant.createMany({ data: createData });
+        }
+
+        const UPDATE_BATCH_SIZE = 10;
+        for (let i = 0; i < updateItems.length; i += UPDATE_BATCH_SIZE) {
+          const batch = updateItems.slice(i, i + UPDATE_BATCH_SIZE);
+          const results = await Promise.all(
+            batch.map((item) =>
+              tx.plant.updateMany({
+                where: { id: item.id!, zoneId, deletedAt: null, version: item.version },
+                data: {
+                  plantTypeId: item.plantTypeId!,
+                  name: item.name!,
+                  variety: item.variety ?? null,
+                  description: item.description ?? null,
+                  quantity: item.quantity ?? 1,
+                  status: item.status,
+                  plantedAt: item.plantedAt ? new Date(item.plantedAt) : null,
+                  positionX: item.positionX!,
+                  positionY: item.positionY!,
+                  size: item.size ?? String(DEFAULT_PLANT_SIZE_M),
+                  rotation: item.rotation ?? '0',
+                  version: { increment: 1 },
+                },
+              }),
+            ),
+          );
+          for (let j = 0; j < batch.length; j += 1) {
+            const res = results[j];
+            const item = batch[j];
+            if (!res || !item) {
+              continue;
+            }
+            if (res.count === 0) {
+              throw conflict('Конфлікт версії рослини. Оновіть схему.');
+            }
+            if (item.clientId && item.id) {
+              idMap[item.clientId] = item.id;
+            }
           }
         }
-      }
+
+        return nextZone;
+      },
+      { maxWait: 10_000, timeout: 25_000 },
+    );
+
+    const plants = await this.prisma.plant.findMany({
+      where: { zoneId, deletedAt: null },
+      include: {
+        plantType: {
+          select: { id: true, name: true, scientificName: true, category: true, iconKey: true },
+        },
+        _count: {
+          select: { problems: { where: { status: { not: 'RESOLVED' } } } },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
     });
 
-    const layout = await this.get(ownerId, zoneId);
+    const layout: BedLayoutDto = {
+      zone: toZoneDto(updatedZone),
+      garden,
+      plants: plants.map((plant) => this.toLayoutPlant(plant)),
+    };
     return { layout, idMap };
   }
 

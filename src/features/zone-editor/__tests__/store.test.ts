@@ -487,4 +487,270 @@ describe('ліміт рослин у зоні (100)', () => {
   });
 });
 
+describe('duplicateSelected — послідовна нумерація без "(копія)"', () => {
+  const layoutForClone = (names: string[]) => ({
+    zone: {
+      id: 'z-clone',
+      gardenId: 'g1',
+      name: 'Грядка',
+      type: 'BED' as const,
+      width: '10',
+      height: '10',
+      settings: bedSettings,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    garden: { id: 'g1', name: 'Сад' },
+    plants: names.map((name, i) => ({
+      id: `clone-${i}`,
+      zoneId: 'z-clone',
+      plantTypeId: 't1',
+      name,
+      variety: null,
+      description: null,
+      quantity: 1,
+      positionX: String(1 + i * 2),
+      positionY: '1',
+      size: '1.48',
+      rotation: '0',
+      plantedAt: null,
+      status: 'PLANNED' as const,
+      version: 1,
+      createdAt: '',
+      updatedAt: '',
+      plantType: { id: 't1', name: 'Аґрус', scientificName: 'Ribes uva-crispa', category: 'SHRUB' as const, iconKey: null },
+      openProblemsCount: 0,
+    })),
+  });
+
+  it('створює Аґрус 1, Аґрус 2, Аґрус 3 замість (копія)', () => {
+    useZoneEditorStore.getState().hydrate(layoutForClone(['Аґрус']) as never);
+    useZoneEditorStore.getState().select('clone-0');
+    expect(useZoneEditorStore.getState().duplicateSelected()).toBe(true);
+    expect(useZoneEditorStore.getState().getSelectedPlant()?.name).toBe('Аґрус 1');
+
+    // Клонуємо вже Аґрус 1 → має стати Аґрус 2 (а не «Аґрус 1 1»)
+    expect(useZoneEditorStore.getState().duplicateSelected()).toBe(true);
+    expect(useZoneEditorStore.getState().getSelectedPlant()?.name).toBe('Аґрус 2');
+
+    // Клонуємо знову → Аґрус 3
+    expect(useZoneEditorStore.getState().duplicateSelected()).toBe(true);
+    expect(useZoneEditorStore.getState().getSelectedPlant()?.name).toBe('Аґрус 3');
+  });
+
+  it('очищає старі суфікси "(копія) (копія)" при клонуванні', () => {
+    useZoneEditorStore.getState().hydrate(layoutForClone(['Аґрус (копія) (копія)']) as never);
+    useZoneEditorStore.getState().select('clone-0');
+    expect(useZoneEditorStore.getState().duplicateSelected()).toBe(true);
+    expect(useZoneEditorStore.getState().getSelectedPlant()?.name).toBe('Аґрус 1');
+  });
+
+  it('повторно використовує звільнений номер після видалення', () => {
+    useZoneEditorStore.getState().hydrate(layoutForClone(['Аґрус', 'Аґрус 1', 'Аґрус 2', 'Аґрус 3']) as never);
+    useZoneEditorStore.getState().select('clone-2');
+    useZoneEditorStore.getState().deleteSelected();
+    useZoneEditorStore.getState().select('clone-0');
+    expect(useZoneEditorStore.getState().duplicateSelected()).toBe(true);
+    expect(useZoneEditorStore.getState().getSelectedPlant()?.name).toBe('Аґрус 2');
+  });
+
+  it('дозволяє перейменувати рослину через updatePlantFields і ставить dirty', () => {
+    useZoneEditorStore.getState().hydrate(layoutForClone(['Аґрус']) as never);
+    useZoneEditorStore.getState().updatePlantFields('clone-0', { name: 'Мій аґрус' });
+    expect(useZoneEditorStore.getState().plants['clone-0'].name).toBe('Мій аґрус');
+    expect(useZoneEditorStore.getState().plants['clone-0'].dirty).toBe(true);
+    expect(useZoneEditorStore.getState().saveStatus).toBe('dirty');
+  });
+});
+
+describe('delta dirty tracking та applyChunkSaved', () => {
+  const makeLayout50 = () => ({
+    zone: {
+      id: 'z-delta',
+      gardenId: 'g1',
+      name: 'Велика грядка',
+      type: 'BED' as const,
+      width: '10',
+      height: '20',
+      settings: bedSettings,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    garden: { id: 'g1', name: 'Сад' },
+    plants: Array.from({ length: 50 }, (_, i) => ({
+      id: `srv-${i}`,
+      zoneId: 'z-delta',
+      plantTypeId: 't1',
+      name: `Аґрус ${i + 1}`,
+      variety: null,
+      description: null,
+      quantity: 1,
+      positionX: String(1 + (i % 5) * 2),
+      positionY: String(1 + Math.floor(i / 5) * 2),
+      size: '1.48',
+      rotation: '0',
+      plantedAt: null,
+      status: 'PLANNED' as const,
+      version: 1,
+      createdAt: '',
+      updatedAt: '',
+      plantType: { id: 't1', name: 'Аґрус', scientificName: 'Ribes uva-crispa', category: 'SHRUB' as const, iconKey: null },
+      openProblemsCount: 0,
+    })),
+  });
+
+  it('помічає dirty тільки змінену рослину на грядці з 50 рослинами', () => {
+    useZoneEditorStore.getState().hydrate(makeLayout50() as never);
+    const initiallyDirty = Object.values(useZoneEditorStore.getState().plants).filter((p) => p.dirty);
+    expect(initiallyDirty).toHaveLength(0);
+
+    useZoneEditorStore.getState().updatePlantFields('srv-7', { name: 'Аґрус Особливий' });
+    const afterRename = Object.values(useZoneEditorStore.getState().plants).filter((p) => p.dirty);
+    expect(afterRename).toHaveLength(1);
+    expect(afterRename[0].id).toBe('srv-7');
+  });
+
+  it('applyChunkSaved очищає dirty лише збереженого чанка та перемаплює selectedId', () => {
+    const baseLayout = makeLayout50();
+    const layout48 = { ...baseLayout, plants: baseLayout.plants.slice(0, 48) };
+    useZoneEditorStore.getState().hydrate(layout48 as never);
+    const type = {
+      id: 't1',
+      name: 'Аґрус',
+      scientificName: null,
+      description: null,
+      category: 'SHRUB' as const,
+      iconKey: null,
+      isCustom: false,
+      ownerId: null,
+    };
+    expect(useZoneEditorStore.getState().addPlantFromType(type as never, { x: 1, y: 1 })).toBe(
+      true,
+    );
+    const firstTmpId = useZoneEditorStore.getState().selectedId!;
+    expect(useZoneEditorStore.getState().addPlantFromType(type as never, { x: 3, y: 1 })).toBe(
+      true,
+    );
+    const secondTmpId = useZoneEditorStore.getState().selectedId!;
+
+    const serverAfterChunk1 = {
+      ...layout48,
+      zone: { ...layout48.zone, updatedAt: '2026-01-01T00:05:00.000Z' },
+      plants: [
+        ...layout48.plants,
+        {
+          ...layout48.plants[0],
+          id: 'real-new-1',
+          version: 1,
+        },
+      ],
+    };
+
+    useZoneEditorStore.getState().select(firstTmpId);
+    useZoneEditorStore
+      .getState()
+      .applyChunkSaved([firstTmpId], { [firstTmpId]: 'real-new-1' }, serverAfterChunk1 as never, true);
+
+    const state = useZoneEditorStore.getState();
+    expect(state.selectedId).toBe('real-new-1');
+    expect(state.plants['real-new-1'].isNew).toBe(false);
+    expect(state.plants['real-new-1'].dirty).toBe(false);
+    expect(state.plants[secondTmpId].isNew).toBe(true);
+    expect(state.plants[secondTmpId].dirty).toBe(true);
+    expect(state.zone.updatedAt).toBe('2026-01-01T00:05:00.000Z');
+  });
+
+  it('undo коректно зберігає dirty та не губить серверну рослину', () => {
+    useZoneEditorStore.getState().hydrate(makeLayout50() as never);
+    useZoneEditorStore.getState().updatePlantFields('srv-0', { name: 'Змінена назва' });
+    useZoneEditorStore.getState().undo();
+    const p0 = useZoneEditorStore.getState().plants['srv-0'];
+    expect(p0.name).toBe('Аґрус 1');
+    expect(p0.dirty).toBe(true);
+  });
+});
+
+describe('заборона накладання та переповнення грядки', () => {
+  const emptyBed10x20 = {
+    zone: {
+      id: 'z-full-10x20',
+      gardenId: 'g1',
+      name: 'Грядка 10×20',
+      type: 'BED' as const,
+      width: '10',
+      height: '20',
+      settings: bedSettings,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    garden: { id: 'g1', name: 'Сад' },
+    plants: [],
+  };
+
+  const plantType = {
+    id: 't1',
+    name: 'Рукола',
+    scientificName: 'Eruca vesicaria',
+    category: 'HERB' as const,
+    iconKey: null,
+  };
+
+  it('заповнює всі 50 клітинок і забороняє 51-е додавання чи клонування поверх інших', () => {
+    useZoneEditorStore.getState().hydrate(emptyBed10x20 as never);
+    for (let i = 0; i < 50; i += 1) {
+      expect(useZoneEditorStore.getState().addPlantFromType(plantType as never, { x: 5, y: 10 })).toBe(
+        true,
+      );
+    }
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(50);
+
+    // 51-ша рослина — блок (грядка заповнена)
+    expect(useZoneEditorStore.getState().addPlantFromType(plantType as never, { x: 1, y: 1 })).toBe(
+      false,
+    );
+    expect(useZoneEditorStore.getState().lastBlockReason).toBe('full');
+
+    // Клонування при заповненій грядці — блок (грядка заповнена)
+    expect(useZoneEditorStore.getState().duplicateSelected()).toBe(false);
+    expect(useZoneEditorStore.getState().lastBlockReason).toBe('full');
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(50);
+  });
+
+  it('не дозволяє перемістити або перетягнути рослину поверх зайнятої клітинки', () => {
+    useZoneEditorStore.getState().hydrate(emptyBed10x20 as never);
+    useZoneEditorStore.getState().addPlantFromType(plantType as never, { x: 1, y: 1 });
+    const idA = useZoneEditorStore.getState().selectedId!;
+    useZoneEditorStore.getState().addPlantFromType(plantType as never, { x: 3, y: 1 });
+    const idB = useZoneEditorStore.getState().selectedId!;
+
+    const aBefore = { ...useZoneEditorStore.getState().plants[idA] };
+    const bPos = useZoneEditorStore.getState().plants[idB];
+
+    useZoneEditorStore.getState().previewPlantPosition(idA, bPos.positionX, bPos.positionY);
+    expect(useZoneEditorStore.getState().plants[idA].positionX).toBe(aBefore.positionX);
+    expect(useZoneEditorStore.getState().plants[idA].positionY).toBe(aBefore.positionY);
+
+    useZoneEditorStore.getState().commitPlantPosition(idA, bPos.positionX, bPos.positionY);
+    expect(useZoneEditorStore.getState().plants[idA].positionX).toBe(aBefore.positionX);
+    expect(useZoneEditorStore.getState().plants[idA].positionY).toBe(aBefore.positionY);
+    expect(useZoneEditorStore.getState().lastBlockReason).toBe('full');
+  });
+
+  it('після видалення 1 рослини із заповненої грядки знову дозволяє посадити 1 рослину', () => {
+    useZoneEditorStore.getState().hydrate(emptyBed10x20 as never);
+    for (let i = 0; i < 50; i += 1) {
+      useZoneEditorStore.getState().addPlantFromType(plantType as never, { x: 5, y: 10 });
+    }
+    const lastId = useZoneEditorStore.getState().selectedId!;
+    const freed = { ...useZoneEditorStore.getState().plants[lastId] };
+    useZoneEditorStore.getState().deleteSelected();
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(49);
+
+    expect(useZoneEditorStore.getState().addPlantFromType(plantType as never, { x: 1, y: 1 })).toBe(
+      true,
+    );
+    const added = useZoneEditorStore.getState().getSelectedPlant()!;
+    expect(added.positionX).toBeCloseTo(freed.positionX, 5);
+    expect(added.positionY).toBeCloseTo(freed.positionY, 5);
+    expect(useZoneEditorStore.getState().lastBlockReason).toBeNull();
+  });
+});
+
 

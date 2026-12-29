@@ -17,6 +17,8 @@ export const zoneEditorUk = {
   'zoneEditor.plantBtn': 'Рослина',
   'zoneEditor.maxPlantsTitle': 'Ліміт рослин у зоні',
   'zoneEditor.maxPlantsMsg': 'В одній зоні може бути до {{max}} рослин, щоб редактор працював плавно.',
+  'zoneEditor.bedFullTitle': 'Грядка заповнена',
+  'zoneEditor.bedFullMsg': 'Усі вільні місця на грядці вже зайняті. Не можна ставити рослину поверх іншої — звільніть місце або збільште розмір зони.',
   'zoneEditor.plantsWarningBar': 'У зоні: {{count}} / {{max}} рослин',
 
   'zoneEditor.toolbar.closeA11y': 'Закрити редактор',
@@ -74,6 +76,9 @@ export const zoneEditorUk = {
   'zoneEditor.detail.coordYA11y': 'Координата Y (метри)',
   'zoneEditor.detail.unitM': 'м',
   'zoneEditor.detail.openCardBtn': 'Відкрити картку',
+  'zoneEditor.detail.renameA11y': 'Перейменувати рослину',
+  'zoneEditor.detail.namePlaceholder': 'Назва рослини',
+  'zoneEditor.detail.saveNameA11y': 'Зберегти назву',
   'zoneEditor.detail.deleteTitle': 'Видалити рослину?',
   'zoneEditor.detail.deleteMsg': '«{{name}}» буде прибрано зі схеми.',
 
@@ -99,6 +104,8 @@ export const zoneEditorEn: Record<keyof typeof zoneEditorUk, string> = {
   'zoneEditor.plantBtn': 'Plant',
   'zoneEditor.maxPlantsTitle': 'Zone limit reached',
   'zoneEditor.maxPlantsMsg': 'Up to {{max}} plants per zone to keep the editor smooth.',
+  'zoneEditor.bedFullTitle': 'Bed is full',
+  'zoneEditor.bedFullMsg': 'All free spots in this bed are occupied. You cannot place a plant on top of another — free up a spot or enlarge the zone.',
   'zoneEditor.plantsWarningBar': 'In zone: {{count}} / {{max}} plants',
 
   'zoneEditor.toolbar.closeA11y': 'Close editor',
@@ -156,6 +163,9 @@ export const zoneEditorEn: Record<keyof typeof zoneEditorUk, string> = {
   'zoneEditor.detail.coordYA11y': 'Y coordinate (meters)',
   'zoneEditor.detail.unitM': 'm',
   'zoneEditor.detail.openCardBtn': 'Open card',
+  'zoneEditor.detail.renameA11y': 'Rename plant',
+  'zoneEditor.detail.namePlaceholder': 'Plant name',
+  'zoneEditor.detail.saveNameA11y': 'Save name',
   'zoneEditor.detail.deleteTitle': 'Delete plant?',
   'zoneEditor.detail.deleteMsg': '"{{name}}" will be removed from the layout.',
 
