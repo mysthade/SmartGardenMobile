@@ -17,6 +17,7 @@ import {
 } from 'lucide-react-native';
 
 import { useI18n } from '@/src/i18n';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
 import { api } from '@/src/lib/api';
@@ -97,7 +98,6 @@ export default function WeatherScreen() {
   const {
     weather,
     isLoading,
-    isRefetching,
     isError,
     error,
     isOnline,
@@ -108,6 +108,8 @@ export default function WeatherScreen() {
     settings,
     refetch,
   } = useWeather(customTargetLocation);
+
+  const { refreshing, onRefresh } = useManualRefresh(() => refetch());
 
   const handleLocationSelected = async (loc: ResolvedLocation) => {
     if (targetBindingGardenId) {
@@ -138,11 +140,13 @@ export default function WeatherScreen() {
         },
       ]}
       showsVerticalScrollIndicator={false}
+      contentInsetAdjustmentBehavior="never"
       refreshControl={
         <RefreshControl
-          refreshing={isRefetching}
-          onRefresh={() => void refetch()}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           tintColor={theme.ac}
+          colors={[theme.ac]}
         />
       }
     >

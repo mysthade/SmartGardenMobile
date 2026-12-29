@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { useI18n } from '@/src/i18n';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
@@ -32,6 +33,7 @@ export default function JournalScreen() {
   });
 
   const entries = useMemo(() => journalQuery.data?.data ?? [], [journalQuery.data?.data]);
+  const { refreshing, onRefresh } = useManualRefresh(() => journalQuery.refetch());
 
   const keyExtractor = useCallback((item: JournalListItemDto) => item.id, []);
 
@@ -101,13 +103,15 @@ export default function JournalScreen() {
           { paddingHorizontal: horizontalPadding, paddingBottom: Math.max(40, insets.bottom + 24) },
         ]}
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
         removeClippedSubviews={true}
         initialNumToRender={8}
         refreshControl={
           <RefreshControl
-            refreshing={journalQuery.isRefetching}
-            onRefresh={() => void journalQuery.refetch()}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
             tintColor={theme.ac}
+            colors={[theme.ac]}
           />
         }
         ListEmptyComponent={

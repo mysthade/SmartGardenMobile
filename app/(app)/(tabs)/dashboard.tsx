@@ -1,4 +1,5 @@
 import { useDashboardSummary } from '@/src/hooks/use-dashboard-summary';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -103,9 +104,12 @@ export default function DashboardScreen() {
     weather,
     settings,
     isOnline,
-    isRefetching: weatherRefetching,
     refetch: refetchWeather,
   } = useWeather();
+
+  const { refreshing, onRefresh } = useManualRefresh(() =>
+    Promise.all([summary.refetch(), gardens.refetch(), refetchWeather()]),
+  );
 
   const weatherCodeInfo = weather
     ? getWeatherCodeInfo(weather.current.weatherCode, weather.current.isDay)
@@ -148,14 +152,11 @@ export default function DashboardScreen() {
           },
         ]}
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
         refreshControl={
           <RefreshControl
-            refreshing={summary.isRefetching || gardens.isRefetching || weatherRefetching}
-            onRefresh={() => {
-              void summary.refetch();
-              void gardens.refetch();
-              void refetchWeather();
-            }}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
             colors={[theme.ac]}
             tintColor={theme.ac}
           />

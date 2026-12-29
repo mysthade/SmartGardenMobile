@@ -1,15 +1,15 @@
 import { memo, useMemo } from 'react';
 import { Path } from 'react-native-svg';
-import { resolveVisibleGridStep } from '../lib/geometry';
+import { MAX_GRID_LINES_PER_AXIS, resolveVisibleGridStep } from '../lib/geometry';
 
 type GridLayerProps = {
   widthM: number;
   heightM: number;
   pxPerMeter: number;
   gridStepM: number;
-  /** Колір тонких суцільних ліній. */
+  /** Колір тонких допоміжних ліній (середини великих квадратів). */
   minorColor: string;
-  /** Колір пунктирних «акцентних» ліній через кожні N кроків. */
+  /** Колір пунктирних меж великих квадратів. */
   majorColor: string;
   /** Зсув зони на полотні (пікселі). За замовчуванням (0,0). */
   originX?: number;
@@ -17,9 +17,9 @@ type GridLayerProps = {
 };
 
 /**
- * Сітка зони. Малюється одним <Path> для ліній кожного кроку і другим <Path>
- * (пунктир) для акцентних ліній через кожні MAJOR_EVERY кроків — це дешевше,
- * ніж сотні окремих <Line>.
+ * Сітка зони. Малює пунктирні межі великих рівних квадратів (кожен крок
+ * `effectiveStepM` — один посадковий квадрат) і, якщо вистачає місця, тонкі
+ * допоміжні лінії посередині кожного квадрата.
  */
 function GridLayerInner({
   widthM,
@@ -35,7 +35,7 @@ function GridLayerInner({
     const effectiveStepM = resolveVisibleGridStep(
       gridStepM,
       pxPerMeter,
-      10,
+      14,
       Math.max(widthM, heightM),
     );
     const stepPx = effectiveStepM * pxPerMeter;
@@ -47,29 +47,42 @@ function GridLayerInner({
     const ox = +originX.toFixed(2);
     const oy = +originY.toFixed(2);
 
-    const vLines = Math.round(widthM / effectiveStepM);
-    const hLines = Math.round(heightM / effectiveStepM);
+    const vCells = Math.ceil(widthM / effectiveStepM - 1e-6);
+    const hCells = Math.ceil(heightM / effectiveStepM - 1e-6);
 
     const minor: string[] = [];
     const major: string[] = [];
-    for (let i = 1; i < vLines; i++) {
+    const showMinor =
+      stepPx / 2 >= 14 &&
+      vCells * 2 <= MAX_GRID_LINES_PER_AXIS &&
+      hCells * 2 <= MAX_GRID_LINES_PER_AXIS;
+
+    for (let i = 1; i < vCells; i += 1) {
       const x = +(ox + i * stepPx).toFixed(2);
-      const d = `M${x} ${oy}L${x} ${(oy + h).toFixed(2)}`;
-      if (i % MAJOR_EVERY === 0) {
-        major.push(d);
-      } else {
-        minor.push(d);
-      }
+      major.push(`M${x} ${oy}L${x} ${(oy + h).toFixed(2)}`);
     }
-    for (let j = 1; j < hLines; j++) {
+    for (let j = 1; j < hCells; j += 1) {
       const y = +(oy + j * stepPx).toFixed(2);
-      const d = `M${ox} ${y}L${(ox + w).toFixed(2)} ${y}`;
-      if (j % MAJOR_EVERY === 0) {
-        major.push(d);
-      } else {
-        minor.push(d);
+      major.push(`M${ox} ${y}L${(ox + w).toFixed(2)} ${y}`);
+    }
+
+    if (showMinor) {
+      for (let i = 0; i < vCells; i += 1) {
+        const xm = (i + 0.5) * effectiveStepM;
+        if (xm < widthM - 1e-6) {
+          const x = +(ox + xm * pxPerMeter).toFixed(2);
+          minor.push(`M${x} ${oy}L${x} ${(oy + h).toFixed(2)}`);
+        }
+      }
+      for (let j = 0; j < hCells; j += 1) {
+        const ym = (j + 0.5) * effectiveStepM;
+        if (ym < heightM - 1e-6) {
+          const y = +(oy + ym * pxPerMeter).toFixed(2);
+          minor.push(`M${ox} ${y}L${(ox + w).toFixed(2)} ${y}`);
+        }
       }
     }
+
     return { minorPath: minor.join(''), majorPath: major.join('') };
   }, [widthM, heightM, pxPerMeter, gridStepM, originX, originY]);
 
@@ -94,8 +107,5 @@ function GridLayerInner({
     </>
   );
 }
-
-/** Кожна 4-та лінія сітки — «акцентна» (пунктирна зелена). */
-const MAJOR_EVERY = 4;
 
 export const GridLayer = memo(GridLayerInner);

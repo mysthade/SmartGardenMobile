@@ -19,6 +19,7 @@ import { createJournalEntrySchema } from '@smart-garden/validation';
 import type { JournalEntryDto, JournalEntryType } from '@smart-garden/types';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -57,13 +58,14 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
   const {
     data: journalList,
     isLoading,
-    isRefetching,
     refetch,
   } = useQuery({
     queryKey: ['journal', plantId],
     queryFn: () => api.listJournal(plantId),
     staleTime: 30_000,
   });
+
+  const { refreshing, onRefresh } = useManualRefresh(() => refetch());
 
   // Create Mutation
   const createMutation = useMutation({
@@ -181,8 +183,14 @@ function JournalTabInner({ plantId, theme }: JournalTabProps) {
       {/* List */}
       <ScrollView
         contentContainerStyle={styles.listContent}
+        contentInsetAdjustmentBehavior="never"
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} colors={[theme.ac]} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.ac]}
+            tintColor={theme.ac}
+          />
         }
       >
         {isLoading ? (

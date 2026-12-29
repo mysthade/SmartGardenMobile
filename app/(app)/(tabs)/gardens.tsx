@@ -25,6 +25,7 @@ import type { GardenDto, PaginatedResponse, PlantDto, ZoneDto } from '@smart-gar
 import { formatApiError } from '@/src/lib/api-errors';
 import { translate, useI18n } from '@/src/i18n';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useTheme } from '@/src/theme/theme-context';
 import {
   STATUS_MAP,
@@ -171,6 +172,14 @@ export default function GardensScreen() {
   // Group plants by zoneId
   const plantsByZone = useMemo(() => groupPlantsByZone(allPlants), [allPlants]);
   const detailPlants = detailZone ? (plantsByZone[detailZone.id] ?? []) : [];
+
+  const { refreshing, onRefresh } = useManualRefresh(() =>
+    Promise.all([
+      gardensQuery.refetch(),
+      activeGardenId ? zonesQuery.refetch() : Promise.resolve(),
+      plantsQuery.refetch(),
+    ]),
+  );
 
   // Mutations
   const createGardenMutation = useMutation({
@@ -659,19 +668,17 @@ export default function GardensScreen() {
           },
         ]}
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
         removeClippedSubviews={true}
         initialNumToRender={5}
         maxToRenderPerBatch={5}
         windowSize={5}
         refreshControl={
           <RefreshControl
-            refreshing={gardensQuery.isRefetching || zonesQuery.isRefetching}
-            onRefresh={() => {
-              void gardensQuery.refetch();
-              if (activeGardenId) void zonesQuery.refetch();
-              void plantsQuery.refetch();
-            }}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
             tintColor={theme.ac}
+            colors={[theme.ac]}
           />
         }
         ListEmptyComponent={

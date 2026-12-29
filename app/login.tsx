@@ -176,10 +176,9 @@ export default function LoginScreen() {
 
       {recoveryOpen ? (
         <PasswordRecoveryModal
-          mode="forgot"
           initialEmail={email.trim()}
           onClose={() => setRecoveryOpen(false)}
-          onSuccess={(_completedMode, completedEmail) => {
+          onSuccess={(completedEmail) => {
             if (completedEmail) {
               setEmail(completedEmail);
             }

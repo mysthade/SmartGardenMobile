@@ -19,6 +19,7 @@ import type { AttachmentDto } from '@smart-garden/types';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey, ApiClientError, resolveAssetUrl } from '@/src/lib/api';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { normalizeImageMimeType, readUriAsBlob, uploadBlobWithTimeout } from '../../lib/photo-upload';
@@ -40,13 +41,14 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
     isLoading,
     isError,
     error,
-    isRefetching,
     refetch,
   } = useQuery<AttachmentDto[]>({
     queryKey: ['plant-attachments', plantId],
     queryFn: () => api.listPlantAttachments(plantId),
     staleTime: 30_000,
   });
+
+  const { refreshing, onRefresh } = useManualRefresh(() => refetch());
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [source, setSource] = useState<'camera' | 'gallery' | null>(null);
@@ -230,8 +232,14 @@ function PhotosTabInner({ plantId, theme }: PhotosTabProps) {
       {!isLoading && attachments.length > 0 ? (
         <ScrollView
           contentContainerStyle={styles.listContent}
+          contentInsetAdjustmentBehavior="never"
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} colors={[theme.ac]} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[theme.ac]}
+              tintColor={theme.ac}
+            />
           }
         >
           <View style={styles.grid}>

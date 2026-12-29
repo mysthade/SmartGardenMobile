@@ -19,6 +19,7 @@ import { createHarvestSchema } from '@smart-garden/validation';
 import type { HarvestDto, HarvestQuality, HarvestUnit } from '@smart-garden/types';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -72,13 +73,14 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
   const {
     data: harvestsList,
     isLoading,
-    isRefetching,
     refetch,
   } = useQuery({
     queryKey: ['harvests', plantId],
     queryFn: () => api.listHarvests(plantId),
     staleTime: 30_000,
   });
+
+  const { refreshing, onRefresh } = useManualRefresh(() => refetch());
 
   // Create Mutation
   const createMutation = useMutation({
@@ -225,8 +227,14 @@ function HarvestsTabInner({ plantId, theme }: HarvestsTabProps) {
       {/* List */}
       <ScrollView
         contentContainerStyle={styles.listContent}
+        contentInsetAdjustmentBehavior="never"
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} colors={[theme.ac]} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.ac]}
+            tintColor={theme.ac}
+          />
         }
       >
         {isLoading ? (

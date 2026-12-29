@@ -97,10 +97,10 @@ describe('App Key Scenarios Smoke Tests', () => {
       expect(useZoneEditorStore.getState().plants['plant-1']).toBeDefined();
       expect(useZoneEditorStore.getState().plants['plant-1'].positionX).toBeCloseTo(1.0);
 
-      // Move plant position (snaps to rows at 0.5m spacing: 1.2 -> 1.25)
+      // Move plant position (snaps to center of 1m big square on 4×2m bed: (2.0, 1.2) -> (2.5, 1.5))
       useZoneEditorStore.getState().commitPlantPosition('plant-1', 2.0, 1.2);
-      expect(useZoneEditorStore.getState().plants['plant-1'].positionX).toBeCloseTo(2.0);
-      expect(useZoneEditorStore.getState().plants['plant-1'].positionY).toBeCloseTo(1.25);
+      expect(useZoneEditorStore.getState().plants['plant-1'].positionX).toBeCloseTo(2.5);
+      expect(useZoneEditorStore.getState().plants['plant-1'].positionY).toBeCloseTo(1.5);
       expect(useZoneEditorStore.getState().saveStatus).toBe('dirty');
     });
   });

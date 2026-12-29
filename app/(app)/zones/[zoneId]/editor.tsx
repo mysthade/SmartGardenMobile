@@ -87,7 +87,8 @@ export default function ZoneEditorScreen() {
         didFocusRef.current = true;
         return;
       }
-      if (zoneId && useZoneEditorStore.getState().saveStatus !== 'dirty') {
+      const st = useZoneEditorStore.getState().saveStatus;
+      if (zoneId && st !== 'dirty' && st !== 'saving' && st !== 'error') {
         void refetchLayout();
       }
     }, [zoneId, refetchLayout]),
@@ -101,7 +102,7 @@ export default function ZoneEditorScreen() {
     // Не перезаписуємо незбережені локальні зміни фоновим рефетчем
     if (
       cur.zoneId === layoutQuery.data.zone.id &&
-      (cur.saveStatus === 'dirty' || cur.saveStatus === 'saving')
+      (cur.saveStatus === 'dirty' || cur.saveStatus === 'saving' || cur.saveStatus === 'error')
     ) {
       return;
     }
@@ -137,14 +138,25 @@ export default function ZoneEditorScreen() {
   );
 
   const goBack = useCallback(() => {
+    if (saveStatus === 'saving') {
+      void saveNow().then((ok) => {
+        if (ok) {
+          router.back();
+        }
+      });
+      return;
+    }
     if (saveStatus === 'dirty' || saveStatus === 'error') {
       Alert.alert(t('zoneEditor.unsavedTitle'), t('zoneEditor.unsavedMsg'), [
         { text: t('zoneEditor.stay'), style: 'cancel' },
         {
           text: t('zoneEditor.saveAndLeave'),
           onPress: () => {
-            saveNow();
-            router.back();
+            void saveNow().then((ok) => {
+              if (ok) {
+                router.back();
+              }
+            });
           },
         },
         {
@@ -223,7 +235,7 @@ export default function ZoneEditorScreen() {
         onToggleSnap={toggleSnap}
         onDuplicate={duplicateSelected}
         onDelete={deleteSelected}
-        onSave={saveNow}
+        onSave={() => void saveNow()}
         theme={theme}
       />
 
@@ -232,7 +244,7 @@ export default function ZoneEditorScreen() {
           <Text style={styles.errorText} numberOfLines={2}>
             {lastError || t('zoneEditor.saveErr')}
           </Text>
-          <Pressable onPress={saveNow} style={styles.retrySaveBtn} hitSlop={8}>
+          <Pressable onPress={() => void saveNow()} style={styles.retrySaveBtn} hitSlop={8}>
             <Text style={styles.retrySaveText}>{t('zoneEditor.retry')}</Text>
           </Pressable>
         </View>

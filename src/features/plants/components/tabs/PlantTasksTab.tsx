@@ -30,6 +30,7 @@ import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { api, newIdempotencyKey } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { formatDateUkrainian } from '../../lib/plant-helpers';
@@ -56,13 +57,14 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
     isLoading,
     isError,
     error,
-    isRefetching,
     refetch,
   } = useQuery({
     queryKey: ['tasks', 'plant', plantId],
     queryFn: () => api.listTasks({ plantId, limit: 50 }),
     staleTime: 30_000,
   });
+
+  const { refreshing, onRefresh } = useManualRefresh(() => refetch());
 
   const invalidateTasks = () => {
     void Promise.all([
@@ -184,8 +186,14 @@ function PlantTasksTabInner({ plantId, theme }: PlantTasksTabProps) {
 
       <ScrollView
         contentContainerStyle={styles.listContent}
+        contentInsetAdjustmentBehavior="never"
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} colors={[theme.ac]} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.ac]}
+            tintColor={theme.ac}
+          />
         }
       >
         {isLoading ? (

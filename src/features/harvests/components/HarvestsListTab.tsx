@@ -177,8 +177,14 @@ function HarvestsListTabInner({
         keyExtractor={(elem, idx) => (elem.type === 'HEADER' ? `hdr_${elem.title}` : `item_${elem.item.id}_${idx}`)}
         contentContainerStyle={[styles.listContent, { paddingHorizontal: horizontalPadding }]}
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.ac} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.ac}
+            colors={[theme.ac]}
+          />
         }
         ListEmptyComponent={
           loading ? (

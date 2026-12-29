@@ -23,6 +23,7 @@ import {
   computeTaskCompletionRate,
 } from '@/src/features/analytics/lib/analytics-metrics';
 import { useI18n } from '@/src/i18n';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
@@ -58,6 +59,10 @@ export default function AnalyticsScreen() {
   const data = summaryQuery.data;
   const analyticsWaiting = isQueryWaiting(summaryQuery);
   const currentYear = new Date().getFullYear();
+
+  const { refreshing, onRefresh } = useManualRefresh(() =>
+    Promise.all([summaryQuery.refetch(), gardensQuery.refetch()]),
+  );
 
   const harvestMetrics = useMemo(() => {
     void language;
@@ -98,14 +103,13 @@ export default function AnalyticsScreen() {
         },
       ]}
       showsVerticalScrollIndicator={false}
+      contentInsetAdjustmentBehavior="never"
       refreshControl={
         <RefreshControl
-          refreshing={summaryQuery.isRefetching}
-          onRefresh={() => {
-            void summaryQuery.refetch();
-            void gardensQuery.refetch();
-          }}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           colors={[theme.ac]}
+          tintColor={theme.ac}
         />
       }
     >

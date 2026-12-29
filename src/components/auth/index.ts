@@ -18,7 +18,7 @@ export type { AuthFieldProps, AuthScreenShellProps } from './auth-fields';
 export { AuthScreenLayout } from './AuthScreenLayout';
 export type { AuthScreenLayoutProps } from './AuthScreenLayout';
 export { PasswordRecoveryModal } from './PasswordRecoveryModal';
-export type { PasswordRecoveryMode, PasswordRecoveryModalProps } from './PasswordRecoveryModal';
+export type { PasswordRecoveryModalProps } from './PasswordRecoveryModal';
 export { AuthFormTopBar, AuthSwitchRow } from './auth-rows';
 export {
   BackButton,

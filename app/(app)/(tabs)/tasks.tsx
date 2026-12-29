@@ -22,6 +22,7 @@ import {
   isTaskOverdue,
   sortTasks,
 } from '@/src/features/tasks/lib/task-helpers';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useI18n } from '@/src/i18n';
 import { api } from '@/src/lib/api';
@@ -75,6 +76,8 @@ export default function TasksScreen() {
     queryFn: () => api.listGardens({ limit: 50 }),
     staleTime: 60_000,
   });
+
+  const { refreshing, onRefresh } = useManualRefresh(() => tasksQuery.refetch());
 
   const completeMutation = useMutation({
     mutationFn: ({ taskId, nextDone }: { taskId: string; nextDone: boolean }) =>
@@ -486,11 +489,12 @@ export default function TasksScreen() {
             },
           ]}
           showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
           initialNumToRender={10}
           refreshControl={
             <RefreshControl
-              refreshing={tasksQuery.isRefetching}
-              onRefresh={() => void tasksQuery.refetch()}
+              refreshing={refreshing}
+              onRefresh={onRefresh}
               colors={[theme.ac]}
               tintColor={theme.ac}
             />

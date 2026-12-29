@@ -272,7 +272,7 @@ export class AuthService {
       throw new AppHttpException(
         HttpStatus.SERVICE_UNAVAILABLE,
         'INTERNAL_ERROR',
-        'Не вдалося надіслати лист із кодом. Спробуйте пізніше',
+        'Не вдалося надіслати лист підтвердження. Спробуйте пізніше',
       );
     }
 

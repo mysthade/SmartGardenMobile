@@ -310,7 +310,7 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const fillColor = theme.name === 'dark' ? '#2a3a2c' : '#c7a17a';
   const fillEnd = theme.name === 'dark' ? '#1d2a1f' : '#a97e52';
   const minorGrid = theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-  const majorGrid = theme.name === 'dark' ? 'rgba(63,174,109,0.35)' : 'rgba(47,143,87,0.35)';
+  const majorGrid = theme.name === 'dark' ? 'rgba(63,174,109,0.48)' : 'rgba(47,143,87,0.45)';
   const canvasBg = theme.pn ?? (theme.name === 'dark' ? '#121a15' : '#ffffff');
 
   const selectedGuides = useMemo(() => {
@@ -405,7 +405,8 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
                   pxPerMeter={pxPerMeter}
                   strokeColor={selected ? theme.ac : '#e67e22'}
                   fillColor="#ffffff"
-                  inkColor="#1c2418"
+                  inkColor={theme.name === 'dark' ? '#f0f7f2' : '#1c2418'}
+                  isDark={theme.name === 'dark'}
                   showLabel={plants.length > 40 && safeScale < 1.5 ? selected : true}
                   labelAbove={labelAbove}
                   minDx={minX - clampedX}

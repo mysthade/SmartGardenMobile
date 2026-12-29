@@ -231,19 +231,19 @@ describe('commitPlantPosition — крайні верхні та нижні ря
 
     useZoneEditorStore.getState().hydrate(bed5x5 as never);
 
-    // Верхні 2 рядки сітки (0..0.5м) не повинні відкидатись на 0.625м
+    // Верхні квадрати (0..1.0м) стають у центр 0.5м і не відкидаються всередину
     useZoneEditorStore.getState().commitPlantPosition('p-edge', 1, 0.25);
-    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(0.25, 5);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(0.5, 5);
 
     useZoneEditorStore.getState().commitPlantPosition('p-edge', 1, 0.05);
-    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeLessThanOrEqual(0.25);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(0.5, 5);
 
-    // Нижні 2 рядки сітки (4.5..5.0м) не повинні відкидатись на 4.375м
+    // Нижні квадрати (4.0..5.0м) стають у центр 4.5м
     useZoneEditorStore.getState().commitPlantPosition('p-edge', 1, 4.75);
-    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(4.75, 5);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(4.5, 5);
 
     useZoneEditorStore.getState().commitPlantPosition('p-edge', 1, 4.95);
-    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeGreaterThanOrEqual(4.75);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(4.5, 5);
   });
 
   it('підтримує точний зсув { snap: false } з кроком 0.05м навіть при увімкненому snapToGrid', () => {
@@ -251,15 +251,184 @@ describe('commitPlantPosition — крайні верхні та нижні ря
     store.commitPlantPosition('p-edge', 1.0, 2.5);
     expect(useZoneEditorStore.getState().snapToGrid).toBe(true);
 
-    // Зсув на +0.05 м має зберігтися рівно 1.05 м і 2.55 м, а не притягнутися назад до 1.0 / 2.5
+    // Зсув на +0.05 м має зберегтися рівно 1.05 м і 2.55 м, а не притягнутися назад до центру
     useZoneEditorStore.getState().commitPlantPosition('p-edge', 1.05, 2.55, { snap: false });
     expect(useZoneEditorStore.getState().plants['p-edge'].positionX).toBeCloseTo(1.05, 5);
     expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(2.55, 5);
 
-    // Кламп за межами грядки (5×5, радіус 0.2м) лишається активним
+    // Кламп за межами грядки (5×5, квадрат 1.0м, розмір рослини 0.74м → радіус 0.37м) лишається активним
     useZoneEditorStore.getState().commitPlantPosition('p-edge', 99, -5, { snap: false });
-    expect(useZoneEditorStore.getState().plants['p-edge'].positionX).toBeCloseTo(4.8, 5);
-    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(0.2, 5);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionX).toBeCloseTo(4.63, 5);
+    expect(useZoneEditorStore.getState().plants['p-edge'].positionY).toBeCloseTo(0.37, 5);
+  });
+});
+
+describe('10×10 грядка — розміщення 1 рослина = 1 великий квадрат (5×5 по 2 м)', () => {
+  const bed10x10 = {
+    zone: {
+      id: 'z-10',
+      gardenId: 'g1',
+      name: 'Велика грядка',
+      type: 'BED' as const,
+      width: '10',
+      height: '10',
+      settings: bedSettings,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    garden: { id: 'g1', name: 'Сад' },
+    plants: [
+      {
+        id: 'p-existing',
+        zoneId: 'z-10',
+        plantTypeId: 't1',
+        name: 'Бузок',
+        variety: null,
+        description: null,
+        quantity: 1,
+        positionX: '3.0',
+        positionY: '1.0',
+        size: '0.4',
+        rotation: '0',
+        plantedAt: null,
+        status: 'PLANNED' as const,
+        version: 1,
+        createdAt: '',
+        updatedAt: '',
+        plantType: { id: 't1', name: 'Бузок', scientificName: '', category: 'SHRUB' as const, iconKey: null },
+        openProblemsCount: 0,
+      },
+    ],
+  };
+
+  it('hydrate виставляє gridStepM=2 та масштабує рослину до 1.48 м', () => {
+    useZoneEditorStore.getState().hydrate(bed10x10 as never);
+    const state = useZoneEditorStore.getState();
+    expect(state.gridStepM).toBe(2);
+    expect(state.plants['p-existing'].size).toBeCloseTo(1.48, 5);
+  });
+
+  it('нові рослини стають по центру вільних великих квадратів без накладання', () => {
+    useZoneEditorStore.getState().hydrate(bed10x10 as never);
+    const type = {
+      id: 't1',
+      name: 'Томат',
+      scientificName: null,
+      description: null,
+      category: 'VEGETABLE' as const,
+      iconKey: null,
+      isCustom: false,
+      ownerId: null,
+    };
+    useZoneEditorStore.getState().addPlantFromType(type as never, { x: 0.2, y: 0.2 });
+    useZoneEditorStore.getState().addPlantFromType(type as never, { x: 0.2, y: 0.2 });
+    const added = Object.values(useZoneEditorStore.getState().plants).filter((p) => p.isNew);
+    expect(added).toHaveLength(2);
+    expect(added[0]).toMatchObject({ positionX: 1, positionY: 1, size: 1.48 });
+    // (3, 1) уже зайнятий рослиною Бузок → наступний вільний великий квадрат (5, 1)
+    expect(added[1]).toMatchObject({ positionX: 5, positionY: 1, size: 1.48 });
+  });
+});
+
+describe('mergeSavedLayout — захист від багів автозбереження', () => {
+  it('оновлює версію вже існуючої рослини та прибирає видалену, не затираючи новіші локальні правки', () => {
+    const baseLayout = {
+      zone: {
+        id: 'z-merge',
+        gardenId: 'g1',
+        name: 'Тест',
+        type: 'BED' as const,
+        width: '10',
+        height: '10',
+        settings: bedSettings,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      garden: { id: 'g1', name: 'Сад' },
+      plants: [
+        {
+          id: 'srv-1',
+          zoneId: 'z-merge',
+          plantTypeId: 't1',
+          name: 'Томат',
+          variety: null,
+          description: null,
+          quantity: 1,
+          positionX: '1.0',
+          positionY: '1.0',
+          size: '1.48',
+          rotation: '0',
+          plantedAt: null,
+          status: 'PLANNED' as const,
+          version: 1,
+          createdAt: '',
+          updatedAt: '',
+          plantType: { id: 't1', name: 'Томат', scientificName: '', category: 'VEGETABLE' as const, iconKey: null },
+          openProblemsCount: 0,
+        },
+        {
+          id: 'srv-del',
+          zoneId: 'z-merge',
+          plantTypeId: 't1',
+          name: 'Видалена',
+          variety: null,
+          description: null,
+          quantity: 1,
+          positionX: '3.0',
+          positionY: '1.0',
+          size: '1.48',
+          rotation: '0',
+          plantedAt: null,
+          status: 'PLANNED' as const,
+          version: 1,
+          createdAt: '',
+          updatedAt: '',
+          plantType: { id: 't1', name: 'Видалена', scientificName: '', category: 'VEGETABLE' as const, iconKey: null },
+          openProblemsCount: 0,
+        },
+      ],
+    };
+
+    useZoneEditorStore.getState().hydrate(baseLayout as never);
+    // Користувач посунув srv-1 вже ПІСЛЯ старту попереднього save, і видалив srv-del
+    useZoneEditorStore.getState().commitPlantPosition('srv-1', 4.5, 4.5);
+    useZoneEditorStore.getState().select('srv-del');
+    useZoneEditorStore.getState().deleteSelected();
+
+    // Користувач додав нову рослину локально після старту попереднього save
+    useZoneEditorStore.getState().addPlantFromType(
+      {
+        id: 't1',
+        name: 'Огірок',
+        scientificName: null,
+        description: null,
+        category: 'VEGETABLE' as const,
+        iconKey: null,
+        isCustom: false,
+        ownerId: null,
+      } as never,
+      { x: 2.5, y: 2.5 },
+    );
+
+    // Сервер повернув оновлений layout: srv-1 має version: 2, srv-del вже видалена на сервері
+    const savedLayout = {
+      ...baseLayout,
+      zone: { ...baseLayout.zone, updatedAt: '2026-01-01T00:01:00.000Z' },
+      plants: [{ ...baseLayout.plants[0], version: 2 }],
+    };
+
+    useZoneEditorStore.getState().mergeSavedLayout({}, savedLayout as never);
+
+    const state = useZoneEditorStore.getState();
+    // srv-1 зберегла новішу локальну позицію 5×5 (центр квадрата [4..6, 4..6]), але отримала свіжу версію 2 із сервера
+    expect(state.plants['srv-1'].positionX).toBe(5);
+    expect(state.plants['srv-1'].positionY).toBe(5);
+    expect(state.plants['srv-1'].version).toBe(2);
+    // srv-del прибрана, щоб наступний save не слав повторний delete → 404
+    expect(state.plants['srv-del']).toBeUndefined();
+    // Нова рослина, додана під час save, не загубилась
+    const localNew = Object.values(state.plants).filter((p) => p.isNew);
+    expect(localNew).toHaveLength(1);
+    expect(localNew[0].name).toBe('Огірок');
+    expect(state.zone.updatedAt).toBe('2026-01-01T00:01:00.000Z');
   });
 });
 

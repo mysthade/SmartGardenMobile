@@ -19,18 +19,14 @@ import { SubmitButton } from './submit-button';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-export type PasswordRecoveryMode = 'forgot' | 'verify';
-
 export interface PasswordRecoveryModalProps {
-  mode: PasswordRecoveryMode;
   initialEmail?: string;
   initialStep?: 'email' | 'confirm';
   onClose: () => void;
-  onSuccess: (mode: PasswordRecoveryMode, email: string) => void;
+  onSuccess: (email: string) => void;
 }
 
 export function PasswordRecoveryModal({
-  mode,
   initialEmail = '',
   initialStep = 'email',
   onClose,
@@ -39,7 +35,6 @@ export function PasswordRecoveryModal({
   const { theme } = useTheme();
   const { t } = useI18n();
   const { insets, topPadding } = useModalSafePadding();
-  const isForgot = mode === 'forgot';
 
   const [step, setStep] = useState<'email' | 'confirm'>(initialStep);
   const [email, setEmail] = useState(initialEmail);
@@ -81,11 +76,7 @@ export function PasswordRecoveryModal({
 
     setBusy(true);
     try {
-      if (isForgot) {
-        await api.forgotPassword(target);
-      } else {
-        await api.resendVerification(target);
-      }
+      await api.forgotPassword(target);
       setEmail(target);
       setCodeError(undefined);
       setPasswordError(undefined);
@@ -110,28 +101,22 @@ export function PasswordRecoveryModal({
       return;
     }
 
-    if (isForgot) {
-      const parsedPwd = passwordSchema.safeParse(newPassword);
-      if (!parsedPwd.success) {
-        setPasswordError(
-          localizeValidationMessage(
-            parsedPwd.error.issues[0]?.message ?? t('auth.recovery.invalidPassword'),
-            'password',
-          ),
-        );
-        return;
-      }
+    const parsedPwd = passwordSchema.safeParse(newPassword);
+    if (!parsedPwd.success) {
+      setPasswordError(
+        localizeValidationMessage(
+          parsedPwd.error.issues[0]?.message ?? t('auth.recovery.invalidPassword'),
+          'password',
+        ),
+      );
+      return;
     }
 
     setBusy(true);
     try {
       const scopedEmail = email.trim().toLowerCase() || undefined;
-      if (isForgot) {
-        await api.resetPassword(cleanCode, newPassword, scopedEmail);
-      } else {
-        await api.verifyEmail(cleanCode, scopedEmail);
-      }
-      onSuccess(mode, email.trim().toLowerCase());
+      await api.resetPassword(cleanCode, newPassword, scopedEmail);
+      onSuccess(email.trim().toLowerCase());
     } catch (err) {
       setFormError(formatApiError(err, t('auth.recovery.invalidCode')));
     } finally {
@@ -139,15 +124,11 @@ export function PasswordRecoveryModal({
     }
   };
 
-  const headerTitle = isForgot ? t('auth.recovery.forgotTitle') : t('auth.recovery.verifyTitle');
+  const headerTitle = t('auth.recovery.forgotTitle');
   const headerSubtitle =
     step === 'email'
-      ? isForgot
-        ? t('auth.recovery.forgotSubtitle')
-        : t('auth.recovery.verifySubtitle')
-      : isForgot
-        ? t('auth.recovery.step2ForgotSubtitle')
-        : t('auth.recovery.step2VerifySubtitle');
+      ? t('auth.recovery.forgotSubtitle')
+      : t('auth.recovery.step2ForgotSubtitle');
 
   const isDark = theme.name === 'dark';
 
@@ -184,11 +165,7 @@ export function PasswordRecoveryModal({
               {/* Header */}
               <View style={styles.headerRow}>
                 <View style={[styles.badgeCircle, { backgroundColor: theme.ac3 }]}>
-                  {isForgot ? (
-                    <KeyRound size={22} color={theme.ac} />
-                  ) : (
-                    <MailCheck size={22} color={theme.ac} />
-                  )}
+                  <KeyRound size={22} color={theme.ac} />
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -246,7 +223,7 @@ export function PasswordRecoveryModal({
                     ]}
                     numberOfLines={1}
                   >
-                    {isForgot ? t('auth.recovery.stepConfirm') : t('auth.recovery.stepConfirmVerify')}
+                    {t('auth.recovery.stepConfirm')}
                   </Text>
                 </View>
               </View>
@@ -349,54 +326,49 @@ export function PasswordRecoveryModal({
                     autoCapitalize="characters"
                     autoCorrect={false}
                     maxLength={6}
-                    returnKeyType={isForgot ? 'next' : 'done'}
-                    onSubmitEditing={isForgot ? undefined : () => void confirmCode()}
+                    returnKeyType="next"
                     testID="recovery-code-input"
                   />
 
-                  {isForgot ? (
-                    <>
-                      <AuthField
-                        label={t('auth.recovery.newPassLabel')}
-                        value={newPassword}
-                        onChangeText={(val) => {
-                          setNewPassword(val);
-                          if (passwordError) setPasswordError(undefined);
-                          if (formError) setFormError(null);
-                        }}
-                        placeholder={t('auth.recovery.newPassPlaceholder')}
-                        leadingIcon={<Lock size={18} color={focusedField === 'password' ? theme.ac : theme.mu} />}
-                        error={passwordError}
-                        focused={focusedField === 'password'}
-                        onFocus={() => setFocusedField('password')}
-                        onBlur={() => setFocusedField((f) => (f === 'password' ? null : f))}
-                        secureTextEntry={!showPassword}
-                        autoCapitalize="none"
-                        autoComplete="new-password"
-                        textContentType="newPassword"
-                        returnKeyType="done"
-                        onSubmitEditing={() => void confirmCode()}
-                        trailing={
-                          <PasswordVisibilityToggle
-                            visible={showPassword}
-                            onToggle={() => setShowPassword((v) => !v)}
-                          />
-                        }
-                        testID="recovery-password-input"
+                  <AuthField
+                    label={t('auth.recovery.newPassLabel')}
+                    value={newPassword}
+                    onChangeText={(val) => {
+                      setNewPassword(val);
+                      if (passwordError) setPasswordError(undefined);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder={t('auth.recovery.newPassPlaceholder')}
+                    leadingIcon={<Lock size={18} color={focusedField === 'password' ? theme.ac : theme.mu} />}
+                    error={passwordError}
+                    focused={focusedField === 'password'}
+                    onFocus={() => setFocusedField('password')}
+                    onBlur={() => setFocusedField((f) => (f === 'password' ? null : f))}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoComplete="new-password"
+                    textContentType="newPassword"
+                    returnKeyType="done"
+                    onSubmitEditing={() => void confirmCode()}
+                    trailing={
+                      <PasswordVisibilityToggle
+                        visible={showPassword}
+                        onToggle={() => setShowPassword((v) => !v)}
                       />
-                      <PasswordStrengthMeter
-                        password={newPassword}
-                        hasError={Boolean(passwordError)}
-                        errorMessage={passwordError}
-                        testID="recovery-password-strength"
-                      />
-                    </>
-                  ) : null}
+                    }
+                    testID="recovery-password-input"
+                  />
+                  <PasswordStrengthMeter
+                    password={newPassword}
+                    hasError={Boolean(passwordError)}
+                    errorMessage={passwordError}
+                    testID="recovery-password-strength"
+                  />
 
                   {formError ? <AuthFormError message={formError} /> : null}
 
                   <SubmitButton
-                    title={isForgot ? t('auth.recovery.resetSubmit') : t('auth.recovery.verifySubmit')}
+                    title={t('auth.recovery.resetSubmit')}
                     onPress={() => void confirmCode()}
                     loading={busy}
                     testID="recovery-confirm-submit"

@@ -19,6 +19,7 @@ import { createProblemSchema } from '@smart-garden/validation';
 import type { PlantDto, ProblemDto, ProblemSeverity, ProblemStatus } from '@smart-garden/types';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -74,13 +75,14 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
   const {
     data: problemsList,
     isLoading,
-    isRefetching,
     refetch,
   } = useQuery({
     queryKey: ['problems', plantId],
     queryFn: () => api.listProblems(plantId),
     staleTime: 30_000,
   });
+
+  const { refreshing, onRefresh } = useManualRefresh(() => refetch());
 
   // Create Problem Mutation
   const createMutation = useMutation({
@@ -271,8 +273,14 @@ function ProblemsTabInner({ plant, theme }: ProblemsTabProps) {
       {/* List */}
       <ScrollView
         contentContainerStyle={styles.listContent}
+        contentInsetAdjustmentBehavior="never"
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} colors={[theme.ac]} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.ac]}
+            tintColor={theme.ac}
+          />
         }
       >
         {isLoading ? (

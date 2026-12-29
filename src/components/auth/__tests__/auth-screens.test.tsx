@@ -135,7 +135,6 @@ describe('Auth Screens - Рендер та валідація компонент
   it('PasswordRecoveryModal рендерить крок 1 (перевірка email)', () => {
     const markup = renderToStaticMarkup(
       React.createElement(PasswordRecoveryModal, {
-        mode: 'forgot',
         initialEmail: 'test@example.com',
         onClose: jest.fn(),
         onSuccess: jest.fn(),
@@ -149,10 +148,9 @@ describe('Auth Screens - Рендер та валідація компонент
     expect(markup).not.toContain('recovery-code-input');
   });
 
-  it('PasswordRecoveryModal рендерить крок 2 для forgot (код + новий пароль)', () => {
+  it('PasswordRecoveryModal рендерить крок 2 (код + новий пароль)', () => {
     const markup = renderToStaticMarkup(
       React.createElement(PasswordRecoveryModal, {
-        mode: 'forgot',
         initialEmail: 'test@example.com',
         initialStep: 'confirm',
         onClose: jest.fn(),
@@ -166,18 +164,9 @@ describe('Auth Screens - Рендер та валідація компонент
     expect(markup).toContain('Змінити пароль');
   });
 
-  it('PasswordRecoveryModal рендерить крок 2 для verify (без поля пароля)', () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(PasswordRecoveryModal, {
-        mode: 'verify',
-        initialEmail: 'test@example.com',
-        initialStep: 'confirm',
-        onClose: jest.fn(),
-        onSuccess: jest.fn(),
-      }),
-    );
-    expect(markup).toContain('Підтвердження email');
-    expect(markup).toContain('recovery-code-input');
-    expect(markup).not.toContain('recovery-password-input');
+  it('RegisterScreen не містить поля введення коду підтвердження', () => {
+    const markup = renderToStaticMarkup(React.createElement(RegisterScreen));
+    expect(markup).not.toContain('register-verify-code');
+    expect(markup).not.toContain('Введіть код');
   });
 });

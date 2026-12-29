@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryErrorCard } from '@/src/components/QueryErrorCard';
 import { FeedCardsSkeleton, isQueryWaiting } from '@/src/components/skeleton';
 import { useI18n } from '@/src/i18n';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { api } from '@/src/lib/api';
 import { useTheme } from '@/src/theme/theme-context';
@@ -32,6 +33,7 @@ export default function ProblemsScreen() {
   });
 
   const problems = useMemo(() => problemsQuery.data?.data ?? [], [problemsQuery.data?.data]);
+  const { refreshing, onRefresh } = useManualRefresh(() => problemsQuery.refetch());
 
   const keyExtractor = useCallback((item: ProblemListItemDto) => item.id, []);
 
@@ -106,13 +108,15 @@ export default function ProblemsScreen() {
           { paddingHorizontal: horizontalPadding, paddingBottom: Math.max(40, insets.bottom + 24) },
         ]}
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
         removeClippedSubviews={true}
         initialNumToRender={8}
         refreshControl={
           <RefreshControl
-            refreshing={problemsQuery.isRefetching}
-            onRefresh={() => void problemsQuery.refetch()}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
             tintColor={theme.ac}
+            colors={[theme.ac]}
           />
         }
         ListEmptyComponent={

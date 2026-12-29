@@ -1,19 +1,24 @@
 import {
   axisLengthForRows,
+  cellPlantDiameterM,
   clampCanvasOffset,
   clampMarkerInZone,
   computePxPerMeter,
+  isInsideAllowedArea,
   maxRowsForAxis,
   metersToPixels,
   parseCoordInput,
   pixelsToMeters,
+  placeInGridCell,
   placePoint,
+  resolveGridCellSizeM,
   resolveVisibleGridStep,
   roundCoordM,
   rowStripLengthM,
   screenToWorld,
   shouldSnapToRows,
   snapPointToRow,
+  snapToCellCenter,
   spacingFromRowCount,
   suggestedPlantSizeM,
   worldToScreen,
@@ -327,5 +332,117 @@ describe('roundCoordM / parseCoordInput', () => {
     expect(parseCoordInput('')).toBeNull();
     expect(parseCoordInput('abc')).toBeNull();
     expect(parseCoordInput('-0.5')).toBeNull();
+  });
+});
+
+describe('grid-cell plant sizing & placement', () => {
+  it('resolveGridCellSizeM підбирає рівний великий квадрат без обрізаних країв', () => {
+    expect(resolveGridCellSizeM(10, 10)).toBe(2);
+    expect(resolveGridCellSizeM(10, 6)).toBe(2);
+    expect(resolveGridCellSizeM(8, 8)).toBe(2);
+    expect(resolveGridCellSizeM(6, 4)).toBe(1);
+    expect(resolveGridCellSizeM(5, 5)).toBe(1);
+    expect(resolveGridCellSizeM(4, 2)).toBe(1);
+    expect(resolveGridCellSizeM(2, 1)).toBe(0.5);
+    expect(resolveGridCellSizeM(1, 1)).toBe(0.25);
+    expect(resolveGridCellSizeM(7, 5)).toBe(1);
+    expect(resolveGridCellSizeM(20, 20)).toBe(4);
+    expect(resolveGridCellSizeM(50, 50)).toBe(10);
+    expect(resolveGridCellSizeM(10, 0.5)).toBe(0.5);
+
+    const evenBeds = [
+      [10, 10],
+      [10, 6],
+      [8, 8],
+      [6, 4],
+      [5, 5],
+      [4, 2],
+      [2, 1],
+      [1, 1],
+      [7, 5],
+      [20, 20],
+      [50, 50],
+    ];
+    for (const [w, h] of evenBeds) {
+      const step = resolveGridCellSizeM(w, h);
+      expect(Math.abs(w / step - Math.round(w / step))).toBeLessThan(1e-6);
+      expect(Math.abs(h / step - Math.round(h / step))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('cellPlantDiameterM робить рослину пропорційною великому квадрату з відступом від ліній', () => {
+    const bed = defaultZoneSettings('BED');
+    const sizes = [
+      { w: 10, h: 10, expectedCell: 2, expectedSize: 1.48 },
+      { w: 4, h: 2, expectedCell: 1, expectedSize: 0.74 },
+      { w: 1, h: 1, expectedCell: 0.25, expectedSize: 0.18 },
+      { w: 20, h: 20, expectedCell: 4, expectedSize: 2.96 },
+    ];
+    for (const s of sizes) {
+      const cell = resolveGridCellSizeM(s.w, s.h);
+      expect(cell).toBe(s.expectedCell);
+      const size = cellPlantDiameterM({ widthM: s.w, heightM: s.h, settings: bed, cellSizeM: cell });
+      expect(size).toBeCloseTo(s.expectedSize, 5);
+      expect(size).toBeLessThan(cell);
+      expect(size / cell).toBeGreaterThanOrEqual(0.65);
+    }
+  });
+
+  it('cellPlantDiameterM враховує центральну доріжку у GREENHOUSE', () => {
+    const gh = defaultZoneSettings('GREENHOUSE');
+    const size = cellPlantDiameterM({ widthM: 3, heightM: 6, settings: gh });
+    const placed = placeInGridCell({
+      x: 0.2,
+      y: 0.2,
+      sizeM: size,
+      cellSizeM: resolveGridCellSizeM(3, 6),
+      widthM: 3,
+      heightM: 6,
+      zoneType: 'GREENHOUSE',
+      settings: gh,
+      snap: true,
+    });
+    expect(
+      isInsideAllowedArea({
+        x: placed.x,
+        y: placed.y,
+        widthM: 3,
+        heightM: 6,
+        sizeM: size,
+        zoneType: 'GREENHOUSE',
+        settings: gh,
+      }),
+    ).toBe(true);
+  });
+
+  it('snapToCellCenter та placeInGridCell ставлять рослину рівно в центр великого квадрата 10×10 (5×5 по 2 м)', () => {
+    expect(snapToCellCenter(0.12, 2, 10, 0.74)).toBe(1);
+    expect(snapToCellCenter(3.12, 2, 10, 0.74)).toBe(3);
+    expect(snapToCellCenter(9.99, 2, 10, 0.74)).toBe(9);
+
+    const bed = defaultZoneSettings('BED');
+    const pt = placeInGridCell({
+      x: 3.12,
+      y: 1.88,
+      sizeM: 1.48,
+      cellSizeM: 2,
+      widthM: 10,
+      heightM: 10,
+      zoneType: 'BED',
+      settings: bed,
+      snap: true,
+    });
+    expect(pt).toEqual({ x: 3, y: 1 });
+    expect(
+      isInsideAllowedArea({
+        x: pt.x,
+        y: pt.y,
+        widthM: 10,
+        heightM: 10,
+        sizeM: 1.48,
+        zoneType: 'BED',
+        settings: bed,
+      }),
+    ).toBe(true);
   });
 });

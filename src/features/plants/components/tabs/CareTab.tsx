@@ -19,6 +19,7 @@ import { createCareActivitySchema } from '@smart-garden/validation';
 import type { CareActivityDto, CareActivityType } from '@smart-garden/types';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import type { ThemeTokens } from '@/src/theme/tokens';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useModalSafePadding } from '@/src/hooks/use-responsive';
 import { localizeValidationMessage, translate, useI18n, type TranslationKey } from '@/src/i18n';
 import { api, newIdempotencyKey, ApiClientError } from '@/src/lib/api';
@@ -67,13 +68,14 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
   const {
     data: careList,
     isLoading,
-    isRefetching,
     refetch,
   } = useQuery({
     queryKey: ['care', plantId],
     queryFn: () => api.listCareActivities(plantId),
     staleTime: 30_000,
   });
+
+  const { refreshing, onRefresh } = useManualRefresh(() => refetch());
 
   // Create Care Activity Mutation
   const createMutation = useMutation({
@@ -230,8 +232,14 @@ function CareTabInner({ plantId, theme }: CareTabProps) {
 
       <ScrollView
         contentContainerStyle={styles.listContent}
+        contentInsetAdjustmentBehavior="never"
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} colors={[theme.ac]} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.ac]}
+            tintColor={theme.ac}
+          />
         }
       >
         {isLoading ? (

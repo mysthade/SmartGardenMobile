@@ -115,6 +115,7 @@ function EditorToolbarInner(props: Props) {
 
         <Pressable
           accessibilityLabel={t('zoneEditor.toolbar.saveA11y')}
+          disabled={props.saveStatus === 'saving'}
           onPress={props.onSave}
           style={[
             styles.saveBtn,

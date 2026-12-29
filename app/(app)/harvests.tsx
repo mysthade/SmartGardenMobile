@@ -15,6 +15,7 @@ import { isQueryWaiting } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
 import { formatApiError, isNetworkError, isTransientServerError } from '@/src/lib/api-errors';
 import { useI18n } from '@/src/i18n';
+import { useManualRefresh } from '@/src/hooks/use-manual-refresh';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { useTheme } from '@/src/theme/theme-context';
 import { QuickHarvestSheet } from '@/src/features/harvests/components/QuickHarvestSheet';
@@ -86,6 +87,10 @@ export default function HarvestsScreen() {
     queryFn: () => api.listAllZones({ limit: 50 }),
     staleTime: 60_000,
   });
+
+  const { refreshing: harvestsRefreshing, onRefresh: onRefreshHarvests } = useManualRefresh(() =>
+    Promise.all([harvestsQuery.refetch(), plantsQuery.refetch(), zonesQuery.refetch()]),
+  );
 
   const usagesQuery = useQuery({
     queryKey: ['harvest-stock-usages'],
@@ -452,12 +457,8 @@ export default function HarvestsScreen() {
               harvests={combinedHarvests}
               theme={theme}
               loading={isQueryWaiting(harvestsQuery)}
-              refreshing={harvestsQuery.isRefetching}
-              onRefresh={() => {
-                void harvestsQuery.refetch();
-                void plantsQuery.refetch();
-                void zonesQuery.refetch();
-              }}
+              refreshing={harvestsRefreshing}
+              onRefresh={onRefreshHarvests}
               onSelectHarvest={(h) => setDetailHarvest(h)}
               onDuplicateHarvest={handleDuplicateHarvest}
               onDeleteHarvest={(id) => deleteHarvestMutation.mutate(id)}

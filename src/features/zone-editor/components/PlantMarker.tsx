@@ -24,6 +24,7 @@ type PlantMarkerProps = {
   strokeColor?: string;
   fillColor?: string;
   inkColor?: string;
+  isDark?: boolean;
   showLabel?: boolean;
   /** Показувати підпис над маркером (коли рослина біля нижнього краю грядки). */
   labelAbove?: boolean;
@@ -50,6 +51,7 @@ function PlantMarkerInner({
   strokeColor = '#e67e22',
   fillColor = '#ffffff',
   inkColor = '#1c2418',
+  isDark = false,
   showLabel = true,
   labelAbove = false,
   minDx = -10000,
@@ -202,7 +204,9 @@ function PlantMarkerInner({
               height: diameter,
               borderRadius: validRadius,
               backgroundColor: fillColor,
-              borderWidth: selected ? Math.max(2.5, validRadius * 0.35) : Math.max(1.8, validRadius * 0.22),
+              borderWidth: selected
+                ? Math.min(3.5, Math.max(2.5, validRadius * 0.16))
+                : Math.min(2.5, Math.max(1.6, validRadius * 0.12)),
               borderColor: selected ? '#2f8f57' : strokeColor,
               ...(useShadow
                 ? {
@@ -219,7 +223,7 @@ function PlantMarkerInner({
           {validRadius >= 6 ? (
             <Text
               style={{
-                fontSize: Math.max(9, Math.min(18, validRadius * 0.95)),
+                fontSize: Math.max(10, Math.min(30, validRadius * 1.05)),
                 textAlign: 'center',
                 includeFontPadding: false,
               }}
@@ -241,7 +245,13 @@ function PlantMarkerInner({
               numberOfLines={1}
               ellipsizeMode="tail"
               maxFontSizeMultiplier={1.3}
-              style={[styles.label, { color: inkColor }]}
+              style={[
+                styles.label,
+                {
+                  color: inkColor,
+                  textShadowColor: isDark ? 'rgba(0, 0, 0, 0.78)' : 'rgba(255, 255, 255, 0.85)',
+                },
+              ]}
             >
               {plant.name}
             </Text>
@@ -295,6 +305,7 @@ export const PlantMarker = memo(PlantMarkerInner, (prev, next) => {
     prev.strokeColor === next.strokeColor &&
     prev.fillColor === next.fillColor &&
     prev.inkColor === next.inkColor &&
+    prev.isDark === next.isDark &&
     prev.showLabel === next.showLabel &&
     prev.labelAbove === next.labelAbove &&
     prev.minDx === next.minDx &&

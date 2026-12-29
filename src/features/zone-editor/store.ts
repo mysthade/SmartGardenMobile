@@ -20,12 +20,14 @@ import {
 import { create } from 'zustand';
 import { translate } from '../../i18n';
 import {
+  cellPlantDiameterM,
+  clampToZone,
+  isInsideAllowedArea,
   MAX_CANVAS_SCALE,
   MIN_CANVAS_SCALE,
-  placePoint,
-  rowLayout,
-  shouldSnapToRows,
-  suggestedPlantSizeM,
+  placeInGridCell,
+  resolveGridCellSizeM,
+  snapToCellCenter,
 } from './lib/geometry';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -154,7 +156,7 @@ function newClientId(): string {
   return `tmp-${rand}`;
 }
 
-/** Обчислює фінальну позицію з урахуванням рядів, snap і меж зони. */
+/** Обчислює фінальну позицію з урахуванням центру квадрата сітки, snap і меж зони. */
 function computePlacement(
   state: ZoneEditorState,
   x: number,
@@ -162,36 +164,33 @@ function computePlacement(
   sizeM: number,
   snap = state.snapToGrid,
 ): { x: number; y: number } {
-  return placePoint({
+  return placeInGridCell({
     x,
     y,
     sizeM,
+    cellSizeM: state.gridStepM,
     widthM: state.zone.widthM,
     heightM: state.zone.heightM,
     zoneType: state.zoneType,
     settings: state.settings,
     snap,
-    snapToRows: false,
-    gridStepM: state.gridStepM,
   });
 }
 
-function plantSizeForZone(state: ZoneEditorState, preferred?: number): number {
-  return suggestedPlantSizeM({
+function plantSizeForZone(state: ZoneEditorState): number {
+  return cellPlantDiameterM({
     widthM: state.zone.widthM,
     heightM: state.zone.heightM,
     settings: state.settings,
-    preferred,
+    cellSizeM: state.gridStepM,
   });
 }
 
 /**
- * Знаходить вільне місце у зоні для рослини без координат (null/NaN) або при
- * накладанні під час масового додавання.
- * Оптимізація:
- * - Для BED/FIELD із прив'язкою до рядів одразу перебираємо центри рядів,
- *   а не порожній простір між ними (прибирає 100× зайвих викликів placePoint).
- * - Перевіряємо квадрат відстані замість Math.hypot та обмежуємо кількість кандидатів.
+ * Знаходить вільний квадрат сітки для рослини (1 рослина = 1 великий квадрат, із
+ * комфортним відступом від ліній). Якщо всі великі квадрати вже зайняті (напр.
+ * масовий імпорт або стрес-тест), плавно переходить на підсітку cell/2, cell/4, cell/8.
+ * Працює за O(1) на зайняті клітинки, тому навіть на великих грядках 50×50 м працює миттєво.
  */
 function findFreeSpot(
   existing: CanvasPlant[],
@@ -199,117 +198,103 @@ function findFreeSpot(
   zone: { widthM: number; heightM: number },
   settings: ZoneSettingsInput,
   zoneType: ZoneType,
+  cellSizeM?: number,
 ): { x: number; y: number } {
+  const cell =
+    typeof cellSizeM === 'number' && Number.isFinite(cellSizeM) && cellSizeM > 0
+      ? cellSizeM
+      : resolveGridCellSizeM(zone.widthM, zone.heightM);
   const radius = sizeM / 2;
-  const maxAxis = Math.max(zone.widthM, zone.heightM, 1);
-  const freeStep = Math.max(sizeM * 0.9, maxAxis / 36, 0.1);
-  const minClear = sizeM * 1.05;
-  const minClearSq = minClear * minClear;
-  const snappedClearSq = minClearSq * 0.7;
-  const MAX_CANDIDATES = 1200;
-  let checked = 0;
-  let fallback: { x: number; y: number } | null = null;
+  const MAX_CANDIDATES = 1600;
+  const divisors = [1, 2, 4, 8];
+
   const active = existing.filter(
     (p) => !p.deleted && Number.isFinite(p.positionX) && Number.isFinite(p.positionY),
   );
+  // Швидкий фільтр для повністю зайнятих рівнів: уникаємо повторних O(N) перевірок для вже закріплених координат.
+  const isBedWithoutAisle = settings.type !== 'GREENHOUSE';
 
-  // Будуємо осі перебору: для рядових зон (BED/FIELD) беремо реальні центри смуг
-  const layout = shouldSnapToRows(settings) ? rowLayout(settings) : null;
-  const yPositions: number[] = [];
-  const xPositions: number[] = [];
-  if (layout && layout.direction === 'horizontal') {
-    const strip = zone.heightM / layout.count;
-    for (let r = 0; r < layout.count; r += 1) {
-      const cy = Math.min(Math.max((r + 0.5) * strip, radius), Math.max(radius, zone.heightM - radius));
-      yPositions.push(cy);
-    }
-    const alongStep = Math.max(sizeM * 0.95, 0.25);
-    for (let x = Math.max(radius, 0.25); x <= zone.widthM - radius + 1e-6; x += alongStep) {
-      xPositions.push(x);
-    }
-  } else if (layout && layout.direction === 'vertical') {
-    const strip = zone.widthM / layout.count;
-    for (let c = 0; c < layout.count; c += 1) {
-      const cx = Math.min(Math.max((c + 0.5) * strip, radius), Math.max(radius, zone.widthM - radius));
-      xPositions.push(cx);
-    }
-    const alongStep = Math.max(sizeM * 0.95, 0.25);
-    for (let y = Math.max(radius, 0.25); y <= zone.heightM - radius + 1e-6; y += alongStep) {
-      yPositions.push(y);
-    }
-  } else {
-    for (let y = radius; y <= zone.heightM - radius + 1e-6; y += freeStep) {
-      yPositions.push(y);
-    }
-    for (let x = radius; x <= zone.widthM - radius + 1e-6; x += freeStep) {
-      xPositions.push(x);
-    }
-  }
+  let checked = 0;
+  for (const div of divisors) {
+    const subCell = cell / div;
+    const cols = Math.max(1, Math.floor(zone.widthM / subCell));
+    const rows = Math.max(1, Math.floor(zone.heightM / subCell));
+    // Для першого рівня тримаємо 1 рослину на великий квадрат; для підсіток (переповнення) — достатньо не накладатися.
+    const minClearSq = (div === 1 ? Math.max(cell * 0.55, sizeM * 0.85) : subCell * 0.45) ** 2;
 
-  for (let yi = 0; yi < yPositions.length; yi += 1) {
-    const y = yPositions[yi];
-    for (let xi = 0; xi < xPositions.length; xi += 1) {
-      if (checked >= MAX_CANDIDATES) {
-        break;
-      }
-      checked += 1;
-      const x = xPositions[xi];
-      let overlaps = false;
-      for (let i = 0; i < active.length; i += 1) {
-        const dx = active[i].positionX - x;
-        const dy = active[i].positionY - y;
-        if (dx * dx + dy * dy < minClearSq) {
-          overlaps = true;
+    const occupiedCells = new Set<string>();
+    for (let i = 0; i < active.length; i += 1) {
+      const col = Math.floor(Math.max(0, active[i].positionX) / subCell);
+      const row = Math.floor(Math.max(0, active[i].positionY) / subCell);
+      occupiedCells.add(`${col}:${row}`);
+    }
+
+    for (let r = 0; r < rows; r += 1) {
+      const cy = snapToCellCenter((r + 0.5) * subCell, subCell, zone.heightM, radius);
+      const clampedRow = Math.floor(Math.max(0, cy) / subCell);
+      for (let c = 0; c < cols; c += 1) {
+        if (checked >= MAX_CANDIDATES) {
           break;
         }
-      }
-      if (!overlaps) {
-        const candidate = placePoint({
-          x,
-          y,
-          sizeM,
-          widthM: zone.widthM,
-          heightM: zone.heightM,
-          zoneType,
-          settings,
-          snap: true,
-          gridStepM: 0.25,
-        });
-        if (!fallback) {
-          fallback = candidate;
+        if (occupiedCells.has(`${c}:${r}`)) {
+          continue;
         }
-        let snappedOverlap = false;
+        checked += 1;
+        const cx = snapToCellCenter((c + 0.5) * subCell, subCell, zone.widthM, radius);
+        const clampedCol = Math.floor(Math.max(0, cx) / subCell);
+        if (
+          (clampedCol !== c || clampedRow !== r) &&
+          occupiedCells.has(`${clampedCol}:${clampedRow}`)
+        ) {
+          continue;
+        }
+        if (
+          !isBedWithoutAisle &&
+          !isInsideAllowedArea({
+            x: cx,
+            y: cy,
+            widthM: zone.widthM,
+            heightM: zone.heightM,
+            sizeM,
+            zoneType,
+            settings,
+          })
+        ) {
+          continue;
+        }
+        let overlaps = false;
         for (let i = 0; i < active.length; i += 1) {
-          const dx = active[i].positionX - candidate.x;
-          const dy = active[i].positionY - candidate.y;
-          if (dx * dx + dy * dy < snappedClearSq) {
-            snappedOverlap = true;
+          const dx = active[i].positionX - cx;
+          const dy = active[i].positionY - cy;
+          if (dx * dx + dy * dy < minClearSq) {
+            overlaps = true;
             break;
           }
         }
-        if (!snappedOverlap) {
-          return candidate;
+        if (!overlaps) {
+          return { x: cx, y: cy };
         }
+      }
+      if (checked >= MAX_CANDIDATES) {
+        break;
       }
     }
     if (checked >= MAX_CANDIDATES) {
       break;
     }
   }
-  return (
-    fallback ??
-    placePoint({
-      x: zone.widthM / 2,
-      y: zone.heightM / 2,
-      sizeM,
-      widthM: zone.widthM,
-      heightM: zone.heightM,
-      zoneType,
-      settings,
-      snap: true,
-      gridStepM: 0.25,
-    })
-  );
+
+  return placeInGridCell({
+    x: zone.widthM / 2,
+    y: zone.heightM / 2,
+    sizeM,
+    cellSizeM: cell,
+    widthM: zone.widthM,
+    heightM: zone.heightM,
+    zoneType,
+    settings,
+    snap: true,
+  });
 }
 
 
@@ -350,27 +335,46 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       heightM: Number(layout.zone.height) || 2,
       updatedAt: layout.zone.updatedAt,
     };
-    const fitSize = suggestedPlantSizeM({ widthM: zone.widthM, heightM: zone.heightM, settings });
+    const gridStepM = resolveGridCellSizeM(zone.widthM, zone.heightM);
+    const cellSize = cellPlantDiameterM({
+      widthM: zone.widthM,
+      heightM: zone.heightM,
+      settings,
+      cellSizeM: gridStepM,
+    });
     const plants: Record<string, CanvasPlant> = {};
     const placed: CanvasPlant[] = [];
-    // Спочатку розміщуємо рослини з валідними координатами, потім — ті, що
-    // були створені у вебі через форму без позиції (null/NaN): розкидаємо їх
-    // по вільних місцях зони, щоб їх було видно і можна було перетягувати.
+    // Спочатку розміщуємо рослини з валідними координатами (масштабуємо під
+    // розмір квадрата сітки та клампимо в межі зони), потім — ті, що були
+    // створені без позиції (null/0,0): розкладаємо їх по вільних квадратах.
     const withCoords = layout.plants.map(toCanvasPlant);
     const missingCoords = withCoords.filter(
       (p) => !Number.isFinite(p.positionX) || !Number.isFinite(p.positionY),
     );
     for (const plant of withCoords) {
-      const sized: CanvasPlant = { ...plant, size: Math.min(plant.size, fitSize) };
-      if (Number.isFinite(sized.positionX) && Number.isFinite(sized.positionY)) {
+      if (Number.isFinite(plant.positionX) && Number.isFinite(plant.positionY)) {
+        const clamped = clampToZone({
+          x: plant.positionX,
+          y: plant.positionY,
+          widthM: zone.widthM,
+          heightM: zone.heightM,
+          sizeM: cellSize,
+          zoneType,
+          settings,
+        });
+        const sized: CanvasPlant = {
+          ...plant,
+          size: cellSize,
+          positionX: clamped.x,
+          positionY: clamped.y,
+        };
         plants[sized.id] = sized;
         placed.push(sized);
       }
     }
     for (const plant of missingCoords) {
-      const sized: CanvasPlant = { ...plant, size: Math.min(plant.size, fitSize) };
-      const spot = findFreeSpot(placed, sized.size, zone, settings, zoneType);
-      const fixed: CanvasPlant = { ...sized, positionX: spot.x, positionY: spot.y };
+      const spot = findFreeSpot(placed, cellSize, zone, settings, zoneType, gridStepM);
+      const fixed: CanvasPlant = { ...plant, size: cellSize, positionX: spot.x, positionY: spot.y };
       plants[fixed.id] = fixed;
       placed.push(fixed);
     }
@@ -383,6 +387,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       zoneType,
       settings,
       zone,
+      gridStepM,
       plants,
       selectedId: preservedSelection,
       isDragging: false,
@@ -401,16 +406,23 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
   addPlantFromType: (type, at) => {
     const state = get();
     const sizeM = plantSizeForZone(state);
-    let placed = computePlacement(state, at.x, at.y, sizeM);
+    let placed = computePlacement(state, at.x, at.y, sizeM, true);
     const active = Object.values(state.plants).filter((p) => !p.deleted);
-    const minDistSq = (sizeM * 0.85) ** 2;
+    const minDistSq = (Math.max(state.gridStepM * 0.55, sizeM * 0.85)) ** 2;
     const overlapsExisting = active.some((p) => {
       const dx = p.positionX - placed.x;
       const dy = p.positionY - placed.y;
       return dx * dx + dy * dy < minDistSq;
     });
     if (overlapsExisting) {
-      placed = findFreeSpot(active, sizeM, state.zone, state.settings, state.zoneType);
+      placed = findFreeSpot(
+        active,
+        sizeM,
+        state.zone,
+        state.settings,
+        state.zoneType,
+        state.gridStepM,
+      );
     }
     const clientId = newClientId();
     const plant: CanvasPlant = {
@@ -453,7 +465,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     if (!plant || plant.deleted) {
       return;
     }
-    const sizeM = plantSizeForZone(state, plant.size);
+    const sizeM = plantSizeForZone(state);
     const placed = computePlacement(state, xM, yM, sizeM, false);
     set({
       plants: { ...state.plants, [id]: { ...plant, positionX: placed.x, positionY: placed.y } },
@@ -466,7 +478,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     if (!plant || plant.deleted) {
       return;
     }
-    const sizeM = plantSizeForZone(state, plant.size);
+    const sizeM = plantSizeForZone(state);
     const placed = computePlacement(state, xM, yM, sizeM, options?.snap ?? state.snapToGrid);
     set({
       ...pushHistory(state),
@@ -503,8 +515,31 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     if (!source || source.deleted) {
       return;
     }
-    const sizeM = source.size;
-    const placed = computePlacement(state, source.positionX + 0.25, source.positionY + 0.25, sizeM);
+    const sizeM = plantSizeForZone(state);
+    const active = Object.values(state.plants).filter((p) => !p.deleted);
+    let placed = computePlacement(
+      state,
+      source.positionX + state.gridStepM,
+      source.positionY,
+      sizeM,
+      true,
+    );
+    const minDistSq = (Math.max(state.gridStepM * 0.55, sizeM * 0.85)) ** 2;
+    const overlaps = active.some((p) => {
+      const dx = p.positionX - placed.x;
+      const dy = p.positionY - placed.y;
+      return dx * dx + dy * dy < minDistSq;
+    });
+    if (overlaps) {
+      placed = findFreeSpot(
+        active,
+        sizeM,
+        state.zone,
+        state.settings,
+        state.zoneType,
+        state.gridStepM,
+      );
+    }
     const clientId = newClientId();
     const copy: CanvasPlant = {
       ...source,
@@ -620,28 +655,42 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
 
   mergeSavedLayout: (idMap, layout) => {
     const state = get();
-    const versionById: Record<string, number> = {};
+    const serverPlantById: Record<string, BedLayoutDto['plants'][number]> = {};
     for (const p of layout.plants) {
-      versionById[p.id] = p.version;
+      serverPlantById[p.id] = p;
     }
     const nextPlants: Record<string, CanvasPlant> = {};
     for (const [key, plant] of Object.entries(state.plants)) {
       const mappedId = idMap[key] ?? idMap[plant.clientId ?? ''] ?? plant.id;
-      const persisted = mappedId !== key || Boolean(idMap[plant.id]);
-      if (plant.deleted && persisted) {
-        // Сервер уже видалив цю рослину
+      const serverPlant = serverPlantById[mappedId];
+      if (plant.deleted) {
+        if (!serverPlant) {
+          // Сервер уже видалив цю рослину (або вона ще не була збережена)
+          continue;
+        }
+        // Користувач видалив її вже ПІСЛЯ старту попереднього запиту — оновлюємо версію для наступного delete
+        nextPlants[mappedId] = {
+          ...plant,
+          id: mappedId,
+          clientId: undefined,
+          isNew: false,
+          version: serverPlant.version,
+        };
         continue;
       }
-      const nextPlant: CanvasPlant = persisted
-        ? {
-            ...plant,
-            id: mappedId,
-            clientId: undefined,
-            isNew: false,
-            version: versionById[mappedId] ?? plant.version,
-          }
-        : plant;
-      nextPlants[nextPlant.id] = nextPlant;
+      if (serverPlant) {
+        // Оновлюємо ID та свіжу версію з сервера, не затираючи новіші локальні координати/поля
+        nextPlants[mappedId] = {
+          ...plant,
+          id: mappedId,
+          clientId: undefined,
+          isNew: false,
+          version: serverPlant.version,
+        };
+      } else {
+        // Нова рослина, додана вже ПІСЛЯ старту попереднього запиту
+        nextPlants[plant.id] = plant;
+      }
     }
     const selected = state.selectedId;
     const nextSelected = selected ? (idMap[selected] ?? selected) : null;
