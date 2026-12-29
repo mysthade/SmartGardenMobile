@@ -10,11 +10,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ENTITY_LIMITS } from '@smart-garden/validation';
+import { computeZoneCapacity } from '@smart-garden/validation';
 import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Plus, Search, X } from 'lucide-react-native';
 import { fetchAllPlantTypes } from '@/src/lib/plant-types-query';
+import type { PlantTypeDto } from '@smart-garden/types';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { PlantPhotoAvatar } from '@/src/components/ui/PlantPhotoAvatar';
 import { plantCategoryLabel } from '@/src/lib/zone-labels';
@@ -43,6 +44,9 @@ type Props = {
   theme: CatalogTheme;
   centerMeters: { x: number; y: number };
   asSidePanel?: boolean;
+  effectiveLimit?: number;
+  onSelectType?: (type: PlantTypeDto) => void;
+  titleOverride?: string;
 };
 
 export function PlantCatalogSheet({
@@ -52,6 +56,9 @@ export function PlantCatalogSheet({
   theme,
   centerMeters,
   asSidePanel = false,
+  effectiveLimit,
+  onSelectType,
+  titleOverride,
 }: Props) {
   const { t } = useI18n();
   const { width, modalSheetStyle } = useResponsiveLayout();
@@ -101,16 +108,28 @@ export function PlantCatalogSheet({
       if (!full) {
         return;
       }
+      if (onSelectType) {
+        onSelectType(full);
+        onClose();
+        return;
+      }
       const ok = add(full, centerMeters);
       if (!ok) {
         const reason = useZoneEditorStore.getState().lastBlockReason;
         if (reason === 'full') {
           Alert.alert(t('zoneEditor.bedFullTitle'), t('zoneEditor.bedFullMsg'));
         } else {
-          Alert.alert(
-            t('zoneEditor.maxPlantsTitle'),
-            t('zoneEditor.maxPlantsMsg', { max: ENTITY_LIMITS.maxPlantsPerZone }),
-          );
+          const st = useZoneEditorStore.getState();
+          const max =
+            effectiveLimit ??
+            computeZoneCapacity({
+              widthM: st.zone.widthM,
+              heightM: st.zone.heightM,
+              cellSizeM: st.gridStepM,
+              zoneType: st.zoneType,
+              settings: st.settings,
+            });
+          Alert.alert(t('zoneEditor.maxPlantsTitle'), t('zoneEditor.maxPlantsMsg', { max }));
         }
         return;
       }
@@ -118,7 +137,7 @@ export function PlantCatalogSheet({
         onClose();
       }
     },
-    [items, add, centerMeters, asSidePanel, onClose, t],
+    [items, add, centerMeters, asSidePanel, onClose, onSelectType, effectiveLimit, t],
   );
 
   const isDark = theme.name === 'dark';
@@ -145,7 +164,7 @@ export function PlantCatalogSheet({
       />
       <View style={styles.header}>
         <Text maxFontSizeMultiplier={1.3} style={[styles.title, { color: theme.tx }]}>
-          {t('zoneEditor.catalog.title')}
+          {titleOverride ?? t('zoneEditor.catalog.title')}
         </Text>
         <Pressable
           hitSlop={12}

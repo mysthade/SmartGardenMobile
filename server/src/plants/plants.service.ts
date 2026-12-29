@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import type { MessageResponse, PaginatedResponse, PlantDto } from '@smart-garden/types';
 import {
   ENTITY_LIMITS,
+  ZONE_PLANTS_HARD_CAP,
+  computeZoneCapacity,
   type CreatePlantInput,
   type ListPlantsQuery,
   type UpdatePlantInput,
@@ -21,13 +23,24 @@ export class PlantsService {
   ) {}
 
   async create(ownerId: string, zoneId: string, input: CreatePlantInput): Promise<PlantDto> {
-    await this.ownership.requireZone(zoneId, ownerId);
+    const zone = await this.ownership.requireZone(zoneId, ownerId);
     const existingCount = await this.prisma.plant.count({
       where: { zoneId, deletedAt: null },
     });
-    if (existingCount >= ENTITY_LIMITS.maxPlantsPerZone) {
+    const gridCapacity = computeZoneCapacity({
+      widthM: zone.width != null ? Number(zone.width) : null,
+      heightM: zone.height != null ? Number(zone.height) : null,
+      zoneType: zone.type,
+      settings: zone.settings,
+    });
+    // Поза редактором не звужуємо старий ліміт (100) для малих грядок, але тримаємо HARD_CAP (1000).
+    const effectiveLimit = Math.min(
+      ZONE_PLANTS_HARD_CAP,
+      Math.max(gridCapacity, ENTITY_LIMITS.maxPlantsPerZone),
+    );
+    if (existingCount >= effectiveLimit) {
       throw validationError({
-        plant: [`Максимум ${ENTITY_LIMITS.maxPlantsPerZone} рослин в одній зоні`],
+        plant: [`Максимум ${effectiveLimit} рослин у цій зоні`],
       });
     }
     await this.requirePlantType(input.plantTypeId, ownerId);

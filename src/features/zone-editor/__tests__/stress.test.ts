@@ -1,7 +1,10 @@
 import { useZoneEditorStore } from '@/src/features/zone-editor/store';
 import {
   MAX_GRID_LINES_PER_AXIS,
+  computeFillPositions,
+  computeRowPositions,
   resolveVisibleGridStep,
+  type RowPlantObstacle,
 } from '@/src/features/zone-editor/lib/geometry';
 import { defaultZoneSettings } from '@smart-garden/validation';
 import type { BedLayoutDto, PlantTypeDto } from '@smart-garden/types';
@@ -22,6 +25,7 @@ const samplePlantType: PlantTypeDto = {
   recommendedTemperatureMin: null,
   recommendedTemperatureMax: null,
   typicalGrowingDays: null,
+  spacingCm: 45,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -174,6 +178,89 @@ describe('Zone Bed load & concurrency stress tests', () => {
   it('resolveVisibleGridStep обмежує кількість ліній на вісь навіть для 200×200 м при 4x зумі', () => {
     const step = resolveVisibleGridStep(0.25, 200, 10, 200);
     expect(200 / step).toBeLessThanOrEqual(MAX_GRID_LINES_PER_AXIS);
+  });
+
+  it('стрес-тест геометрії: computeRowPositions і computeFillPositions при 1000 існуючих рослинах', () => {
+    const existing: RowPlantObstacle[] = [];
+    for (let i = 0; i < 1000; i += 1) {
+      const col = i % 40;
+      const row = Math.floor(i / 40);
+      existing.push({ x: 0.5 + col * 0.5, y: 0.5 + row * 0.5, sizeM: 0.25 });
+    }
+
+    const rowStart = Date.now();
+    const rowRes = computeRowPositions({
+      start: { x: 0.5, y: 0.5 },
+      end: { x: 19.5, y: 0.5 },
+      spacingCm: 50,
+      existingPlants: existing,
+      zoneBounds: { widthM: 25, heightM: 20, zoneType: 'FIELD' },
+      snap: false,
+      gridStepM: 1,
+      cellSizeM: 0.4,
+      maxCount: 1000,
+    });
+    const rowMs = Date.now() - rowStart;
+
+    const fillStart = Date.now();
+    const fillRes = computeFillPositions({
+      zoneBounds: { widthM: 25, heightM: 20, zoneType: 'FIELD' },
+      scheme: 'staggered',
+      spacingXCm: 60,
+      spacingYCm: 60,
+      rotated: false,
+      existingPlants: existing,
+      snap: false,
+      gridStepM: 1,
+      cellSizeM: 0.4,
+      maxCount: 1000,
+    });
+    const fillMs = Date.now() - fillStart;
+
+    expect(rowRes.skipped.length).toBeGreaterThan(20);
+    expect(fillRes.positions.length).toBeGreaterThan(0);
+    expect(fillRes.skipped.length).toBeGreaterThan(0);
+    expect(rowMs).toBeLessThan(25);
+    expect(fillMs).toBeLessThan(50);
+  });
+
+  it('стрес-тест даних/координат маркерів: hydrate і проекція 500 та 1000 рослин на зоні 50×50 м', () => {
+    for (const count of [500, 1000]) {
+      useZoneEditorStore.getState().reset();
+      const layout = makeLargeLayout(50, 50, 0);
+      layout.plants = Array.from({ length: count }, (_, idx) => ({
+        ...makeLargeLayout(50, 50, 1).plants[0],
+        id: `m-${idx}`,
+        name: `Маркер ${idx}`,
+        positionX: String(0.5 + (idx % 40) * 1.1),
+        positionY: String(0.5 + Math.floor(idx / 40) * 1.1),
+        size: '0.4',
+      }));
+
+      const t0 = Date.now();
+      useZoneEditorStore.getState().hydrate(layout);
+      const hydrateMs = Date.now() - t0;
+
+      const list = Object.values(useZoneEditorStore.getState().plants);
+      expect(list).toHaveLength(count);
+      expect(hydrateMs).toBeLessThan(500);
+
+      // Імітуємо обчислення екранних координат для всіх N маркерів у ZoneCanvas
+      const pxPerMeter = 16;
+      const t1 = Date.now();
+      const projected = list.map((p) => {
+        const radius = Math.max((p.size * pxPerMeter) / 2, 7);
+        return {
+          id: p.id,
+          x: Math.min(Math.max(p.positionX * pxPerMeter, radius), 50 * pxPerMeter - radius),
+          y: Math.min(Math.max(p.positionY * pxPerMeter, radius), 50 * pxPerMeter - radius),
+          radius,
+        };
+      });
+      const projMs = Date.now() - t1;
+      expect(projected).toHaveLength(count);
+      expect(projMs).toBeLessThan(50);
+    }
   });
 });
 

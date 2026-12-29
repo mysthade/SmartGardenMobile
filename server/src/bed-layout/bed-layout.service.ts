@@ -4,9 +4,12 @@ import { Prisma } from '@prisma/client';
 import type { BedLayoutDto, BedLayoutPlantDto, BedLayoutSaveResponse } from '@smart-garden/types';
 import {
   DEFAULT_PLANT_SIZE_M,
-  ENTITY_LIMITS,
+  ZONE_PLANTS_HARD_CAP,
+  computeZoneCapacity,
+  inferServerCellSizeM,
   isInsideAllowedArea,
   parseZoneSettings,
+  resolveGridCellSizeM,
   validateZoneDimensions,
   type UpdateBedLayoutInput,
 } from '@smart-garden/validation';
@@ -34,7 +37,14 @@ export class BedLayoutService {
       where: { zoneId, deletedAt: null },
       include: {
         plantType: {
-          select: { id: true, name: true, scientificName: true, category: true, iconKey: true },
+          select: {
+            id: true,
+            name: true,
+            scientificName: true,
+            category: true,
+            iconKey: true,
+            spacingCm: true,
+          },
         },
         _count: {
           select: { problems: { where: { status: { not: 'RESOLVED' } } } },
@@ -118,7 +128,7 @@ export class BedLayoutService {
       new Set(nonDeleteItems.map((item) => item.plantTypeId!).filter(Boolean)),
     );
 
-    const [garden, validTypes, existingCount] = await Promise.all([
+    const [garden, validTypes, existingCount, existingSizeAgg] = await Promise.all([
       this.prisma.garden.findFirstOrThrow({
         where: { id: zone.gardenId, deletedAt: null },
         select: { id: true, name: true },
@@ -135,12 +145,36 @@ export class BedLayoutService {
       createItems.length > 0
         ? this.prisma.plant.count({ where: { zoneId, deletedAt: null } })
         : Promise.resolve(0),
+      createItems.length > 0
+        ? this.prisma.plant.aggregate({
+            where: { zoneId, deletedAt: null },
+            _min: { size: true },
+          })
+        : Promise.resolve({ _min: { size: null } }),
     ]);
 
-    if (createItems.length > 0 && existingCount + createItems.length - deleteItems.length > ENTITY_LIMITS.maxPlantsPerZone) {
-      throw validationError({
-        plants: [`Максимум ${ENTITY_LIMITS.maxPlantsPerZone} рослин в одній зоні`],
+    if (createItems.length > 0) {
+      const gridStepM = resolveGridCellSizeM(width, height);
+      const payloadSizes = nonDeleteItems.map((item) =>
+        item.size != null ? Number(item.size) : null,
+      );
+      const minExistingSize =
+        existingSizeAgg._min.size != null ? Number(existingSizeAgg._min.size) : null;
+      const effectiveCellM = inferServerCellSizeM(gridStepM, [...payloadSizes, minExistingSize]);
+      const effectiveLimit = computeZoneCapacity({
+        widthM: width,
+        heightM: height,
+        cellSizeM: effectiveCellM,
+        zoneType: zone.type,
+        settings,
+        hardCap: ZONE_PLANTS_HARD_CAP,
       });
+
+      if (existingCount + createItems.length - deleteItems.length > effectiveLimit) {
+        throw validationError({
+          plants: [`Максимум ${effectiveLimit} рослин у цій зоні`],
+        });
+      }
     }
 
     if (validTypes.length !== uniquePlantTypeIds.length) {
@@ -252,7 +286,14 @@ export class BedLayoutService {
       where: { zoneId, deletedAt: null },
       include: {
         plantType: {
-          select: { id: true, name: true, scientificName: true, category: true, iconKey: true },
+          select: {
+            id: true,
+            name: true,
+            scientificName: true,
+            category: true,
+            iconKey: true,
+            spacingCm: true,
+          },
         },
         _count: {
           select: { problems: { where: { status: { not: 'RESOLVED' } } } },
@@ -292,6 +333,7 @@ export class BedLayoutService {
       scientificName: string | null;
       category: BedLayoutPlantDto['plantType']['category'];
       iconKey: string | null;
+      spacingCm?: number;
     };
     _count: { problems: number };
   }): BedLayoutPlantDto {

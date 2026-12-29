@@ -159,7 +159,14 @@ export const ZONE_TYPE_LIMITS: Record<ZoneType, ZoneTypeLimits> = {
 export const ENTITY_LIMITS = {
   maxGardensPerUser: 20,
   maxZonesPerGarden: 30,
+  /**
+   * @deprecated Фолбек лише для legacy-зон без розмірів (`width`/`height`) та форми поза редактором.
+   * Для динамічної місткості використовуйте `computeZoneCapacity()` і `ZONE_PLANTS_HARD_CAP` (1000).
+   */
   maxPlantsPerZone: 100,
+  /**
+   * @deprecated Замінено на динамічний поріг 80% через `getZoneWarningThreshold(effectiveLimit)`.
+   */
   softPlantsWarningPerZone: 60,
   minGardenAreaSqM: 1,
   maxGardenAreaSqM: 100_000,

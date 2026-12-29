@@ -1,22 +1,33 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import * as Haptics from 'expo-haptics';
+import { ZONE_PLANTS_HARD_CAP } from '@smart-garden/validation';
 import {
+  buildFillRect,
+  cellPlantDiameterM,
   clampCanvasOffset,
   computePxPerMeter,
+  computeRowPositions,
   MAX_CANVAS_SCALE,
   MIN_CANVAS_SCALE,
+  type FillRect,
+  type FillScheme,
+  type RowPlantObstacle,
+  type RowZoneBounds,
 } from '@/src/features/zone-editor/lib/geometry';
 import { GridLayer } from './GridLayer';
 import { PlantMarker } from './PlantMarker';
+import { RowPreviewOverlay } from './RowPreviewOverlay';
+import { FillPreviewOverlay } from './FillPreviewOverlay';
 import {
   useCanvasGestures,
   type PanBounds,
   type PinchBounds,
 } from '../hooks/use-canvas-gestures';
-import { useZoneEditorStore } from '../store';
+import { getEffectiveZoneLimit, useZoneEditorStore } from '../store';
 
 const CANVAS_PADDING_DP = 16;
 const MIN_MARKER_RADIUS_DP = 7; // Візуальний мінімум 14 dp
@@ -124,7 +135,15 @@ const BedSvgLayer = memo(function BedSvgLayer({
   );
 });
 
-export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
+export type RowCommitFeedback = 'tooShort' | 'allBlocked' | 'limit';
+
+export function ZoneCanvas({
+  theme,
+  onRowFeedback,
+}: {
+  theme: CanvasTheme;
+  onRowFeedback?: (feedback: RowCommitFeedback) => void;
+}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const isDraggingSV = useSharedValue(false);
   const panTranslateX = useSharedValue(0);
@@ -134,17 +153,48 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const pinchBoundsSV = useSharedValue<PinchBounds>({ min: MIN_CANVAS_SCALE, max: MAX_CANVAS_SCALE });
 
   const zone = useZoneEditorStore((s) => s.zone);
+  const zoneType = useZoneEditorStore((s) => s.zoneType);
+  const settings = useZoneEditorStore((s) => s.settings);
   const plantsMap = useZoneEditorStore((s) => s.plants);
   const selectedId = useZoneEditorStore((s) => s.selectedId);
   const view = useZoneEditorStore((s) => s.view);
   const showGrid = useZoneEditorStore((s) => s.showGrid);
+  const snapToGrid = useZoneEditorStore((s) => s.snapToGrid);
   const gridStepM = useZoneEditorStore((s) => s.gridStepM);
+  const rowTool = useZoneEditorStore((s) => s.rowTool);
+  const fillTool = useZoneEditorStore((s) => s.fillTool);
   const select = useZoneEditorStore((s) => s.select);
   const setView = useZoneEditorStore((s) => s.setView);
   const setDragging = useZoneEditorStore((s) => s.setDragging);
   const commitPlantPosition = useZoneEditorStore((s) => s.commitPlantPosition);
+  const addPlantRow = useZoneEditorStore((s) => s.addPlantRow);
+  const setFillAreaRect = useZoneEditorStore((s) => s.setFillAreaRect);
 
   const plants = useMemo(() => Object.values(plantsMap).filter((p) => !p.deleted), [plantsMap]);
+
+  const rowModeActiveSV = useSharedValue(false);
+  const fillAreaModeActiveSV = useSharedValue(false);
+  const rowGestureActiveSV = useSharedValue(false);
+  const rowStartPxX = useSharedValue(0);
+  const rowStartPxY = useSharedValue(0);
+  const rowEndPxX = useSharedValue(0);
+  const rowEndPxY = useSharedValue(0);
+  const existingObstaclesSV = useSharedValue<RowPlantObstacle[]>([]);
+  const zoneBoundsSV = useSharedValue<RowZoneBounds>({
+    widthM: 4,
+    heightM: 2,
+    zoneType: 'BED',
+  });
+  const spacingCmSV = useSharedValue(30);
+  const fillSchemeSV = useSharedValue<FillScheme>('grid');
+  const fillSpacingXCmSV = useSharedValue(30);
+  const fillSpacingYCmSV = useSharedValue(30);
+  const fillRotatedSV = useSharedValue(false);
+  const fillCommittedAreaSV = useSharedValue<FillRect | null>(null);
+  const snapSV = useSharedValue(true);
+  const gridStepMSV = useSharedValue(0.25);
+  const cellSizeMSV = useSharedValue(0.4);
+  const maxCountSV = useSharedValue<number>(ZONE_PLANTS_HARD_CAP);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -228,6 +278,182 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
   const originX = (size.width - zoneW) / 2 + clamped.offsetX;
   const originY = (size.height - zoneH) / 2 + clamped.offsetY;
 
+  const cellSizeM = useMemo(
+    () =>
+      cellPlantDiameterM({
+        widthM: safeZoneWidthM,
+        heightM: safeZoneHeightM,
+        settings,
+        cellSizeM: gridStepM,
+      }),
+    [safeZoneWidthM, safeZoneHeightM, settings, gridStepM],
+  );
+
+  const zoneBounds = useMemo<RowZoneBounds>(() => {
+    const base: RowZoneBounds = {
+      widthM: safeZoneWidthM,
+      heightM: safeZoneHeightM,
+      zoneType,
+    };
+    if (settings.type === 'GREENHOUSE') {
+      base.pathWidthM = settings.pathWidthM;
+    } else if (settings.type === 'FLOWERBED' || settings.type === 'OTHER') {
+      base.shape = settings.shape;
+    }
+    return base;
+  }, [safeZoneWidthM, safeZoneHeightM, zoneType, settings]);
+
+  useEffect(() => {
+    rowModeActiveSV.value = rowTool.active && Boolean(rowTool.template);
+    fillAreaModeActiveSV.value =
+      fillTool.active && Boolean(fillTool.template) && fillTool.mode === 'area';
+    spacingCmSV.value = rowTool.spacingCm;
+    fillSchemeSV.value = fillTool.scheme;
+    fillSpacingXCmSV.value = fillTool.spacingXCm;
+    fillSpacingYCmSV.value = fillTool.spacingYCm;
+    fillRotatedSV.value = fillTool.rotated;
+    fillCommittedAreaSV.value = fillTool.areaRect;
+    snapSV.value = snapToGrid;
+    gridStepMSV.value = gridStepM;
+    cellSizeMSV.value = cellSizeM;
+    zoneBoundsSV.value = zoneBounds;
+    const currentLimit = getEffectiveZoneLimit(useZoneEditorStore.getState());
+    maxCountSV.value = Math.max(0, currentLimit - plants.length);
+    existingObstaclesSV.value = plants
+      .filter((p) => Number.isFinite(p.positionX) && Number.isFinite(p.positionY))
+      .map((p) => ({
+        x: p.positionX,
+        y: p.positionY,
+        sizeM: Number.isFinite(p.size) && p.size > 0 ? p.size : cellSizeM,
+      }));
+  }, [
+    rowTool.active,
+    rowTool.template,
+    rowTool.spacingCm,
+    fillTool.active,
+    fillTool.template,
+    fillTool.mode,
+    fillTool.scheme,
+    fillTool.spacingXCm,
+    fillTool.spacingYCm,
+    fillTool.rotated,
+    fillTool.areaRect,
+    snapToGrid,
+    gridStepM,
+    cellSizeM,
+    zoneBounds,
+    plants,
+    rowModeActiveSV,
+    fillAreaModeActiveSV,
+    spacingCmSV,
+    fillSchemeSV,
+    fillSpacingXCmSV,
+    fillSpacingYCmSV,
+    fillRotatedSV,
+    fillCommittedAreaSV,
+    snapSV,
+    gridStepMSV,
+    cellSizeMSV,
+    zoneBoundsSV,
+    maxCountSV,
+    existingObstaclesSV,
+  ]);
+
+  const onFillAreaCommit = useCallback(
+    (startPxX: number, startPxY: number, endPxX: number, endPxY: number) => {
+      if (pxPerMeter <= 0) {
+        return;
+      }
+      const rect = buildFillRect(
+        { x: (startPxX - originX) / pxPerMeter, y: (startPxY - originY) / pxPerMeter },
+        { x: (endPxX - originX) / pxPerMeter, y: (endPxY - originY) / pxPerMeter },
+        safeZoneWidthM,
+        safeZoneHeightM,
+      );
+      if (rect.maxX - rect.minX < 0.05 && rect.maxY - rect.minY < 0.05) {
+        return;
+      }
+      setFillAreaRect(rect);
+    },
+    [originX, originY, pxPerMeter, safeZoneWidthM, safeZoneHeightM, setFillAreaRect],
+  );
+
+  const onRowCommit = useCallback(
+    (startPxX: number, startPxY: number, endPxX: number, endPxY: number) => {
+      const state = useZoneEditorStore.getState();
+      const tpl = state.rowTool.template;
+      if (!state.rowTool.active || !tpl || pxPerMeter <= 0) {
+        return;
+      }
+      const active = Object.values(state.plants).filter((p) => !p.deleted);
+      const currentLimit = getEffectiveZoneLimit(state);
+      const remaining = Math.max(0, currentLimit - active.length);
+      if (remaining <= 0) {
+        if (Platform.OS !== 'web') {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        }
+        onRowFeedback?.('limit');
+        return;
+      }
+
+      const startM = {
+        x: (startPxX - originX) / pxPerMeter,
+        y: (startPxY - originY) / pxPerMeter,
+      };
+      const endM = {
+        x: (endPxX - originX) / pxPerMeter,
+        y: (endPxY - originY) / pxPerMeter,
+      };
+      const existing = active
+        .filter((p) => Number.isFinite(p.positionX) && Number.isFinite(p.positionY))
+        .map((p) => ({
+          x: p.positionX,
+          y: p.positionY,
+          sizeM: Number.isFinite(p.size) && p.size > 0 ? p.size : cellSizeM,
+        }));
+
+      const result = computeRowPositions({
+        start: startM,
+        end: endM,
+        spacingCm: state.rowTool.spacingCm,
+        existingPlants: existing,
+        zoneBounds,
+        snap: state.snapToGrid,
+        gridStepM: state.gridStepM,
+        cellSizeM,
+        maxCount: remaining,
+      });
+
+      if (result.tooShort) {
+        if (Platform.OS !== 'web') {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        }
+        onRowFeedback?.('tooShort');
+        return;
+      }
+      if (result.positions.length === 0) {
+        if (Platform.OS !== 'web') {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        }
+        onRowFeedback?.('allBlocked');
+        return;
+      }
+
+      const created = addPlantRow(tpl, result.positions, result.plantSizeM);
+      if (Platform.OS !== 'web') {
+        void Haptics.notificationAsync(
+          created > 0
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Warning,
+        ).catch(() => {});
+      }
+      if (result.truncatedByLimit) {
+        onRowFeedback?.('limit');
+      }
+    },
+    [originX, originY, pxPerMeter, cellSizeM, zoneBounds, addPlantRow, onRowFeedback],
+  );
+
   const onPanEnd = useCallback(
     (dx: number, dy: number) => {
       const v = useZoneEditorStore.getState().view;
@@ -288,6 +514,15 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
     panTranslateX,
     panTranslateY,
     pinchScale,
+    rowModeActive: rowModeActiveSV,
+    fillAreaModeActive: fillAreaModeActiveSV,
+    rowGestureActive: rowGestureActiveSV,
+    rowStartPxX,
+    rowStartPxY,
+    rowEndPxX,
+    rowEndPxY,
+    onRowCommit,
+    onFillAreaCommit,
   });
 
   const canvasAnimatedStyle = useAnimatedStyle(() => ({
@@ -455,10 +690,62 @@ export function ZoneCanvas({ theme }: { theme: CanvasTheme }) {
                   onDragEnd={onDragEnd}
                   onDragStart={onDragStart}
                   isDraggingCanvas={isDraggingSV}
+                  disabled={rowTool.active || fillTool.active}
                 />
               );
             })}
           </Animated.View>
+        ) : null}
+
+        {size.width > 0 && size.height > 0 && rowTool.active ? (
+          <RowPreviewOverlay
+            stageWidth={size.width}
+            stageHeight={size.height}
+            originX={originX}
+            originY={originY}
+            pxPerMeter={pxPerMeter}
+            rowGestureActive={rowGestureActiveSV}
+            rowStartPxX={rowStartPxX}
+            rowStartPxY={rowStartPxY}
+            rowEndPxX={rowEndPxX}
+            rowEndPxY={rowEndPxY}
+            existingObstaclesSV={existingObstaclesSV}
+            zoneBoundsSV={zoneBoundsSV}
+            spacingCmSV={spacingCmSV}
+            snapSV={snapSV}
+            gridStepMSV={gridStepMSV}
+            cellSizeMSV={cellSizeMSV}
+            maxCountSV={maxCountSV}
+            isDark={isDark}
+          />
+        ) : null}
+
+        {size.width > 0 && size.height > 0 && fillTool.active && Boolean(fillTool.template) ? (
+          <FillPreviewOverlay
+            stageWidth={size.width}
+            stageHeight={size.height}
+            originX={originX}
+            originY={originY}
+            pxPerMeter={pxPerMeter}
+            fillMode={fillTool.mode}
+            dragActive={rowGestureActiveSV}
+            startPxX={rowStartPxX}
+            startPxY={rowStartPxY}
+            endPxX={rowEndPxX}
+            endPxY={rowEndPxY}
+            committedAreaSV={fillCommittedAreaSV}
+            existingObstaclesSV={existingObstaclesSV}
+            zoneBoundsSV={zoneBoundsSV}
+            schemeSV={fillSchemeSV}
+            spacingXCmSV={fillSpacingXCmSV}
+            spacingYCmSV={fillSpacingYCmSV}
+            rotatedSV={fillRotatedSV}
+            snapSV={snapSV}
+            gridStepMSV={gridStepMSV}
+            cellSizeMSV={cellSizeMSV}
+            maxCountSV={maxCountSV}
+            isDark={isDark}
+          />
         ) : null}
       </View>
     </GestureDetector>

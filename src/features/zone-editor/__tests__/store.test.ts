@@ -753,4 +753,201 @@ describe('заборона накладання та переповнення г
   });
 });
 
+describe('інструмент «Рядок» (addPlantRow, undo/redo одним кроком, квота, hydrate)', () => {
+  const rowBed = {
+    zone: {
+      id: 'z-row-test',
+      gardenId: 'g1',
+      name: 'Грядка рядків',
+      type: 'BED' as const,
+      width: '10',
+      height: '10',
+      settings: bedSettings,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    garden: { id: 'g1', name: 'Сад' },
+    plants: [
+      {
+        id: 'existing-tomato',
+        zoneId: 'z-row-test',
+        plantTypeId: 't-tomato',
+        name: 'Томат 1',
+        variety: null,
+        description: null,
+        quantity: 1,
+        positionX: '0.5',
+        positionY: '0.5',
+        size: '0.3',
+        rotation: '0',
+        plantedAt: null,
+        status: 'PLANNED' as const,
+        version: 1,
+        createdAt: '',
+        updatedAt: '',
+        plantType: {
+          id: 't-tomato',
+          name: 'Томат',
+          scientificName: 'Solanum lycopersicum',
+          category: 'VEGETABLE' as const,
+          iconKey: '🍅',
+          spacingCm: 45,
+        },
+        openProblemsCount: 0,
+      },
+    ],
+  };
+
+  const tomatoTemplate = {
+    id: 't-tomato',
+    name: 'Томат',
+    scientificName: 'Solanum lycopersicum',
+    category: 'VEGETABLE' as const,
+    iconKey: '🍅',
+    spacingCm: 45,
+  };
+
+  beforeEach(() => {
+    useZoneEditorStore.getState().reset();
+    useZoneEditorStore.getState().hydrate(rowBed as never);
+  });
+
+  it('hydrate зберігає менший діаметр рослин із рядка, а не розтягує до cellSize', () => {
+    expect(useZoneEditorStore.getState().plants['existing-tomato'].size).toBeCloseTo(0.3, 5);
+  });
+
+  it('addPlantRow продовжує нумерацію, позначає dirty та відміняється одним Undo', () => {
+    const added = useZoneEditorStore.getState().addPlantRow(
+      tomatoTemplate,
+      [
+        { x: 1, y: 2 },
+        { x: 1.45, y: 2 },
+        { x: 1.9, y: 2 },
+      ],
+      0.36,
+    );
+    expect(added).toBe(3);
+
+    const active = useZoneEditorStore.getState().getActivePlants();
+    expect(active).toHaveLength(4);
+    const created = active.filter((p) => p.isNew);
+    expect(created.map((p) => p.name)).toEqual(['Томат 2', 'Томат 3', 'Томат 4']);
+    expect(created.every((p) => p.dirty === true)).toBe(true);
+    expect(created.every((p) => Math.abs(p.size - 0.36) < 1e-6)).toBe(true);
+    expect(useZoneEditorStore.getState().history.past).toHaveLength(1);
+
+    // Один Undo видаляє весь ряд
+    useZoneEditorStore.getState().undo();
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(1);
+    expect(useZoneEditorStore.getState().getActivePlants()[0]?.name).toBe('Томат 1');
+
+    // Один Redo повертає весь ряд
+    useZoneEditorStore.getState().redo();
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(4);
+  });
+
+  it('setRowMode / setRowSpacingCm / setRowTemplate коректно працюють і кламплять крок', () => {
+    useZoneEditorStore.getState().setRowMode(true, tomatoTemplate);
+    expect(useZoneEditorStore.getState().rowTool.active).toBe(true);
+    expect(useZoneEditorStore.getState().rowTool.spacingCm).toBe(45);
+
+    useZoneEditorStore.getState().setRowSpacingCm(999);
+    expect(useZoneEditorStore.getState().rowTool.spacingCm).toBe(300);
+
+    useZoneEditorStore.getState().setRowSpacingCm(1);
+    expect(useZoneEditorStore.getState().rowTool.spacingCm).toBe(5);
+
+    useZoneEditorStore.getState().setRowMode(false);
+    expect(useZoneEditorStore.getState().rowTool.active).toBe(false);
+  });
+
+  it('обмежує кількість рослин у рядку динамічною місткістю зони (10×10 = 25 на великій клітинці, snap-off до HARD_CAP 1000)', () => {
+    // Без snap (size = 0.3 → крок ~0.365 м) на грядці 10×10 поміститься > 100 рослин!
+    const positions120 = Array.from({ length: 120 }, (_, i) => ({
+      x: 0.5 + (i % 12) * 0.75,
+      y: 1.5 + Math.floor(i / 12) * 0.6,
+    }));
+    const added = useZoneEditorStore.getState().addPlantRow(tomatoTemplate, positions120, 0.3);
+    expect(added).toBe(120);
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(121);
+    expect(useZoneEditorStore.getState().lastBlockReason).toBeNull();
+
+    // Зі звичайною великою клітинкою (25 місць) заповнена 10×10 блокується з причиною 'full'
+    useZoneEditorStore.getState().reset();
+    useZoneEditorStore.getState().hydrate(rowBed as never);
+    const gridPositions = Array.from({ length: 30 }, (_, i) => ({
+      x: 1 + (i % 5) * 2,
+      y: 1 + Math.floor(i / 5) * 2,
+    }));
+    const addedGrid = useZoneEditorStore.getState().addPlantRow(tomatoTemplate, gridPositions);
+    // 1 уже була → залишок 24 із 25 місць
+    expect(addedGrid).toBe(24);
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(25);
+    expect(useZoneEditorStore.getState().lastBlockReason).toBe('limit');
+
+    // Спроба додати понад HARD_CAP (1000) на гігантській зоні 50×50 м обрізається до 1000
+    useZoneEditorStore.getState().reset();
+    useZoneEditorStore.getState().hydrate({
+      ...rowBed,
+      zone: { ...rowBed.zone, id: 'z-giant', type: 'FIELD' as const, width: '50', height: '50' },
+      plants: [],
+    } as never);
+    const hugePositions = Array.from({ length: 1050 }, (_, i) => ({
+      x: 0.5 + (i % 50) * 0.5,
+      y: 0.5 + Math.floor(i / 50) * 0.5,
+    }));
+    const addedGiant = useZoneEditorStore.getState().addPlantRow(tomatoTemplate, hugePositions, 0.12);
+    expect(addedGiant).toBe(1000);
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(1000);
+    expect(useZoneEditorStore.getState().lastBlockReason).toBe('limit');
+  });
+
+  it('fillZone створює рослини одним Undo, вимикає fillTool і взаємовиключається з rowTool', () => {
+    useZoneEditorStore.getState().setRowMode(true, tomatoTemplate);
+    expect(useZoneEditorStore.getState().rowTool.active).toBe(true);
+
+    useZoneEditorStore.getState().setFillMode(true, tomatoTemplate);
+    expect(useZoneEditorStore.getState().fillTool.active).toBe(true);
+    expect(useZoneEditorStore.getState().rowTool.active).toBe(false);
+    expect(useZoneEditorStore.getState().fillTool.spacingXCm).toBe(45);
+    expect(useZoneEditorStore.getState().fillTool.spacingYCm).toBe(45);
+
+    useZoneEditorStore.getState().setFillScheme('staggered');
+    useZoneEditorStore.getState().setFillSpacingXCm(50);
+    useZoneEditorStore.getState().setFillSpacingYCm(60);
+    useZoneEditorStore.getState().toggleFillRotation();
+    expect(useZoneEditorStore.getState().fillTool.scheme).toBe('staggered');
+    expect(useZoneEditorStore.getState().fillTool.spacingXCm).toBe(50);
+    expect(useZoneEditorStore.getState().fillTool.spacingYCm).toBe(60);
+    expect(useZoneEditorStore.getState().fillTool.rotated).toBe(true);
+
+    const added = useZoneEditorStore.getState().fillZone(
+      tomatoTemplate,
+      [
+        { x: 2, y: 2 },
+        { x: 2.5, y: 2 },
+        { x: 3, y: 2 },
+        { x: 3.5, y: 2 },
+      ],
+      0.36,
+    );
+    expect(added).toBe(4);
+    expect(useZoneEditorStore.getState().fillTool.active).toBe(false);
+    expect(useZoneEditorStore.getState().fillTool.areaRect).toBeNull();
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(5);
+    expect(
+      useZoneEditorStore
+        .getState()
+        .getActivePlants()
+        .filter((p) => p.isNew)
+        .map((p) => p.name),
+    ).toEqual(['Томат 2', 'Томат 3', 'Томат 4', 'Томат 5']);
+
+    // Один Undo знімає все заповнення
+    useZoneEditorStore.getState().undo();
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(1);
+    useZoneEditorStore.getState().redo();
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(5);
+  });
+});
+
 

@@ -8,17 +8,25 @@
 import type { ZoneType } from '@smart-garden/types';
 import {
   DEFAULT_PLANT_SIZE_M,
+  GRID_CELL_STEPS_M,
+  ZONE_CAPACITY_WARNING_RATIO,
+  ZONE_PLANTS_HARD_CAP,
   applySnap,
   clampToZone,
   computePxPerMeter,
+  computeZoneCapacity,
+  getZoneWarningThreshold,
+  inferServerCellSizeM,
   isInsideAllowedArea,
   isInsideZone,
   metersToPixels,
   pixelsToMeters,
+  resolveGridCellSizeM,
   resolveZoneSettings,
   screenToWorld,
   snapToGrid,
   worldToScreen,
+  type ComputeZoneCapacityInput,
   type ViewTransform,
   type WorldPoint,
   type ZoneSettingsInput,
@@ -29,20 +37,60 @@ export type MeterLine = { x1: number; y1: number; x2: number; y2: number };
 
 export {
   DEFAULT_PLANT_SIZE_M,
+  GRID_CELL_STEPS_M,
+  ZONE_CAPACITY_WARNING_RATIO,
+  ZONE_PLANTS_HARD_CAP,
   applySnap,
   clampToZone,
   computePxPerMeter,
+  computeZoneCapacity,
+  getZoneWarningThreshold,
+  inferServerCellSizeM,
   isInsideAllowedArea,
   isInsideZone,
   metersToPixels,
   pixelsToMeters,
+  resolveGridCellSizeM,
   resolveZoneSettings,
   screenToWorld,
   snapToGrid,
   worldToScreen,
+  type ComputeZoneCapacityInput,
   type ViewTransform,
   type WorldPoint,
 };
+
+export {
+  DEFAULT_ROW_SPACING_CM,
+  MAX_ROW_SPACING_CM,
+  MIN_ROW_SPACING_CM,
+  ROW_SPACING_STEP_CM,
+  SPATIAL_GRID_THRESHOLD,
+  clampRowSpacingCm,
+  computeRowPositions,
+  isInsideRowZoneWorklet,
+  resolveRowPlantSizeM,
+  type ComputeRowInput,
+  type ComputeRowResult,
+  type RowPlantObstacle,
+  type RowZoneBounds,
+} from './row-geometry';
+
+export {
+  FILL_MAX_SCAN_CANDIDATES,
+  FILL_PREVIEW_DOT_LIMIT,
+  SNAP_DENSITY_WARNING_RATIO,
+  buildFillRect,
+  computeFillPositions,
+  isSnapHidingMostPositions,
+  resolveFillPlantSizeM,
+  resolveFillRowDirection,
+  type ComputeFillInput,
+  type ComputeFillResult,
+  type FillMode,
+  type FillRect,
+  type FillScheme,
+} from './fill-geometry';
 
 /** Аліаси для прямої сумісності з валідаційним пакетом */
 export const snapToGridValue = snapToGrid;
@@ -60,112 +108,12 @@ export const MIN_CANVAS_SCALE = 1;
 export const MAX_CANVAS_SCALE = 4;
 /** Доступні кроки точного зсуву рослини (метри). */
 export const NUDGE_STEPS_M = [0.05, 0.1, 0.25, 0.5] as const;
-/** Доступні розміри великого квадрата сітки (метри) залежно від розміру грядки. */
-export const GRID_CELL_STEPS_M = [0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 10, 20, 25, 50] as const;
 /** Частка квадрата сітки, яку займає рослина (~13% відступу з кожного боку). */
 export const PLANT_CELL_FILL_RATIO = 0.74;
 
 /** Округлює діаметр униз до парного сантиметра (щоб радіус був точним до 0.01 м). */
 function floorEvenCm(value: number): number {
   return Math.floor((value + 1e-9) * 50) / 50;
-}
-
-/** Перевіряє, чи вісь ділиться на крок без залишку (рівні квадрати без обрізаних країв). */
-function isExactMultiple(axisM: number, stepM: number): boolean {
-  if (stepM <= 0) {
-    return false;
-  }
-  const ratio = axisM / stepM;
-  return Math.abs(ratio - Math.round(ratio)) < 1e-6;
-}
-
-/**
- * Підбирає рівний великий квадрат сітки, що ділить ОДНОЧАСНО ширину і висоту грядки
- * без обрізаних країв і тримає пропорційну кількість квадратів на ОБОХ осях
- * (зокрема для прямокутних грядок 10×20 / 20×10 / 4×2):
- * - 10×20 м / 20×10 м → 2.0 м (5×10 / 10×5)
- * - 10×10 м → 2.0 м (5×5)
- * - 10×6 м → 1.0 м (10×6)
- * - 10×5 м → 1.0 м (10×5)
- * - 8×8 м → 2.0 м (4×4)
- * - 6×4 м → 1.0 м (6×4)
- * - 3×6 м → 0.5 м (6×12)
- * - 5×5 м → 1.0 м (5×5)
- * - 4×2 м → 0.5 м (8×4)
- * - 2×1 м → 0.25 м (8×4)
- * - 1×1 м → 0.25 м (4×4)
- * - 20×20 м → 4.0 м (5×5)
- * - 50×50 м → 10.0 м (5×5)
- */
-export function resolveGridCellSizeM(widthM: number, heightM: number): number {
-  const safeW = Number.isFinite(widthM) && widthM > 0 ? widthM : 4;
-  const safeH = Number.isFinite(heightM) && heightM > 0 ? heightM : 2;
-  const maxAxis = Math.max(safeW, safeH);
-  const minAxis = Math.min(safeW, safeH);
-
-  const pickClosestMinCount = (candidates: number[], targetMinCount = 5): number => {
-    let best = candidates[0];
-    let bestDiff = Math.abs(minAxis / best - targetMinCount);
-    for (let i = 1; i < candidates.length; i += 1) {
-      const candidate = candidates[i];
-      const diff = Math.abs(minAxis / candidate - targetMinCount);
-      if (diff < bestDiff - 1e-9 || (Math.abs(diff - bestDiff) <= 1e-9 && candidate > best)) {
-        best = candidate;
-        bestDiff = diff;
-      }
-    }
-    return best;
-  };
-
-  // Прохід 1: ідеальні рівні квадрати для звичайних і прямокутних грядок (коротша сторона ≥ 4 клітинки, довша ≤ 12).
-  const pass1 = GRID_CELL_STEPS_M.filter(
-    (step) =>
-      step <= minAxis + 1e-9 &&
-      isExactMultiple(safeW, step) &&
-      isExactMultiple(safeH, step) &&
-      minAxis / step >= 4 - 1e-6 &&
-      maxAxis / step <= 12 + 1e-6,
-  );
-  if (pass1.length > 0) {
-    return pickClosestMinCount(pass1, 5);
-  }
-
-  // Прохід 2: видовжені рівні грядки (напр. 10×2, 20×2, 10×1).
-  const pass2 = GRID_CELL_STEPS_M.filter(
-    (step) =>
-      step <= minAxis + 1e-9 &&
-      isExactMultiple(safeW, step) &&
-      isExactMultiple(safeH, step) &&
-      minAxis / step >= 2 - 1e-6 &&
-      maxAxis / step <= 20 + 1e-6,
-  );
-  if (pass2.length > 0) {
-    return pickClosestMinCount(pass2, 4);
-  }
-
-  // Прохід 3: дуже вузькі рівні грядки (напр. 10×0.5).
-  const pass3 = GRID_CELL_STEPS_M.filter(
-    (step) =>
-      step <= minAxis + 1e-9 &&
-      isExactMultiple(safeW, step) &&
-      isExactMultiple(safeH, step) &&
-      maxAxis / step <= 24 + 1e-6,
-  );
-  if (pass3.length > 0) {
-    return pickClosestMinCount(pass3, 4);
-  }
-
-  // Прохід 4: фолбек для дробових неділимих розмірів (напр. 3.7×2.3 м).
-  const fitting = GRID_CELL_STEPS_M.filter((step) => step <= minAxis + 1e-9);
-  if (fitting.length > 0) {
-    const withinCap = fitting.filter((step) => maxAxis / step <= 20 + 1e-6);
-    if (withinCap.length > 0) {
-      return pickClosestMinCount(withinCap, 4);
-    }
-    return fitting[fitting.length - 1];
-  }
-
-  return Math.max(MIN_PLANT_SIZE_M, floorEvenCm(minAxis));
 }
 
 /**

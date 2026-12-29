@@ -2,11 +2,11 @@ import type { PaginatedResponse, PlantDto } from '@smart-garden/types';
 import { api } from './api';
 
 const PAGE_LIMIT = 100;
-const MAX_PAGES = 5;
+const MAX_PAGES = 15;
 
 /**
- * Завантажує всі рослини користувача по курсору (до 500 записів),
- * щоб великі сади з > 100 рослинами не обрізалися на вкладці «Сади».
+ * Завантажує всі рослини користувача по курсору (до 1500 записів),
+ * щоб великі сади з динамічною місткістю до 1000 рослин у зоні не обрізалися.
  */
 export async function fetchAllPlants(): Promise<PaginatedResponse<PlantDto>> {
   const first = await api.listPlants({ limit: PAGE_LIMIT });

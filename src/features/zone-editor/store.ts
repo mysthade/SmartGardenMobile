@@ -13,25 +13,56 @@ import type {
 } from '@smart-garden/types';
 import {
   DEFAULT_PLANT_SIZE_M,
-  ENTITY_LIMITS,
+  ZONE_PLANTS_HARD_CAP,
+  computeZoneCapacity,
   defaultZoneSettings,
+  inferServerCellSizeM,
   parseZoneSettings,
   type ZoneSettingsInput,
 } from '@smart-garden/validation';
 import { create } from 'zustand';
 import {
   cellPlantDiameterM,
+  clampRowSpacingCm,
   clampToZone,
+  DEFAULT_ROW_SPACING_CM,
   isInsideAllowedArea,
   MAX_CANVAS_SCALE,
   MIN_CANVAS_SCALE,
+  MIN_PLANT_SIZE_M,
   placeInGridCell,
   resolveGridCellSizeM,
   snapToCellCenter,
+  type FillMode,
+  type FillRect,
+  type FillScheme,
+  type MeterPoint,
 } from './lib/geometry';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 export type BlockReason = 'limit' | 'full' | null;
+
+export type RowToolTemplate = Pick<
+  PlantTypeDto,
+  'id' | 'name' | 'scientificName' | 'category' | 'iconKey'
+> & { spacingCm?: number };
+
+export type RowToolState = {
+  active: boolean;
+  template: RowToolTemplate | null;
+  spacingCm: number;
+};
+
+export type FillToolState = {
+  active: boolean;
+  mode: FillMode;
+  scheme: FillScheme;
+  template: RowToolTemplate | null;
+  spacingXCm: number;
+  spacingYCm: number;
+  rotated: boolean;
+  areaRect: FillRect | null;
+};
 
 export type CanvasPlant = {
   id: string;
@@ -51,7 +82,9 @@ export type CanvasPlant = {
   plantedAt: string | null;
   status: PlantStatus;
   version: number;
-  plantType: Pick<PlantTypeDto, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'>;
+  plantType: Pick<PlantTypeDto, 'id' | 'name' | 'scientificName' | 'category' | 'iconKey'> & {
+    spacingCm?: number;
+  };
   openProblemsCount: number;
 };
 
@@ -81,11 +114,26 @@ export type ZoneEditorState = {
   editRevision: number;
   lastError: string | null;
   lastBlockReason: BlockReason;
+  rowTool: RowToolState;
+  fillTool: FillToolState;
   history: { past: Snapshot[]; future: Snapshot[] };
 
   hydrate: (layout: BedLayoutDto) => void;
   select: (id: string | null) => void;
   setCatalog: (patch: Partial<ZoneEditorState['catalog']>) => void;
+  setRowMode: (active: boolean, template?: RowToolTemplate | null) => void;
+  setRowTemplate: (template: RowToolTemplate) => void;
+  setRowSpacingCm: (cm: number) => void;
+  addPlantRow: (template: RowToolTemplate, positions: MeterPoint[], plantSizeM?: number) => number;
+  setFillMode: (active: boolean, template?: RowToolTemplate | null) => void;
+  setFillTemplate: (template: RowToolTemplate) => void;
+  setFillTargetMode: (mode: FillMode) => void;
+  setFillScheme: (scheme: FillScheme) => void;
+  setFillSpacingXCm: (cm: number) => void;
+  setFillSpacingYCm: (cm: number) => void;
+  toggleFillRotation: () => void;
+  setFillAreaRect: (rect: FillRect | null) => void;
+  fillZone: (template: RowToolTemplate, positions: MeterPoint[], plantSizeM?: number) => number;
   addPlantFromType: (type: PlantTypeDto, at: { x: number; y: number }) => boolean;
   commitPlantPosition: (id: string, xM: number, yM: number, options?: { snap?: boolean }) => void;
   previewPlantPosition: (id: string, xM: number, yM: number) => void;
@@ -155,6 +203,75 @@ function snapshotFrom(state: Pick<ZoneEditorState, 'plants' | 'zone' | 'settings
 function pushHistory(state: ZoneEditorState): Pick<ZoneEditorState, 'history'> {
   const past = [...state.history.past, snapshotFrom(state)].slice(-50);
   return { history: { past, future: [] } };
+}
+
+/** Обчислює динамічну місткість зони для поточного стану редактора (із стелею HARD_CAP = 1000). */
+export function getEffectiveZoneLimit(
+  state: Pick<
+    ZoneEditorState,
+    'zone' | 'zoneType' | 'settings' | 'gridStepM' | 'snapToGrid' | 'rowTool' | 'fillTool' | 'plants'
+  >,
+  options?: { plantSizeM?: number; stepXM?: number; stepYM?: number },
+): number {
+  const baseGrid = computeZoneCapacity({
+    widthM: state.zone.widthM,
+    heightM: state.zone.heightM,
+    cellSizeM: state.gridStepM,
+    zoneType: state.zoneType,
+    settings: state.settings,
+    hardCap: ZONE_PLANTS_HARD_CAP,
+  });
+
+  if (typeof options?.stepXM === 'number' && options.stepXM > 0) {
+    return computeZoneCapacity({
+      widthM: state.zone.widthM,
+      heightM: state.zone.heightM,
+      cellSizeM: options.stepXM,
+      cellHeightM: options.stepYM ?? options.stepXM,
+      zoneType: state.zoneType,
+      settings: state.settings,
+      hardCap: ZONE_PLANTS_HARD_CAP,
+    });
+  }
+
+  if (typeof options?.plantSizeM === 'number' && options.plantSizeM > 0) {
+    const inferred = inferServerCellSizeM(state.gridStepM, [options.plantSizeM]);
+    if (inferred < state.gridStepM - 1e-6) {
+      return computeZoneCapacity({
+        widthM: state.zone.widthM,
+        heightM: state.zone.heightM,
+        cellSizeM: inferred,
+        zoneType: state.zoneType,
+        settings: state.settings,
+        hardCap: ZONE_PLANTS_HARD_CAP,
+      });
+    }
+  }
+
+  if (!state.snapToGrid && state.fillTool.active) {
+    return computeZoneCapacity({
+      widthM: state.zone.widthM,
+      heightM: state.zone.heightM,
+      cellSizeM: state.fillTool.spacingXCm / 100,
+      cellHeightM: state.fillTool.spacingYCm / 100,
+      zoneType: state.zoneType,
+      settings: state.settings,
+      hardCap: ZONE_PLANTS_HARD_CAP,
+    });
+  }
+
+  if (!state.snapToGrid && state.rowTool.active) {
+    return computeZoneCapacity({
+      widthM: state.zone.widthM,
+      heightM: state.zone.heightM,
+      cellSizeM: state.rowTool.spacingCm / 100,
+      zoneType: state.zoneType,
+      settings: state.settings,
+      hardCap: ZONE_PLANTS_HARD_CAP,
+    });
+  }
+
+  return baseGrid;
 }
 
 function newClientId(): string {
@@ -365,6 +482,21 @@ function createInitialZoneEditorData() {
     editRevision: 0,
     lastError: null as string | null,
     lastBlockReason: null as BlockReason,
+    rowTool: {
+      active: false,
+      template: null,
+      spacingCm: DEFAULT_ROW_SPACING_CM,
+    } as RowToolState,
+    fillTool: {
+      active: false,
+      mode: 'zone',
+      scheme: 'grid',
+      template: null,
+      spacingXCm: DEFAULT_ROW_SPACING_CM,
+      spacingYCm: DEFAULT_ROW_SPACING_CM,
+      rotated: false,
+      areaRect: null,
+    } as FillToolState,
     history: { past: [] as Snapshot[], future: [] as Snapshot[] },
   };
 }
@@ -480,18 +612,24 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     );
     for (const plant of withCoords) {
       if (Number.isFinite(plant.positionX) && Number.isFinite(plant.positionY)) {
+        const isCustomRowSize =
+          Number.isFinite(plant.size) &&
+          plant.size >= MIN_PLANT_SIZE_M &&
+          plant.size <= cellSize + 1e-6 &&
+          Math.abs(plant.size - DEFAULT_PLANT_SIZE_M) > 1e-4;
+        const effectiveSize = isCustomRowSize ? plant.size : cellSize;
         const clamped = clampToZone({
           x: plant.positionX,
           y: plant.positionY,
           widthM: zone.widthM,
           heightM: zone.heightM,
-          sizeM: cellSize,
+          sizeM: effectiveSize,
           zoneType,
           settings,
         });
         const sized: CanvasPlant = {
           ...plant,
-          size: cellSize,
+          size: effectiveSize,
           positionX: clamped.x,
           positionY: clamped.y,
           dirty: false,
@@ -540,6 +678,21 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       saveStatus: missingCoords.length > 0 ? 'dirty' : sameZone ? prev.saveStatus : 'idle',
       editRevision: missingCoords.length > 0 ? prev.editRevision + 1 : sameZone ? prev.editRevision : 0,
       lastError: sameZone ? prev.lastError : null,
+      rowTool: sameZone
+        ? prev.rowTool
+        : { active: false, template: null, spacingCm: DEFAULT_ROW_SPACING_CM },
+      fillTool: sameZone
+        ? prev.fillTool
+        : {
+            active: false,
+            mode: 'zone',
+            scheme: 'grid',
+            template: null,
+            spacingXCm: DEFAULT_ROW_SPACING_CM,
+            spacingYCm: DEFAULT_ROW_SPACING_CM,
+            rotated: false,
+            areaRect: null,
+          },
       history: sameZone ? prev.history : { past: [], future: [] },
       view: sameZone ? prev.view : { scale: 1, offsetX: 0, offsetY: 0 },
     });
@@ -549,11 +702,249 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
 
   setCatalog: (patch) => set((state) => ({ catalog: { ...state.catalog, ...patch } })),
 
+  setRowMode: (active, template) =>
+    set((state) => {
+      if (template !== undefined) {
+        const nextSpacing = template
+          ? clampRowSpacingCm(template.spacingCm ?? DEFAULT_ROW_SPACING_CM)
+          : state.rowTool.spacingCm;
+        return {
+          rowTool: {
+            active,
+            template,
+            spacingCm: nextSpacing,
+          },
+          fillTool: active ? { ...state.fillTool, active: false, areaRect: null } : state.fillTool,
+          selectedId: active ? null : state.selectedId,
+        };
+      }
+      return {
+        rowTool: {
+          ...state.rowTool,
+          active,
+        },
+        fillTool: active ? { ...state.fillTool, active: false, areaRect: null } : state.fillTool,
+        selectedId: active ? null : state.selectedId,
+      };
+    }),
+
+  setRowTemplate: (template) =>
+    set((state) => ({
+      rowTool: {
+        ...state.rowTool,
+        template,
+        spacingCm: clampRowSpacingCm(template.spacingCm ?? DEFAULT_ROW_SPACING_CM),
+      },
+    })),
+
+  setRowSpacingCm: (cm) =>
+    set((state) => ({
+      rowTool: {
+        ...state.rowTool,
+        spacingCm: clampRowSpacingCm(cm),
+      },
+    })),
+
+  addPlantRow: (template, positions, plantSizeM) => {
+    const state = get();
+    const active = Object.values(state.plants).filter((p) => !p.deleted);
+    const effectiveLimit = getEffectiveZoneLimit(state, { plantSizeM });
+    const remaining = Math.max(0, effectiveLimit - active.length);
+    if (remaining <= 0) {
+      set({ lastBlockReason: effectiveLimit >= ZONE_PLANTS_HARD_CAP ? 'limit' : 'full' });
+      return 0;
+    }
+    const truncated = positions.length > remaining;
+    const toPlace = truncated ? positions.slice(0, remaining) : positions;
+    if (toPlace.length === 0) {
+      return 0;
+    }
+
+    const maxCellSize = plantSizeForZone(state);
+    const resolvedSizeM =
+      typeof plantSizeM === 'number' &&
+      Number.isFinite(plantSizeM) &&
+      plantSizeM >= MIN_PLANT_SIZE_M &&
+      plantSizeM <= maxCellSize + 1e-6
+        ? plantSizeM
+        : maxCellSize;
+
+    const runningNames = active.map((p) => p.name);
+    const nextPlants: Record<string, CanvasPlant> = { ...state.plants };
+
+    for (let i = 0; i < toPlace.length; i += 1) {
+      const pt = toPlace[i];
+      const clamped = clampToZone({
+        x: pt.x,
+        y: pt.y,
+        widthM: state.zone.widthM,
+        heightM: state.zone.heightM,
+        sizeM: resolvedSizeM,
+        zoneType: state.zoneType,
+        settings: state.settings,
+      });
+      const clientId = newClientId();
+      const name = nextClonePlantName(template.name, runningNames);
+      runningNames.push(name);
+      nextPlants[clientId] = {
+        id: clientId,
+        clientId,
+        isNew: true,
+        dirty: true,
+        plantTypeId: template.id,
+        name,
+        variety: null,
+        description: null,
+        quantity: 1,
+        positionX: clamped.x,
+        positionY: clamped.y,
+        size: resolvedSizeM,
+        rotation: 0,
+        plantedAt: null,
+        status: 'PLANNED',
+        version: 1,
+        plantType: {
+          id: template.id,
+          name: template.name,
+          scientificName: template.scientificName,
+          category: template.category,
+          iconKey: template.iconKey,
+          spacingCm: template.spacingCm,
+        },
+        openProblemsCount: 0,
+      };
+    }
+
+    set({
+      ...pushHistory(state),
+      plants: nextPlants,
+      selectedId: null,
+      saveStatus: 'dirty',
+      editRevision: state.editRevision + 1,
+      lastBlockReason: truncated ? 'limit' : null,
+    });
+    return toPlace.length;
+  },
+
+  setFillMode: (active, template) =>
+    set((state) => {
+      if (template !== undefined) {
+        const nextSpacing = template
+          ? clampRowSpacingCm(template.spacingCm ?? DEFAULT_ROW_SPACING_CM)
+          : state.fillTool.spacingXCm;
+        return {
+          fillTool: {
+            ...state.fillTool,
+            active,
+            template,
+            spacingXCm: template ? nextSpacing : state.fillTool.spacingXCm,
+            spacingYCm: template ? nextSpacing : state.fillTool.spacingYCm,
+            areaRect: null,
+          },
+          rowTool: active ? { ...state.rowTool, active: false } : state.rowTool,
+          selectedId: active ? null : state.selectedId,
+        };
+      }
+      return {
+        fillTool: {
+          ...state.fillTool,
+          active,
+          areaRect: null,
+        },
+        rowTool: active ? { ...state.rowTool, active: false } : state.rowTool,
+        selectedId: active ? null : state.selectedId,
+      };
+    }),
+
+  setFillTemplate: (template) =>
+    set((state) => {
+      const nextSpacing = clampRowSpacingCm(template.spacingCm ?? DEFAULT_ROW_SPACING_CM);
+      return {
+        fillTool: {
+          ...state.fillTool,
+          template,
+          spacingXCm: nextSpacing,
+          spacingYCm: nextSpacing,
+        },
+      };
+    }),
+
+  setFillTargetMode: (mode) =>
+    set((state) => ({
+      fillTool: {
+        ...state.fillTool,
+        mode,
+        areaRect: null,
+      },
+    })),
+
+  setFillScheme: (scheme) =>
+    set((state) => ({
+      fillTool: {
+        ...state.fillTool,
+        scheme,
+      },
+    })),
+
+  setFillSpacingXCm: (cm) =>
+    set((state) => ({
+      fillTool: {
+        ...state.fillTool,
+        spacingXCm: clampRowSpacingCm(cm),
+      },
+    })),
+
+  setFillSpacingYCm: (cm) =>
+    set((state) => ({
+      fillTool: {
+        ...state.fillTool,
+        spacingYCm: clampRowSpacingCm(cm),
+      },
+    })),
+
+  toggleFillRotation: () =>
+    set((state) => ({
+      fillTool: {
+        ...state.fillTool,
+        rotated: !state.fillTool.rotated,
+      },
+    })),
+
+  setFillAreaRect: (rect) =>
+    set((state) => ({
+      fillTool: {
+        ...state.fillTool,
+        areaRect: rect,
+      },
+    })),
+
+  fillZone: (template, positions, plantSizeM) => {
+    const created = get().addPlantRow(template, positions, plantSizeM);
+    if (created > 0) {
+      set((state) => ({
+        fillTool: {
+          ...state.fillTool,
+          active: false,
+          areaRect: null,
+        },
+      }));
+    }
+    return created;
+  },
+
   addPlantFromType: (type, at) => {
     const state = get();
     const active = Object.values(state.plants).filter((p) => !p.deleted);
-    if (active.length >= ENTITY_LIMITS.maxPlantsPerZone) {
-      set({ lastBlockReason: 'limit' });
+    const gridCapacity = computeZoneCapacity({
+      widthM: state.zone.widthM,
+      heightM: state.zone.heightM,
+      cellSizeM: state.gridStepM,
+      zoneType: state.zoneType,
+      settings: state.settings,
+      hardCap: ZONE_PLANTS_HARD_CAP,
+    });
+    if (active.length >= gridCapacity) {
+      set({ lastBlockReason: gridCapacity >= ZONE_PLANTS_HARD_CAP ? 'limit' : 'full' });
       return false;
     }
     const sizeM = plantSizeForZone(state);
@@ -619,7 +1010,14 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     if (!plant || plant.deleted) {
       return;
     }
-    const sizeM = plantSizeForZone(state);
+    const maxCellSize = plantSizeForZone(state);
+    const sizeM =
+      Number.isFinite(plant.size) &&
+      plant.size >= MIN_PLANT_SIZE_M &&
+      plant.size <= maxCellSize + 1e-6 &&
+      Math.abs(plant.size - DEFAULT_PLANT_SIZE_M) > 1e-4
+        ? plant.size
+        : maxCellSize;
     const placed = computePlacement(state, xM, yM, sizeM, false);
     const active = Object.values(state.plants).filter((p) => !p.deleted);
     if (overlapsAnyPlant(active, placed.x, placed.y, sizeM * 0.85, id)) {
@@ -636,7 +1034,14 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
     if (!plant || plant.deleted) {
       return;
     }
-    const sizeM = plantSizeForZone(state);
+    const maxCellSize = plantSizeForZone(state);
+    const sizeM =
+      Number.isFinite(plant.size) &&
+      plant.size >= MIN_PLANT_SIZE_M &&
+      plant.size <= maxCellSize + 1e-6 &&
+      Math.abs(plant.size - DEFAULT_PLANT_SIZE_M) > 1e-4
+        ? plant.size
+        : maxCellSize;
     const placed = computePlacement(state, xM, yM, sizeM, options?.snap ?? state.snapToGrid);
     const active = Object.values(state.plants).filter((p) => !p.deleted);
     if (overlapsAnyPlant(active, placed.x, placed.y, sizeM * 0.85, id)) {
@@ -680,8 +1085,16 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       return false;
     }
     const active = Object.values(state.plants).filter((p) => !p.deleted);
-    if (active.length >= ENTITY_LIMITS.maxPlantsPerZone) {
-      set({ lastBlockReason: 'limit' });
+    const gridCapacity = computeZoneCapacity({
+      widthM: state.zone.widthM,
+      heightM: state.zone.heightM,
+      cellSizeM: state.gridStepM,
+      zoneType: state.zoneType,
+      settings: state.settings,
+      hardCap: ZONE_PLANTS_HARD_CAP,
+    });
+    if (active.length >= gridCapacity) {
+      set({ lastBlockReason: gridCapacity >= ZONE_PLANTS_HARD_CAP ? 'limit' : 'full' });
       return false;
     }
     const sizeM = plantSizeForZone(state);

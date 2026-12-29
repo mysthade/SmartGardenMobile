@@ -1,6 +1,11 @@
 import {
+  ENTITY_LIMITS,
+  ZONE_PLANTS_HARD_CAP,
   clampToZone,
+  computeZoneCapacity,
   getGreenhousePathBounds,
+  getZoneWarningThreshold,
+  inferServerCellSizeM,
   isInsideAllowedArea,
   isInsideZone,
   normalizePlantPlacement,
@@ -169,5 +174,88 @@ describe('zone geometry', () => {
     expect(screenToWorld(screenA, viewA).y).toBeCloseTo(world.y);
     const screenB = worldToScreen(world, viewB);
     expect(screenToWorld(screenB, viewB).x).toBeCloseTo(world.x);
+  });
+
+  it('computeZoneCapacity calculates rectangle, greenhouse, ellipse, fallback, and HARD_CAP', () => {
+    // 10×11 м: resolveGridCellSizeM = 1 м → 110 клітинок (більше старого фіксованого 100!)
+    expect(
+      computeZoneCapacity({
+        widthM: 10,
+        heightM: 11,
+        zoneType: 'BED',
+      }),
+    ).toBe(110);
+
+    // 10×20 м: клітинка 2 м → 5×10 = 50 клітинок
+    expect(
+      computeZoneCapacity({
+        widthM: 10,
+        heightM: 20,
+        zoneType: 'BED',
+      }),
+    ).toBe(50);
+
+    // Теплиця з центральною доріжкою має меншу місткість, ніж прямокутник того ж розміру
+    const ghRect = computeZoneCapacity({
+      widthM: 6,
+      heightM: 10,
+      cellSizeM: 1,
+      zoneType: 'BED',
+    });
+    const ghWithPath = computeZoneCapacity({
+      widthM: 6,
+      heightM: 10,
+      cellSizeM: 1,
+      zoneType: 'GREENHOUSE',
+      settings: { type: 'GREENHOUSE', innerBedCount: 2, pathWidthM: 0.8, entrance: 'south' },
+    });
+    expect(ghWithPath).toBeLessThan(ghRect);
+    expect(ghWithPath).toBeGreaterThan(0);
+
+    // Еліптична клумба: рахуються клітинки, чиї центри всередині еліпса (< прямокутника)
+    const ellipseRect = computeZoneCapacity({
+      widthM: 6,
+      heightM: 4,
+      cellSizeM: 1,
+      zoneType: 'FLOWERBED',
+      settings: { type: 'FLOWERBED', shape: 'rect' },
+    });
+    const ellipse = computeZoneCapacity({
+      widthM: 6,
+      heightM: 4,
+      cellSizeM: 1,
+      zoneType: 'FLOWERBED',
+      settings: { type: 'FLOWERBED', shape: 'ellipse' },
+    });
+    expect(ellipse).toBeLessThan(ellipseRect);
+    expect(ellipse).toBeGreaterThan(0);
+
+    // Без геометрії → фолбек на deprecated ENTITY_LIMITS.maxPlantsPerZone (100)
+    expect(
+      computeZoneCapacity({
+        widthM: null,
+        heightM: null,
+        zoneType: 'BED',
+      }),
+    ).toBe(ENTITY_LIMITS.maxPlantsPerZone);
+
+    // Патологічна зона 50×50 м із кроком 5 см → обмеження ZONE_PLANTS_HARD_CAP = 1000
+    expect(
+      computeZoneCapacity({
+        widthM: 50,
+        heightM: 50,
+        cellSizeM: 0.05,
+        zoneType: 'FIELD',
+      }),
+    ).toBe(ZONE_PLANTS_HARD_CAP);
+
+    // Поріг 80% попередження
+    expect(getZoneWarningThreshold(110)).toBe(88);
+    expect(getZoneWarningThreshold(1000)).toBe(800);
+
+    // inferServerCellSizeM
+    expect(inferServerCellSizeM(2, [1.48])).toBe(2);
+    expect(inferServerCellSizeM(2, [0.12])).toBeCloseTo(0.12 / 0.82, 4);
+    expect(inferServerCellSizeM(2, [0.01])).toBe(0.05);
   });
 });
