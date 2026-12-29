@@ -1,5 +1,6 @@
-import { memo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
+import { PlantPhotoAvatar } from '@/src/components/ui/PlantPhotoAvatar';
 import {
   ActivityIndicator,
   Modal,
@@ -11,13 +12,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { X } from 'lucide-react-native';
+import { Search, X } from 'lucide-react-native';
 import type { PlantTypeDto } from '@smart-garden/types';
 import { useI18n } from '../../../../i18n';
 import { useModalSafePadding } from '../../../../hooks/use-responsive';
 import { getPlantStatusInfo } from '../../lib/gardens-helpers';
 
 type Theme = {
+  name?: string;
   pn: string;
   bd: string;
   tx: string;
@@ -65,6 +67,19 @@ function AddPlantModalInner({
 }: AddPlantModalProps) {
   const { t } = useI18n();
   const { bottomPadding, topPadding } = useModalSafePadding();
+  const [cropSearch, setCropSearch] = useState('');
+  const isDark = theme.name === 'dark';
+
+  const filteredPlantTypes = useMemo(() => {
+    const q = cropSearch.trim().toLowerCase();
+    if (!q) return plantTypes;
+    return plantTypes.filter(
+      (pt) =>
+        pt.name.toLowerCase().includes(q) ||
+        (pt.scientificName?.toLowerCase().includes(q) ?? false),
+    );
+  }, [cropSearch, plantTypes]);
+
   if (!open) return null;
 
   return (
@@ -95,9 +110,24 @@ function AddPlantModalInner({
             <Text style={[styles.fieldLabel, { color: theme.mu }]}>
               {t('gardens.modal.addPlant.cropLabel')}
             </Text>
+            <View
+              style={[
+                styles.cropSearchRow,
+                { borderColor: theme.bd, backgroundColor: theme.bg },
+              ]}
+            >
+              <Search size={14} color={theme.mu} />
+              <TextInput
+                style={[styles.cropSearchInput, { color: theme.tx }]}
+                value={cropSearch}
+                onChangeText={setCropSearch}
+                placeholder={t('zoneEditor.catalog.searchPlaceholder')}
+                placeholderTextColor={theme.mu}
+              />
+            </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
               <View style={styles.typesRow}>
-                {plantTypes.slice(0, 15).map((pt) => {
+                {filteredPlantTypes.map((pt) => {
                   const isSelected = plantTypeId === pt.id;
                   return (
                     <Pressable
@@ -111,6 +141,15 @@ function AddPlantModalInner({
                       ]}
                       onPress={() => onChangePlantTypeId(pt.id, pt.name)}
                     >
+                      <PlantPhotoAvatar
+                        name={pt.name}
+                        scientificName={pt.scientificName}
+                        category={pt.category}
+                        size={28}
+                        borderWidth={1}
+                        borderColor={isSelected ? 'rgba(255,255,255,0.6)' : undefined}
+                        isDark={isDark}
+                      />
                       <Text style={[styles.typeChipText, { color: isSelected ? '#fff' : theme.tx }]}>
                         {pt.name}
                       </Text>
@@ -229,11 +268,30 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
   },
+  cropSearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginBottom: 8,
+  },
+  cropSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    padding: 0,
+  },
   typesRow: { flexDirection: 'row', gap: 8 },
   typeChip: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingVertical: 5,
+    paddingLeft: 5,
+    paddingRight: 12,
+    borderRadius: 999,
     borderWidth: 1,
   },
   typeChipText: { fontSize: 13, fontWeight: '600' },

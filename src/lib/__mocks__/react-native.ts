@@ -40,6 +40,7 @@ function createMockComponent(name: string) {
 
 export const View = createMockComponent('View');
 export const Text = createMockComponent('Text');
+export const Image = createMockComponent('Image');
 export const TextInput = createMockComponent('TextInput');
 export const Pressable = React.forwardRef<unknown, Record<string, unknown>>((props, ref) => {
   const resolvedStyle =
@@ -73,6 +74,8 @@ export const Easing = {
   ease: (t: number) => t,
   linear: (t: number) => t,
   inOut: (fn: (t: number) => number) => fn,
+  out: (fn: (t: number) => number) => fn,
+  bezier: () => (t: number) => t,
 };
 
 const createAnimation = () => ({

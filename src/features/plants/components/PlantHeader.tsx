@@ -4,6 +4,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react-native';
 import type { PlantDto } from '@smart-garden/types';
 import type { ThemeTokens } from '@/src/theme/tokens';
 import { useI18n } from '@/src/i18n';
+import { PlantPhotoAvatar } from '@/src/components/ui/PlantPhotoAvatar';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
 import { getStatusMeta } from '../lib/plant-helpers';
 
@@ -38,6 +39,17 @@ function PlantHeaderInner({
         >
           <ArrowLeft size={20} color={theme.tx} />
         </Pressable>
+
+        {plant ? (
+          <PlantPhotoAvatar
+            name={plant.name}
+            scientificName={plant.plantType?.scientificName}
+            category={plant.plantType?.category}
+            imageUrl={plant.mainImageUrl}
+            size={42}
+            isDark={theme.name === 'dark'}
+          />
+        ) : null}
 
         <View style={styles.titleWrapper}>
           <Text

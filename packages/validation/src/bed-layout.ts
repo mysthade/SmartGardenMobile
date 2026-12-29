@@ -57,7 +57,7 @@ export const createPlantTypeSchema = z.object({
 export const listPlantTypesQuerySchema = z.object({
   q: z.string().max(200).optional(),
   category: plantTypeCategorySchema.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: z.coerce.number().int().min(1).max(250).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });
 
