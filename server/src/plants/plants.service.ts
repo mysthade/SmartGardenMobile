@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { MessageResponse, PaginatedResponse, PlantDto } from '@smart-garden/types';
-import type { CreatePlantInput, ListPlantsQuery, UpdatePlantInput } from '@smart-garden/validation';
+import {
+  ENTITY_LIMITS,
+  type CreatePlantInput,
+  type ListPlantsQuery,
+  type UpdatePlantInput,
+} from '@smart-garden/validation';
 import { conflict, notFound, validationError } from '../common/errors/http-errors';
 import { toPlantDto } from '../common/mappers/garden.mapper';
 import { buildPaginationMeta, decodeCursor, takePage } from '../common/utils/pagination.util';
@@ -17,6 +22,14 @@ export class PlantsService {
 
   async create(ownerId: string, zoneId: string, input: CreatePlantInput): Promise<PlantDto> {
     await this.ownership.requireZone(zoneId, ownerId);
+    const existingCount = await this.prisma.plant.count({
+      where: { zoneId, deletedAt: null },
+    });
+    if (existingCount >= ENTITY_LIMITS.maxPlantsPerZone) {
+      throw validationError({
+        plant: [`Максимум ${ENTITY_LIMITS.maxPlantsPerZone} рослин в одній зоні`],
+      });
+    }
     await this.requirePlantType(input.plantTypeId, ownerId);
 
     const plant = await this.prisma.plant.create({

@@ -65,6 +65,15 @@ function ZoneCardInner({
   const { t } = useI18n();
   const [contentWidth, setContentWidth] = useState(0);
   const hasHarvestable = plants.some((p) => p.status === 'HARVESTING' || p.status === 'FRUITING');
+  const dimsText =
+    zone.width && zone.height
+      ? `${Number(zone.width)}×${Number(zone.height)} ${t('zoneEditor.detail.unitM')}`
+      : null;
+  const displayArea = zone.area
+    ? String(Number(zone.area))
+    : zone.width && zone.height
+      ? String(Math.round(Number(zone.width) * Number(zone.height) * 100) / 100)
+      : null;
 
   return (
     <View style={[styles.zoneBlock, { backgroundColor: theme.pn, borderColor: theme.bd }]}>
@@ -109,7 +118,8 @@ function ZoneCardInner({
               </View>
               <Text style={[styles.zoneMeta, { color: theme.mu }]} numberOfLines={2}>
                 {t('gardens.zone.metaType', { type: getZoneTypeLabel(zone.type) })}
-                {zone.area ? ` • ${zone.area} ${t('units.sqM')}` : ''}
+                {dimsText ? ` • ${dimsText}` : ''}
+                {displayArea ? ` • ${displayArea} ${t('units.sqM')}` : ''}
                 {t('gardens.zone.metaPlants', { count: plants.length })}
               </Text>
             </View>

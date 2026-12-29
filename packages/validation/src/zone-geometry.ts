@@ -181,8 +181,14 @@ function isOnGreenhousePath(
 ): boolean {
   const path = getGreenhousePathBounds(widthM, heightM, settings);
   const r = Math.max(sizeM, 0) / 2;
-  // Marker intersects the path strip
-  return x + r > path.minX && x - r < path.maxX && y + r > path.minY && y - r < path.maxY;
+  const EPS = 1e-9;
+  // Marker intersects the path strip (with IEEE-754 tolerance so exact boundary x = path.maxX + r is allowed)
+  return (
+    x + r > path.minX + EPS &&
+    x - r < path.maxX - EPS &&
+    y + r > path.minY + EPS &&
+    y - r < path.maxY - EPS
+  );
 }
 
 function clampOffGreenhousePath(

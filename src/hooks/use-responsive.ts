@@ -10,6 +10,7 @@ export interface ResponsiveLayout {
   isTablet: boolean;
   isLandscape: boolean;
   isShortViewport: boolean;
+  safeHorizontalInset: number;
   horizontalPadding: number;
   contentMaxWidth: number | undefined;
   narrowMaxWidth: number | undefined;
@@ -21,14 +22,22 @@ export interface ResponsiveLayout {
   modalSheetStyle: ViewStyle;
 }
 
-export function computeResponsiveLayout(width: number, height: number): ResponsiveLayout {
+export function computeResponsiveLayout(
+  width: number,
+  height: number,
+  safeInsets?: { left?: number; right?: number },
+): ResponsiveLayout {
   const isCompact = width < 360;
   const isWide = width >= 600;
   const isTablet = width >= 768;
   const isLandscape = width > height;
   const isShortViewport = height < 520;
+  const safeHorizontalInset = isLandscape
+    ? Math.max(safeInsets?.left ?? 0, safeInsets?.right ?? 0)
+    : 0;
 
-  const horizontalPadding = isCompact ? 12 : isTablet ? 24 : 18;
+  const baseHorizontalPadding = isCompact ? 12 : isTablet ? 24 : 18;
+  const horizontalPadding = baseHorizontalPadding + safeHorizontalInset;
   const contentMaxWidth = isTablet ? 840 : undefined;
   const narrowMaxWidth = isWide ? 640 : undefined;
   const modalMaxWidth = isWide ? 560 : undefined;
@@ -58,6 +67,7 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
     isTablet,
     isLandscape,
     isShortViewport,
+    safeHorizontalInset,
     horizontalPadding,
     contentMaxWidth,
     narrowMaxWidth,
@@ -72,7 +82,11 @@ export function computeResponsiveLayout(width: number, height: number): Responsi
 
 export function useResponsiveLayout(): ResponsiveLayout {
   const { width, height } = useWindowDimensions();
-  return useMemo(() => computeResponsiveLayout(width, height), [width, height]);
+  const insets = useSafeAreaInsets();
+  return useMemo(
+    () => computeResponsiveLayout(width, height, { left: insets.left, right: insets.right }),
+    [width, height, insets.left, insets.right],
+  );
 }
 
 /**
@@ -93,6 +107,7 @@ export function useModalSafePadding(extra = 16) {
   return {
     bottomPadding: computeModalBottomPadding(insets.bottom, extra),
     topPadding: Math.max(insets.top + 8, 16),
+    horizontalPadding: Math.max(insets.left, insets.right),
     insets,
   };
 }

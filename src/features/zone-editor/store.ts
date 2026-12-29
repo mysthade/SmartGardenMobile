@@ -13,6 +13,7 @@ import type {
 } from '@smart-garden/types';
 import {
   DEFAULT_PLANT_SIZE_M,
+  ENTITY_LIMITS,
   defaultZoneSettings,
   parseZoneSettings,
   type ZoneSettingsInput,
@@ -83,11 +84,11 @@ export type ZoneEditorState = {
   hydrate: (layout: BedLayoutDto) => void;
   select: (id: string | null) => void;
   setCatalog: (patch: Partial<ZoneEditorState['catalog']>) => void;
-  addPlantFromType: (type: PlantTypeDto, at: { x: number; y: number }) => void;
+  addPlantFromType: (type: PlantTypeDto, at: { x: number; y: number }) => boolean;
   commitPlantPosition: (id: string, xM: number, yM: number, options?: { snap?: boolean }) => void;
   previewPlantPosition: (id: string, xM: number, yM: number) => void;
   updatePlantFields: (id: string, patch: Partial<CanvasPlant>) => void;
-  duplicateSelected: () => void;
+  duplicateSelected: () => boolean;
   deleteSelected: () => void;
   setView: (patch: Partial<ZoneEditorState['view']>) => void;
   zoomBy: (factor: number) => void;
@@ -211,8 +212,12 @@ function findFreeSpot(
   const active = existing.filter(
     (p) => !p.deleted && Number.isFinite(p.positionX) && Number.isFinite(p.positionY),
   );
-  // Швидкий фільтр для повністю зайнятих рівнів: уникаємо повторних O(N) перевірок для вже закріплених координат.
-  const isBedWithoutAisle = settings.type !== 'GREENHOUSE';
+  // Швидкий фільтр для повністю зайнятих рівнів: уникаємо повторних O(N) перевірок для прямокутних зон без доріжки.
+  const isRectangularAllowedArea =
+    settings.type === 'BED' ||
+    settings.type === 'ORCHARD' ||
+    settings.type === 'FIELD' ||
+    ((settings.type === 'FLOWERBED' || settings.type === 'OTHER') && settings.shape === 'rect');
 
   let checked = 0;
   for (const div of divisors) {
@@ -249,7 +254,7 @@ function findFreeSpot(
           continue;
         }
         if (
-          !isBedWithoutAisle &&
+          !isRectangularAllowedArea &&
           !isInsideAllowedArea({
             x: cx,
             y: cy,
@@ -405,9 +410,12 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
 
   addPlantFromType: (type, at) => {
     const state = get();
+    const active = Object.values(state.plants).filter((p) => !p.deleted);
+    if (active.length >= ENTITY_LIMITS.maxPlantsPerZone) {
+      return false;
+    }
     const sizeM = plantSizeForZone(state);
     let placed = computePlacement(state, at.x, at.y, sizeM, true);
-    const active = Object.values(state.plants).filter((p) => !p.deleted);
     const minDistSq = (Math.max(state.gridStepM * 0.55, sizeM * 0.85)) ** 2;
     const overlapsExisting = active.some((p) => {
       const dx = p.positionX - placed.x;
@@ -457,6 +465,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       saveStatus: 'dirty',
       editRevision: state.editRevision + 1,
     });
+    return true;
   },
 
   previewPlantPosition: (id, xM, yM) => {
@@ -509,14 +518,17 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
   duplicateSelected: () => {
     const state = get();
     if (!state.selectedId) {
-      return;
+      return false;
     }
     const source = state.plants[state.selectedId];
     if (!source || source.deleted) {
-      return;
+      return false;
+    }
+    const active = Object.values(state.plants).filter((p) => !p.deleted);
+    if (active.length >= ENTITY_LIMITS.maxPlantsPerZone) {
+      return false;
     }
     const sizeM = plantSizeForZone(state);
-    const active = Object.values(state.plants).filter((p) => !p.deleted);
     let placed = computePlacement(
       state,
       source.positionX + state.gridStepM,
@@ -559,6 +571,7 @@ export const useZoneEditorStore = create<ZoneEditorState>((set, get) => ({
       saveStatus: 'dirty',
       editRevision: state.editRevision + 1,
     });
+    return true;
   },
 
   deleteSelected: () => {

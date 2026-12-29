@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { ENTITY_LIMITS } from '@smart-garden/validation';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import { useI18n } from '../../../../i18n';
 import { useModalSafePadding } from '../../../../hooks/use-responsive';
@@ -22,6 +23,7 @@ type Theme = {
   mu: string;
   bg: string;
   ac: string;
+  danger?: string;
 };
 
 type AddGardenModalProps = {
@@ -29,6 +31,7 @@ type AddGardenModalProps = {
   name: string;
   location: string;
   area: string;
+  error?: string | null;
   loading: boolean;
   theme: Theme;
   onChangeName: (v: string) => void;
@@ -43,6 +46,7 @@ function AddGardenModalInner({
   name,
   location,
   area,
+  error,
   loading,
   theme,
   onChangeName,
@@ -53,7 +57,30 @@ function AddGardenModalInner({
 }: AddGardenModalProps) {
   const { t } = useI18n();
   const { bottomPadding, topPadding } = useModalSafePadding();
+
+  const areaError = useMemo(() => {
+    const trimmed = area.trim().replace(',', '.');
+    if (!trimmed) {
+      return null;
+    }
+    const num = Number(trimmed);
+    if (
+      !Number.isFinite(num) ||
+      num < ENTITY_LIMITS.minGardenAreaSqM ||
+      num > ENTITY_LIMITS.maxGardenAreaSqM
+    ) {
+      return t('gardens.modal.addGarden.areaInvalid', {
+        min: ENTITY_LIMITS.minGardenAreaSqM,
+        max: ENTITY_LIMITS.maxGardenAreaSqM.toLocaleString('uk-UA'),
+      });
+    }
+    return null;
+  }, [area, t]);
+
   if (!open) return null;
+
+  const displayError = areaError ?? error;
+  const submitDisabled = !name.trim() || loading || Boolean(areaError);
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
@@ -108,14 +135,26 @@ function AddGardenModalInner({
             style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
             value={area}
             onChangeText={onChangeArea}
-            keyboardType="numeric"
+            keyboardType="decimal-pad"
             placeholder={t('gardens.modal.addGarden.areaPlaceholder')}
             placeholderTextColor={theme.mu}
           />
+          <Text style={[styles.hintText, { color: theme.mu }]}>
+            {t('gardens.modal.addGarden.areaHint', {
+              min: ENTITY_LIMITS.minGardenAreaSqM,
+              max: ENTITY_LIMITS.maxGardenAreaSqM.toLocaleString('uk-UA'),
+            })}
+          </Text>
+
+          {displayError ? (
+            <Text style={[styles.errorText, { color: theme.danger ?? '#d64545' }]}>
+              {displayError}
+            </Text>
+          ) : null}
 
           <Pressable
-            style={[styles.submitModalBtn, { backgroundColor: theme.ac, opacity: !name.trim() ? 0.6 : 1 }]}
-            disabled={!name.trim() || loading}
+            style={[styles.submitModalBtn, { backgroundColor: theme.ac, opacity: submitDisabled ? 0.6 : 1 }]}
+            disabled={submitDisabled}
             onPress={onSubmit}
           >
             {loading ? (
@@ -165,6 +204,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
   },
+  hintText: { fontSize: 12, marginTop: 6 },
+  errorText: { fontSize: 13, marginTop: 10, textAlign: 'center' },
   submitModalBtn: {
     borderRadius: 14,
     paddingVertical: 14,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -9,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { ENTITY_LIMITS } from '@smart-garden/validation';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search, X } from 'lucide-react-native';
 import { api } from '@/src/lib/api';
@@ -50,7 +52,7 @@ export function PlantCatalogSheet({
   const { t } = useI18n();
   const { width, modalSheetStyle } = useResponsiveLayout();
   const { bottomPadding, topPadding } = useModalSafePadding();
-  const sidePanelWidth = Math.min(280, Math.max(220, Math.round(width * 0.36)));
+  const sidePanelWidth = Math.min(270, Math.max(210, Math.round(width * 0.34)));
   const catalog = useZoneEditorStore((s) => s.catalog);
   const setCatalog = useZoneEditorStore((s) => s.setCatalog);
   const add = useZoneEditorStore((s) => s.addPlantFromType);
@@ -96,12 +98,19 @@ export function PlantCatalogSheet({
       if (!full) {
         return;
       }
-      add(full, centerMeters);
+      const ok = add(full, centerMeters);
+      if (!ok) {
+        Alert.alert(
+          t('zoneEditor.maxPlantsTitle'),
+          t('zoneEditor.maxPlantsMsg', { max: ENTITY_LIMITS.maxPlantsPerZone }),
+        );
+        return;
+      }
       if (!asSidePanel) {
         onClose();
       }
     },
-    [items, add, centerMeters, asSidePanel, onClose],
+    [items, add, centerMeters, asSidePanel, onClose, t],
   );
 
   const content = (

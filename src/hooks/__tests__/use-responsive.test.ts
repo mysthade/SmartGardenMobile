@@ -66,8 +66,21 @@ describe('computeResponsiveLayout', () => {
     expect(layout.isTablet).toBe(true);
     expect(layout.isLandscape).toBe(true);
     expect(layout.isShortViewport).toBe(false);
+    expect(layout.safeHorizontalInset).toBe(0);
     expect(layout.horizontalPadding).toBe(24);
     expect(layout.metricColumns).toBe(4);
+  });
+
+  it('adds horizontal safe-area inset in phone landscape (852x393) and ignores it in portrait', () => {
+    const landscape = computeResponsiveLayout(852, 393, { left: 59, right: 59 });
+    expect(landscape.isLandscape).toBe(true);
+    expect(landscape.safeHorizontalInset).toBe(59);
+    expect(landscape.horizontalPadding).toBe(24 + 59);
+
+    const portrait = computeResponsiveLayout(393, 852, { left: 16, right: 16 });
+    expect(portrait.isLandscape).toBe(false);
+    expect(portrait.safeHorizontalInset).toBe(0);
+    expect(portrait.horizontalPadding).toBe(18);
   });
 });
 

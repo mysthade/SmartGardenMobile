@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthBackground, PrimaryButton } from '@/src/components/auth/auth-chrome';
 import { BackButton, ThemeToggleButton } from '@/src/components/auth/icon-buttons';
@@ -21,6 +21,7 @@ export default function WelcomeScreen() {
     height: windowHeight,
     isCompact,
     isWide,
+    isLandscape,
     isShortViewport,
   } = useResponsiveLayout();
   const wideCardStyle = isWide
@@ -39,6 +40,19 @@ export default function WelcomeScreen() {
 
   return (
     <AuthBackground>
+      <ScrollView
+        scrollEnabled={isLandscape}
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
+        ]}
+      >
       <View
         style={[
           s.screenContent,
@@ -119,6 +133,7 @@ export default function WelcomeScreen() {
           <GhostLoginButton />
         </View>
       </View>
+      </ScrollView>
     </AuthBackground>
   );
 }
@@ -160,6 +175,7 @@ function HintChip({ theme, text }: { theme: ThemeTokens; text: string }) {
 }
 
 const styles = StyleSheet.create({
+  scrollContent: { flexGrow: 1 },
   topRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   spacer: { flex: 1 },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },

@@ -432,4 +432,59 @@ describe('mergeSavedLayout — захист від багів автозбере
   });
 });
 
+describe('ліміт рослин у зоні (100)', () => {
+  it('не дозволяє додати або дублювати понад 100 активних рослин', () => {
+    const layout = {
+      zone: {
+        id: 'z-limit',
+        gardenId: 'g1',
+        name: 'Тест',
+        type: 'BED' as const,
+        width: '10',
+        height: '10',
+        settings: bedSettings,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      garden: { id: 'g1', name: 'Сад' },
+      plants: Array.from({ length: 100 }, (_, i) => ({
+        id: `p-${i}`,
+        zoneId: 'z-limit',
+        plantTypeId: 't1',
+        name: `Рослина ${i}`,
+        variety: null,
+        description: null,
+        quantity: 1,
+        positionX: String(1 + (i % 5) * 2),
+        positionY: String(1 + Math.floor(i / 20) * 2),
+        size: '1.48',
+        rotation: '0',
+        plantedAt: null,
+        status: 'PLANNED' as const,
+        version: 1,
+        createdAt: '',
+        updatedAt: '',
+        plantType: { id: 't1', name: 'Томат', scientificName: '', category: 'VEGETABLE' as const, iconKey: null },
+        openProblemsCount: 0,
+      })),
+    };
+
+    useZoneEditorStore.getState().hydrate(layout as never);
+    const type = {
+      id: 't1',
+      name: 'Огірок',
+      scientificName: null,
+      description: null,
+      category: 'VEGETABLE' as const,
+      iconKey: null,
+      isCustom: false,
+      ownerId: null,
+    };
+
+    expect(useZoneEditorStore.getState().addPlantFromType(type as never, { x: 1, y: 1 })).toBe(false);
+    useZoneEditorStore.getState().select('p-0');
+    expect(useZoneEditorStore.getState().duplicateSelected()).toBe(false);
+    expect(useZoneEditorStore.getState().getActivePlants()).toHaveLength(100);
+  });
+});
+
 

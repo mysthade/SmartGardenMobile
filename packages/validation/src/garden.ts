@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { nonEmptyTrimmedString, paginationQuerySchema, uuidSchema } from './base';
-import { zoneDimensionSchema, zoneSettingsSchema } from './zone-settings';
+import {
+  ENTITY_LIMITS,
+  getZoneTypeLimits,
+  validateZoneDimensions,
+  zoneDimensionSchema,
+  zoneSettingsSchema,
+} from './zone-settings';
 
 export const zoneTypeSchema = z.enum([
   'BED',
@@ -59,13 +65,33 @@ const optionalDateTime = z.preprocess(
     .optional(),
 );
 
+const optionalGardenArea = z.preprocess(
+  emptyToNull,
+  decimalString
+    .refine(
+      (value) => {
+        const num = Number(value);
+        return (
+          Number.isFinite(num) &&
+          num >= ENTITY_LIMITS.minGardenAreaSqM &&
+          num <= ENTITY_LIMITS.maxGardenAreaSqM
+        );
+      },
+      {
+        message: `Площа саду має бути від ${ENTITY_LIMITS.minGardenAreaSqM} до ${ENTITY_LIMITS.maxGardenAreaSqM.toLocaleString('uk-UA')} м²`,
+      },
+    )
+    .nullable()
+    .optional(),
+);
+
 export const createGardenSchema = z.object({
   name: nonEmptyTrimmedString(2, 120),
   description: optionalTrimmed(2000),
   locationName: optionalTrimmed(200),
   latitude: optionalDecimal,
   longitude: optionalDecimal,
-  area: optionalDecimal,
+  area: optionalGardenArea,
 });
 
 export const updateGardenSchema = createGardenSchema
@@ -104,7 +130,56 @@ export const createZoneSchema = z
       });
     }
 
-    if (value.settings?.type === 'BED' && value.width != null && value.height != null) {
+    const limits = getZoneTypeLimits(value.type);
+    const hasWidth = value.width != null;
+    const hasHeight = value.height != null;
+
+    if (hasWidth && hasHeight) {
+      const widthM = Number(value.width);
+      const heightM = Number(value.height);
+      const check = validateZoneDimensions(value.type, widthM, heightM);
+      if (!check.ok) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.message,
+          path: [check.code === 'max_area' ? 'area' : 'width'],
+        });
+      }
+    } else {
+      if (hasWidth) {
+        const widthM = Number(value.width);
+        if (widthM < limits.minSideM - 1e-9 || widthM > limits.maxSideM + 1e-9) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Ширина для цього типу зони має бути ${limits.minSideM}–${limits.maxSideM} м`,
+            path: ['width'],
+          });
+        }
+      }
+      if (hasHeight) {
+        const heightM = Number(value.height);
+        if (heightM < limits.minSideM - 1e-9 || heightM > limits.maxSideM + 1e-9) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Довжина для цього типу зони має бути ${limits.minSideM}–${limits.maxSideM} м`,
+            path: ['height'],
+          });
+        }
+      }
+    }
+
+    if (!hasWidth && !hasHeight && value.area != null) {
+      const areaM = Number(value.area);
+      if (!Number.isFinite(areaM) || areaM <= 0 || areaM > limits.maxAreaSqM + 1e-9) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Площа для цього типу зони має бути до ${limits.maxAreaSqM} м²`,
+          path: ['area'],
+        });
+      }
+    }
+
+    if (value.settings?.type === 'BED' && hasWidth && hasHeight) {
       const widthM = Number(value.width);
       const heightM = Number(value.height);
       if (Number.isFinite(widthM) && Number.isFinite(heightM) && widthM > 0 && heightM > 0) {
@@ -136,6 +211,29 @@ export const updateZoneSchema = z
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Потрібно передати хоча б одне поле',
+  })
+  .superRefine((value, ctx) => {
+    if (value.area != null) {
+      const areaM = Number(value.area);
+      const maxArea = value.type ? getZoneTypeLimits(value.type).maxAreaSqM : 10_000;
+      if (!Number.isFinite(areaM) || areaM <= 0 || areaM > maxArea + 1e-9) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Площа зони має бути від 0.25 до ${maxArea} м²`,
+          path: ['area'],
+        });
+      }
+    }
+    if (value.type && value.width != null && value.height != null) {
+      const check = validateZoneDimensions(value.type, Number(value.width), Number(value.height));
+      if (!check.ok) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: check.message,
+          path: [check.code === 'max_area' ? 'area' : 'width'],
+        });
+      }
+    }
   });
 
 export const zoneIdParamSchema = z.object({

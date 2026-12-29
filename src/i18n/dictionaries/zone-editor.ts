@@ -15,6 +15,9 @@ export const zoneEditorUk = {
   'zoneEditor.retry': 'Повторити',
   'zoneEditor.openCatalogA11y': 'Відкрити каталог рослин',
   'zoneEditor.plantBtn': 'Рослина',
+  'zoneEditor.maxPlantsTitle': 'Ліміт рослин у зоні',
+  'zoneEditor.maxPlantsMsg': 'В одній зоні може бути до {{max}} рослин, щоб редактор працював плавно.',
+  'zoneEditor.plantsWarningBar': 'У зоні: {{count}} / {{max}} рослин',
 
   'zoneEditor.toolbar.closeA11y': 'Закрити редактор',
   'zoneEditor.toolbar.saveA11y': 'Зберегти схему',
@@ -94,6 +97,9 @@ export const zoneEditorEn: Record<keyof typeof zoneEditorUk, string> = {
   'zoneEditor.retry': 'Retry',
   'zoneEditor.openCatalogA11y': 'Open plant catalog',
   'zoneEditor.plantBtn': 'Plant',
+  'zoneEditor.maxPlantsTitle': 'Zone limit reached',
+  'zoneEditor.maxPlantsMsg': 'Up to {{max}} plants per zone to keep the editor smooth.',
+  'zoneEditor.plantsWarningBar': 'In zone: {{count}} / {{max}} plants',
 
   'zoneEditor.toolbar.closeA11y': 'Close editor',
   'zoneEditor.toolbar.saveA11y': 'Save layout',

@@ -115,12 +115,131 @@ export function parseZoneSettings(type: ZoneType, raw: unknown): ZoneSettingsInp
   return defaultZoneSettings(type);
 }
 
-/** Soft bounds for zone dimensions (meters). */
+/** Максимальне співвідношення сторін зони (захист від надто вузьких «смужок» у мобільному редакторі). */
+export const MAX_ZONE_ASPECT_RATIO = 10;
+
+export type ZoneTypeLimits = {
+  minSideM: number;
+  maxSideM: number;
+  maxAreaSqM: number;
+  maxAspectRatio: number;
+};
+
+/** Обмеження розмірів і площі за типом зони (домашнє садівництво та малий бізнес). */
+export const ZONE_TYPE_LIMITS: Record<ZoneType, ZoneTypeLimits> = {
+  BED: { minSideM: 0.5, maxSideM: 20, maxAreaSqM: 200, maxAspectRatio: MAX_ZONE_ASPECT_RATIO },
+  FLOWERBED: {
+    minSideM: 0.5,
+    maxSideM: 15,
+    maxAreaSqM: 150,
+    maxAspectRatio: MAX_ZONE_ASPECT_RATIO,
+  },
+  GREENHOUSE: {
+    minSideM: 1,
+    maxSideM: 30,
+    maxAreaSqM: 400,
+    maxAspectRatio: MAX_ZONE_ASPECT_RATIO,
+  },
+  ORCHARD: {
+    minSideM: 2,
+    maxSideM: 50,
+    maxAreaSqM: 2_500,
+    maxAspectRatio: MAX_ZONE_ASPECT_RATIO,
+  },
+  FIELD: {
+    minSideM: 2,
+    maxSideM: 100,
+    maxAreaSqM: 10_000,
+    maxAspectRatio: MAX_ZONE_ASPECT_RATIO,
+  },
+  OTHER: { minSideM: 0.5, maxSideM: 50, maxAreaSqM: 1_000, maxAspectRatio: MAX_ZONE_ASPECT_RATIO },
+};
+
+/** Квоти кількості сутностей для стабільної роботи мобільного додатку та БД. */
+export const ENTITY_LIMITS = {
+  maxGardensPerUser: 20,
+  maxZonesPerGarden: 30,
+  maxPlantsPerZone: 100,
+  softPlantsWarningPerZone: 60,
+  minGardenAreaSqM: 1,
+  maxGardenAreaSqM: 100_000,
+} as const;
+
+export function getZoneTypeLimits(type: ZoneType): ZoneTypeLimits {
+  return ZONE_TYPE_LIMITS[type] ?? ZONE_TYPE_LIMITS.OTHER;
+}
+
+export type ZoneDimensionsValidationResult =
+  | { ok: true; areaSqM: number }
+  | {
+      ok: false;
+      code: 'min_side' | 'max_side' | 'max_area' | 'max_aspect_ratio';
+      message: string;
+      limits: ZoneTypeLimits;
+    };
+
+/**
+ * Перевіряє ширину, довжину, співвідношення сторін і площу зони відповідно до її типу.
+ */
+export function validateZoneDimensions(
+  type: ZoneType,
+  widthM: number,
+  heightM: number,
+): ZoneDimensionsValidationResult {
+  const limits = getZoneTypeLimits(type);
+  if (!Number.isFinite(widthM) || !Number.isFinite(heightM) || widthM <= 0 || heightM <= 0) {
+    return {
+      ok: false,
+      code: 'min_side',
+      message: `Мінімальна сторона для цього типу зони — ${limits.minSideM} м`,
+      limits,
+    };
+  }
+  const minSide = Math.min(widthM, heightM);
+  const maxSide = Math.max(widthM, heightM);
+
+  if (minSide < limits.minSideM - 1e-9) {
+    return {
+      ok: false,
+      code: 'min_side',
+      message: `Мінімальна сторона для цього типу зони — ${limits.minSideM} м`,
+      limits,
+    };
+  }
+  if (maxSide > limits.maxSideM + 1e-9) {
+    return {
+      ok: false,
+      code: 'max_side',
+      message: `Максимальна сторона для цього типу зони — ${limits.maxSideM} м`,
+      limits,
+    };
+  }
+  if (maxSide / minSide > limits.maxAspectRatio + 1e-9) {
+    return {
+      ok: false,
+      code: 'max_aspect_ratio',
+      message: `Співвідношення сторін не має перевищувати 1:${limits.maxAspectRatio}`,
+      limits,
+    };
+  }
+  const areaSqM = Math.round(widthM * heightM * 100) / 100;
+  if (widthM * heightM > limits.maxAreaSqM + 1e-9) {
+    return {
+      ok: false,
+      code: 'max_area',
+      message: `Максимальна площа для цього типу зони — ${limits.maxAreaSqM} м²`,
+      limits,
+    };
+  }
+  return { ok: true, areaSqM };
+}
+
+/** Global hard bounds for zone dimensions (meters, up to FIELD 100 m). */
 export const ZONE_SIZE_LIMITS = {
   minWidth: 0.5,
-  maxWidth: 200,
+  maxWidth: 100,
   minHeight: 0.5,
-  maxHeight: 200,
+  maxHeight: 100,
 } as const;
 
 export const zoneDimensionSchema = z

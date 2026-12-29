@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { ModalKeyboardView } from '@/src/components/ModalKeyboardView';
 import {
   ActivityIndicator,
@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import type { ZoneType } from '@smart-garden/types';
+import { getZoneTypeLimits, validateZoneDimensions } from '@smart-garden/validation';
 import { useI18n } from '../../../../i18n';
 import { useModalSafePadding } from '../../../../hooks/use-responsive';
 import { getZoneTypes } from '../../lib/gardens-helpers';
@@ -43,6 +45,15 @@ type AddZoneModalProps = {
   onClose: () => void;
 };
 
+function parseDim(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (!normalized) {
+    return null;
+  }
+  const num = Number(normalized);
+  return Number.isFinite(num) ? num : Number.NaN;
+}
+
 function AddZoneModalInner({
   open,
   name,
@@ -61,8 +72,48 @@ function AddZoneModalInner({
 }: AddZoneModalProps) {
   const { t } = useI18n();
   const { bottomPadding, topPadding } = useModalSafePadding();
-  if (!open) return null;
   const zoneTypes = getZoneTypes();
+
+  const limitsInfo = useMemo(() => {
+    const zt = (type as ZoneType) || 'BED';
+    const limits = getZoneTypeLimits(zt);
+    const typeLabel = zoneTypes.find((item) => item.value === type)?.label ?? type;
+    const w = parseDim(width);
+    const h = parseDim(height);
+
+    let inlineError: string | null = null;
+    let computedArea: number | null = null;
+
+    if (w !== null && Number.isNaN(w)) {
+      inlineError = t('gardens.modal.addZone.invalidNumber');
+    } else if (h !== null && Number.isNaN(h)) {
+      inlineError = t('gardens.modal.addZone.invalidNumber');
+    } else if (w !== null && h !== null) {
+      const check = validateZoneDimensions(zt, w, h);
+      if (!check.ok) {
+        inlineError = check.message;
+      } else {
+        computedArea = check.areaSqM;
+      }
+    } else if (w !== null && (w < limits.minSideM - 1e-9 || w > limits.maxSideM + 1e-9)) {
+      inlineError =
+        w < limits.minSideM
+          ? `Мінімальна сторона для цього типу зони — ${limits.minSideM} м`
+          : `Максимальна сторона для цього типу зони — ${limits.maxSideM} м`;
+    } else if (h !== null && (h < limits.minSideM - 1e-9 || h > limits.maxSideM + 1e-9)) {
+      inlineError =
+        h < limits.minSideM
+          ? `Мінімальна сторона для цього типу зони — ${limits.minSideM} м`
+          : `Максимальна сторона для цього типу зони — ${limits.maxSideM} м`;
+    }
+
+    return { limits, typeLabel, inlineError, computedArea };
+  }, [type, width, height, zoneTypes, t]);
+
+  if (!open) return null;
+
+  const displayError = limitsInfo.inlineError ?? error;
+  const submitDisabled = !name.trim() || loading || Boolean(limitsInfo.inlineError);
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
@@ -136,7 +187,7 @@ function AddZoneModalInner({
                 style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
                 value={width}
                 onChangeText={onChangeWidth}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 placeholder="3"
                 placeholderTextColor={theme.mu}
               />
@@ -149,20 +200,36 @@ function AddZoneModalInner({
                 style={[styles.input, { color: theme.tx, borderColor: theme.bd, backgroundColor: theme.bg }]}
                 value={height}
                 onChangeText={onChangeHeight}
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
                 placeholder="6"
                 placeholderTextColor={theme.mu}
               />
             </View>
           </View>
 
-          {error ? (
-            <Text style={[styles.zoneError, { color: theme.danger }]}>{error}</Text>
+          <Text style={[styles.limitsHint, { color: theme.mu }]}>
+            {t('gardens.modal.addZone.limitsHint', {
+              type: limitsInfo.typeLabel,
+              min: limitsInfo.limits.minSideM,
+              max: limitsInfo.limits.maxSideM,
+              area: limitsInfo.limits.maxAreaSqM,
+              ratio: limitsInfo.limits.maxAspectRatio,
+            })}
+          </Text>
+
+          {limitsInfo.computedArea !== null && !limitsInfo.inlineError ? (
+            <Text style={[styles.areaBadge, { color: theme.ac }]}>
+              {t('gardens.modal.addZone.computedArea', { area: limitsInfo.computedArea })}
+            </Text>
+          ) : null}
+
+          {displayError ? (
+            <Text style={[styles.zoneError, { color: theme.danger }]}>{displayError}</Text>
           ) : null}
 
           <Pressable
-            style={[styles.submitModalBtn, { backgroundColor: theme.ac, opacity: !name.trim() ? 0.6 : 1 }]}
-            disabled={!name.trim() || loading}
+            style={[styles.submitModalBtn, { backgroundColor: theme.ac, opacity: submitDisabled ? 0.6 : 1 }]}
+            disabled={submitDisabled}
             onPress={onSubmit}
           >
             {loading ? (
@@ -212,6 +279,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
   },
+  limitsHint: { fontSize: 12, marginTop: 8, lineHeight: 16 },
+  areaBadge: { fontSize: 12, fontWeight: '700', marginTop: 4 },
   typesRow: { flexDirection: 'row', gap: 8 },
   typeChip: {
     paddingVertical: 8,

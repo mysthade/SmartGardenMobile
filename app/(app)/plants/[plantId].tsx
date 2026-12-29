@@ -165,7 +165,13 @@ export default function PlantDetailScreen() {
       <View
         style={[
           styles.loadingCenter,
-          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+          {
+            backgroundColor: theme.bg,
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
         ]}
       >
         <ActivityIndicator size="large" color={theme.ac} />
@@ -181,7 +187,13 @@ export default function PlantDetailScreen() {
       <View
         style={[
           styles.errorCenter,
-          { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+          {
+            backgroundColor: theme.bg,
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
         ]}
       >
         <Text maxFontSizeMultiplier={1.3} style={[styles.errorTitle, { color: theme.danger }]}>
@@ -207,7 +219,13 @@ export default function PlantDetailScreen() {
     <View
       style={[
         styles.screen,
-        { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+        {
+          backgroundColor: theme.bg,
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
       ]}
     >
       {/* 1. Header (Fixed, not inside scroll to prevent horizontal tabs conflict) */}

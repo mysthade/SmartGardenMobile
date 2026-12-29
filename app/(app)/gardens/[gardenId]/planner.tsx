@@ -275,6 +275,8 @@ export default function GardenPlannerScreen() {
             backgroundColor: theme.bg,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 24,
+            paddingLeft: insets.left + 24,
+            paddingRight: insets.right + 24,
           },
         ]}
       >
@@ -295,6 +297,8 @@ export default function GardenPlannerScreen() {
             padding: 24,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 24,
+            paddingLeft: insets.left + 24,
+            paddingRight: insets.right + 24,
           },
         ]}
       >
@@ -325,6 +329,8 @@ export default function GardenPlannerScreen() {
             padding: 24,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 24,
+            paddingLeft: insets.left + 24,
+            paddingRight: insets.right + 24,
           },
         ]}
       >
@@ -370,6 +376,8 @@ export default function GardenPlannerScreen() {
             padding: 24,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 24,
+            paddingLeft: insets.left + 24,
+            paddingRight: insets.right + 24,
           },
         ]}
       >
@@ -392,7 +400,12 @@ export default function GardenPlannerScreen() {
   const isDark = theme.name === 'dark';
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.bg }]}>
+    <View
+      style={[
+        styles.screen,
+        { backgroundColor: theme.bg, paddingLeft: insets.left, paddingRight: insets.right },
+      ]}
+    >
       {/* Safe Area Top Offset */}
       <View style={{ height: insets.top, backgroundColor: theme.pn }} />
 

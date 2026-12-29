@@ -21,7 +21,8 @@ import {
   isQueryWaiting,
 } from '@/src/components/skeleton';
 import { api } from '@/src/lib/api';
-import type { GardenDto, PaginatedResponse, PlantDto, ZoneDto } from '@smart-garden/types';
+import type { GardenDto, PaginatedResponse, PlantDto, ZoneDto, ZoneType } from '@smart-garden/types';
+import { ENTITY_LIMITS, validateZoneDimensions } from '@smart-garden/validation';
 import { formatApiError } from '@/src/lib/api-errors';
 import { translate, useI18n } from '@/src/i18n';
 import { useResponsiveLayout } from '@/src/hooks/use-responsive';
@@ -183,12 +184,29 @@ export default function GardensScreen() {
 
   // Mutations
   const createGardenMutation = useMutation({
-    mutationFn: () =>
-      api.createGarden({
+    mutationFn: () => {
+      const parsedArea = gardenArea.trim()
+        ? Number(gardenArea.trim().replace(',', '.'))
+        : undefined;
+      if (
+        parsedArea !== undefined &&
+        (!Number.isFinite(parsedArea) ||
+          parsedArea < ENTITY_LIMITS.minGardenAreaSqM ||
+          parsedArea > ENTITY_LIMITS.maxGardenAreaSqM)
+      ) {
+        throw new Error(
+          t('gardens.modal.addGarden.areaInvalid', {
+            min: ENTITY_LIMITS.minGardenAreaSqM,
+            max: ENTITY_LIMITS.maxGardenAreaSqM.toLocaleString('uk-UA'),
+          }),
+        );
+      }
+      return api.createGarden({
         name: gardenName.trim(),
         locationName: gardenLocation.trim() || undefined,
-        area: gardenArea ? Number(gardenArea) : undefined,
-      }),
+        area: parsedArea,
+      });
+    },
     onSuccess: (newGarden) => {
       queryClient.setQueryData<PaginatedResponse<GardenDto>>(['gardens', 'list'], (old) =>
         upsertPaginatedItem(old, newGarden, 50),
@@ -244,11 +262,29 @@ export default function GardensScreen() {
       if (!activeGardenId) {
         throw new Error(t('gardens.screen.selectGardenFirst'));
       }
+      const parsedWidth = zoneWidth.trim()
+        ? Number(zoneWidth.trim().replace(',', '.'))
+        : undefined;
+      const parsedHeight = zoneHeight.trim()
+        ? Number(zoneHeight.trim().replace(',', '.'))
+        : undefined;
+      if (
+        (parsedWidth !== undefined && !Number.isFinite(parsedWidth)) ||
+        (parsedHeight !== undefined && !Number.isFinite(parsedHeight))
+      ) {
+        throw new Error(t('gardens.modal.addZone.invalidNumber'));
+      }
+      if (parsedWidth !== undefined && parsedHeight !== undefined) {
+        const check = validateZoneDimensions(zoneType as ZoneType, parsedWidth, parsedHeight);
+        if (!check.ok) {
+          throw new Error(check.message);
+        }
+      }
       return api.createZone(activeGardenId, {
         name: zoneName.trim(),
         type: zoneType,
-        width: zoneWidth ? Number(zoneWidth) : undefined,
-        height: zoneHeight ? Number(zoneHeight) : undefined,
+        width: parsedWidth,
+        height: parsedHeight,
       });
     },
     onSuccess: (newZone) => {
@@ -418,6 +454,29 @@ export default function GardensScreen() {
     [expandedZones],
   );
 
+  const openAddGardenModal = useCallback(() => {
+    if (gardens.length >= ENTITY_LIMITS.maxGardensPerUser) {
+      Alert.alert(
+        t('gardens.screen.limitTitle'),
+        t('gardens.screen.maxGardensMsg', { max: ENTITY_LIMITS.maxGardensPerUser }),
+      );
+      return;
+    }
+    setAddGardenOpen(true);
+  }, [gardens.length, t]);
+
+  const openAddZoneModal = useCallback(() => {
+    if (zones.length >= ENTITY_LIMITS.maxZonesPerGarden) {
+      Alert.alert(
+        t('gardens.screen.limitTitle'),
+        t('gardens.screen.maxZonesMsg', { max: ENTITY_LIMITS.maxZonesPerGarden }),
+      );
+      return;
+    }
+    setZoneError(null);
+    setAddZoneOpen(true);
+  }, [zones.length, t]);
+
   const handleDeleteGarden = useCallback(
     (id: string, name: string) => {
       confirmAction(
@@ -574,7 +633,7 @@ export default function GardensScreen() {
           </View>
           <Pressable
             style={[styles.addGardenBtn, { backgroundColor: theme.ac }]}
-            onPress={() => setAddGardenOpen(true)}
+            onPress={openAddGardenModal}
           >
             <Plus size={16} color="#fff" />
             <Text style={styles.addGardenBtnText}>{t('gardens.screen.addGarden')}</Text>
@@ -641,10 +700,7 @@ export default function GardensScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('gardens.screen.addZoneA11y')}
               style={[styles.addZoneBtn, { backgroundColor: theme.pn, borderColor: theme.bd }]}
-              onPress={() => {
-                setZoneError(null);
-                setAddZoneOpen(true);
-              }}
+              onPress={openAddZoneModal}
             >
               <Plus size={14} color={theme.ac} />
               <Text style={[styles.addZoneBtnText, { color: theme.ac }]}>
@@ -748,7 +804,7 @@ export default function GardensScreen() {
 
               <Pressable
                 style={[styles.createFirstBtn, { backgroundColor: theme.ac }]}
-                onPress={() => setAddGardenOpen(true)}
+                onPress={openAddGardenModal}
               >
                 <Plus size={16} color="#fff" />
                 <Text style={[styles.createFirstBtnText, { fontSize: theme.fontSize.md }]}>
@@ -773,10 +829,7 @@ export default function GardensScreen() {
               </Text>
               <Pressable
                 style={[styles.createFirstBtn, { backgroundColor: theme.ac }]}
-                onPress={() => {
-                  setZoneError(null);
-                  setAddZoneOpen(true);
-                }}
+                onPress={openAddZoneModal}
               >
                 <Plus size={16} color="#fff" />
                 <Text style={[styles.createFirstBtnText, { fontSize: theme.fontSize.md }]}>

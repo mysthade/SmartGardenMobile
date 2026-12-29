@@ -69,7 +69,7 @@ function initialStepFromGrid(gridStepM: number): number {
 
 export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }: Props) {
   const { t, locale } = useI18n();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const router = useRouter();
   const deleteSelected = useZoneEditorStore((s) => s.deleteSelected);
   const previewPlantPosition = useZoneEditorStore((s) => s.previewPlantPosition);
@@ -227,16 +227,318 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
   }
 
   const stackControls = asSidePanel || width < 335;
+  const sidePanelWidth = Math.min(290, Math.max(228, Math.round(width * 0.35)));
+  const compactLandscapeSide = asSidePanel && height < 430;
   const livePos =
     Number.isFinite(plant.positionX) && Number.isFinite(plant.positionY)
       ? `${roundCoordM(plant.positionX).toFixed(2)} × ${roundCoordM(plant.positionY).toFixed(2)} ${t('zoneEditor.detail.unitM')}`
       : t('zoneEditor.detail.posUnset');
 
+  const controlsBody = (
+    <>
+      {/* Step Selector Pills */}
+      <View style={styles.stepRow}>
+        <Text style={[styles.stepLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.2}>
+          {t('zoneEditor.detail.stepLabel')}:
+        </Text>
+        <View style={styles.stepPills}>
+          {NUDGE_STEPS_M.map((s) => {
+            const active = Math.abs(stepM - s) < 0.001;
+            const cm = Math.round(s * 100);
+            return (
+              <Pressable
+                key={s}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setStepM(s)}
+                style={[
+                  styles.stepPill,
+                  {
+                    backgroundColor: active ? theme.ac : theme.bg,
+                    borderColor: active ? theme.ac : theme.bd,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.stepPillText, { color: active ? '#ffffff' : theme.tx }]}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {t('zoneEditor.detail.stepCm', { cm })}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Precision Controls: Cross D-Pad + Direct X/Y Inputs */}
+      <View
+        style={[
+          styles.controlsWrap,
+          stackControls ? styles.controlsStacked : styles.controlsRow,
+          compactLandscapeSide && styles.controlsWrapCompact,
+          { backgroundColor: theme.bg, borderColor: theme.bd },
+        ]}
+      >
+        {/* Cross D-Pad with Hold-to-Repeat + Center */}
+        <View style={styles.dpad}>
+          <Pressable
+            accessibilityLabel={t('zoneEditor.detail.nudgeUpA11y')}
+            onPressIn={() => startHold(0, -stepM)}
+            onPressOut={() => stopHold(true)}
+            style={({ pressed }) => [
+              styles.dpadBtn,
+              compactLandscapeSide && styles.dpadBtnCompact,
+              {
+                backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
+                borderColor: pressed ? theme.ac : theme.bd,
+              },
+            ]}
+          >
+            <ArrowUp size={compactLandscapeSide ? 16 : 18} color={theme.tx} />
+          </Pressable>
+          <View style={styles.dpadMidRow}>
+            <Pressable
+              accessibilityLabel={t('zoneEditor.detail.nudgeLeftA11y')}
+              onPressIn={() => startHold(-stepM, 0)}
+              onPressOut={() => stopHold(true)}
+              style={({ pressed }) => [
+                styles.dpadBtn,
+                compactLandscapeSide && styles.dpadBtnCompact,
+                {
+                  backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
+                  borderColor: pressed ? theme.ac : theme.bd,
+                },
+              ]}
+            >
+              <ArrowLeft size={compactLandscapeSide ? 16 : 18} color={theme.tx} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={t('zoneEditor.detail.centerA11y')}
+              onPress={handleCenter}
+              style={({ pressed }) => [
+                styles.dpadBtn,
+                styles.dpadCenterBtn,
+                compactLandscapeSide && styles.dpadBtnCompact,
+                {
+                  backgroundColor: pressed ? `${theme.ac}30` : `${theme.ac}14`,
+                  borderColor: `${theme.ac}66`,
+                },
+              ]}
+            >
+              <Crosshair size={compactLandscapeSide ? 14 : 16} color={theme.ac} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel={t('zoneEditor.detail.nudgeRightA11y')}
+              onPressIn={() => startHold(stepM, 0)}
+              onPressOut={() => stopHold(true)}
+              style={({ pressed }) => [
+                styles.dpadBtn,
+                compactLandscapeSide && styles.dpadBtnCompact,
+                {
+                  backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
+                  borderColor: pressed ? theme.ac : theme.bd,
+                },
+              ]}
+            >
+              <ArrowRight size={compactLandscapeSide ? 16 : 18} color={theme.tx} />
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityLabel={t('zoneEditor.detail.nudgeDownA11y')}
+            onPressIn={() => startHold(0, stepM)}
+            onPressOut={() => stopHold(true)}
+            style={({ pressed }) => [
+              styles.dpadBtn,
+              compactLandscapeSide && styles.dpadBtnCompact,
+              {
+                backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
+                borderColor: pressed ? theme.ac : theme.bd,
+              },
+            ]}
+          >
+            <ArrowDown size={compactLandscapeSide ? 16 : 18} color={theme.tx} />
+          </Pressable>
+        </View>
+
+        {/* Direct X / Y Coordinate Steppers */}
+        <View style={styles.coordsCol}>
+          <CoordRow
+            label="X"
+            value={xText}
+            unit={t('zoneEditor.detail.unitM')}
+            maxVal={Number(zone.widthM) || 4}
+            a11yLabel={t('zoneEditor.detail.coordXA11y')}
+            onChangeText={setXText}
+            onFocus={() => {
+              xFocusedRef.current = true;
+            }}
+            onEndEditing={() => {
+              xFocusedRef.current = false;
+              commitTypedCoord('x', xText);
+            }}
+            onDecrementIn={() => startHold(-stepM, 0)}
+            onIncrementIn={() => startHold(stepM, 0)}
+            onStepOut={() => stopHold(true)}
+            theme={theme}
+          />
+          <CoordRow
+            label="Y"
+            value={yText}
+            unit={t('zoneEditor.detail.unitM')}
+            maxVal={Number(zone.heightM) || 2}
+            a11yLabel={t('zoneEditor.detail.coordYA11y')}
+            onChangeText={setYText}
+            onFocus={() => {
+              yFocusedRef.current = true;
+            }}
+            onEndEditing={() => {
+              yFocusedRef.current = false;
+              commitTypedCoord('y', yText);
+            }}
+            onDecrementIn={() => startHold(0, -stepM)}
+            onIncrementIn={() => startHold(0, stepM)}
+            onStepOut={() => stopHold(true)}
+            theme={theme}
+          />
+          <Text
+            style={[styles.holdHint, { color: theme.mu }]}
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.2}
+          >
+            {t('zoneEditor.detail.holdHint')}
+          </Text>
+        </View>
+      </View>
+
+      {/* Collapsible Details & Full Actions */}
+      {expanded ? (
+        asSidePanel ? (
+          <View style={styles.detailsSection}>
+            <View style={styles.meta}>
+              <Meta
+                label={t('zoneEditor.detail.typeLabel')}
+                value={plant.plantType?.name ?? '—'}
+                theme={theme}
+              />
+              <Meta
+                label={t('zoneEditor.detail.statusLabel')}
+                value={
+                  STATUS_KEY_MAP[plant.status]
+                    ? translate(STATUS_KEY_MAP[plant.status])
+                    : plant.status
+                }
+                theme={theme}
+              />
+              <Meta
+                label={t('zoneEditor.detail.diameterLabel')}
+                value={t('zoneEditor.detail.diameterValue', {
+                  size: (Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4).toFixed(2),
+                })}
+                theme={theme}
+              />
+              <Meta
+                label={t('zoneEditor.detail.plantedLabel')}
+                value={plant.plantedAt ? new Date(plant.plantedAt).toLocaleDateString(locale) : '—'}
+                theme={theme}
+              />
+            </View>
+
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  router.push(`/plants/${plant.id}` as Href);
+                }}
+                style={[styles.btn, { borderColor: theme.ac, backgroundColor: theme.ac }]}
+              >
+                <FileText size={16} color="#ffffff" />
+                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: '#ffffff' }]}>
+                  {t('zoneEditor.detail.openCardBtn')}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={confirmDelete}
+                style={[styles.btn, { borderColor: theme.danger }]}
+              >
+                <Trash2 size={16} color={theme.danger} />
+                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: theme.danger }]}>
+                  {t('common.delete')}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <ScrollView
+            style={styles.detailsScroll}
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.meta}>
+              <Meta
+                label={t('zoneEditor.detail.typeLabel')}
+                value={plant.plantType?.name ?? '—'}
+                theme={theme}
+              />
+              <Meta
+                label={t('zoneEditor.detail.statusLabel')}
+                value={
+                  STATUS_KEY_MAP[plant.status]
+                    ? translate(STATUS_KEY_MAP[plant.status])
+                    : plant.status
+                }
+                theme={theme}
+              />
+              <Meta
+                label={t('zoneEditor.detail.diameterLabel')}
+                value={t('zoneEditor.detail.diameterValue', {
+                  size: (Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4).toFixed(2),
+                })}
+                theme={theme}
+              />
+              <Meta
+                label={t('zoneEditor.detail.plantedLabel')}
+                value={plant.plantedAt ? new Date(plant.plantedAt).toLocaleDateString(locale) : '—'}
+                theme={theme}
+              />
+            </View>
+
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  router.push(`/plants/${plant.id}` as Href);
+                }}
+                style={[styles.btn, { borderColor: theme.ac, backgroundColor: theme.ac }]}
+              >
+                <FileText size={16} color="#ffffff" />
+                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: '#ffffff' }]}>
+                  {t('zoneEditor.detail.openCardBtn')}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={confirmDelete}
+                style={[styles.btn, { borderColor: theme.danger }]}
+              >
+                <Trash2 size={16} color={theme.danger} />
+                <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: theme.danger }]}>
+                  {t('common.delete')}
+                </Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        )
+      ) : null}
+    </>
+  );
+
   return (
     <View
       style={[
         styles.panel,
-        asSidePanel ? styles.sidePanel : styles.bottomPanel,
+        asSidePanel ? [styles.sidePanel, { width: sidePanelWidth }] : styles.bottomPanel,
         { backgroundColor: theme.pn, borderColor: theme.bd },
       ]}
     >
@@ -299,237 +601,18 @@ export function PlantDetailSheet({ plant, asSidePanel = false, onClose, theme }:
         </View>
       </View>
 
-      {/* Step Selector Pills */}
-      <View style={styles.stepRow}>
-        <Text style={[styles.stepLabel, { color: theme.mu }]} maxFontSizeMultiplier={1.2}>
-          {t('zoneEditor.detail.stepLabel')}:
-        </Text>
-        <View style={styles.stepPills}>
-          {NUDGE_STEPS_M.map((s) => {
-            const active = Math.abs(stepM - s) < 0.001;
-            const cm = Math.round(s * 100);
-            return (
-              <Pressable
-                key={s}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setStepM(s)}
-                style={[
-                  styles.stepPill,
-                  {
-                    backgroundColor: active ? theme.ac : theme.bg,
-                    borderColor: active ? theme.ac : theme.bd,
-                  },
-                ]}
-              >
-                <Text
-                  style={[styles.stepPillText, { color: active ? '#ffffff' : theme.tx }]}
-                  maxFontSizeMultiplier={1.2}
-                >
-                  {t('zoneEditor.detail.stepCm', { cm })}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Precision Controls: Cross D-Pad + Direct X/Y Inputs */}
-      <View
-        style={[
-          styles.controlsWrap,
-          stackControls ? styles.controlsStacked : styles.controlsRow,
-          { backgroundColor: theme.bg, borderColor: theme.bd },
-        ]}
-      >
-        {/* Cross D-Pad with Hold-to-Repeat + Center */}
-        <View style={styles.dpad}>
-          <Pressable
-            accessibilityLabel={t('zoneEditor.detail.nudgeUpA11y')}
-            onPressIn={() => startHold(0, -stepM)}
-            onPressOut={() => stopHold(true)}
-            style={({ pressed }) => [
-              styles.dpadBtn,
-              {
-                backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                borderColor: pressed ? theme.ac : theme.bd,
-              },
-            ]}
-          >
-            <ArrowUp size={18} color={theme.tx} />
-          </Pressable>
-          <View style={styles.dpadMidRow}>
-            <Pressable
-              accessibilityLabel={t('zoneEditor.detail.nudgeLeftA11y')}
-              onPressIn={() => startHold(-stepM, 0)}
-              onPressOut={() => stopHold(true)}
-              style={({ pressed }) => [
-                styles.dpadBtn,
-                {
-                  backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                  borderColor: pressed ? theme.ac : theme.bd,
-                },
-              ]}
-            >
-              <ArrowLeft size={18} color={theme.tx} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel={t('zoneEditor.detail.centerA11y')}
-              onPress={handleCenter}
-              style={({ pressed }) => [
-                styles.dpadBtn,
-                styles.dpadCenterBtn,
-                {
-                  backgroundColor: pressed ? `${theme.ac}30` : `${theme.ac}14`,
-                  borderColor: `${theme.ac}66`,
-                },
-              ]}
-            >
-              <Crosshair size={16} color={theme.ac} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel={t('zoneEditor.detail.nudgeRightA11y')}
-              onPressIn={() => startHold(stepM, 0)}
-              onPressOut={() => stopHold(true)}
-              style={({ pressed }) => [
-                styles.dpadBtn,
-                {
-                  backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                  borderColor: pressed ? theme.ac : theme.bd,
-                },
-              ]}
-            >
-              <ArrowRight size={18} color={theme.tx} />
-            </Pressable>
-          </View>
-          <Pressable
-            accessibilityLabel={t('zoneEditor.detail.nudgeDownA11y')}
-            onPressIn={() => startHold(0, stepM)}
-            onPressOut={() => stopHold(true)}
-            style={({ pressed }) => [
-              styles.dpadBtn,
-              {
-                backgroundColor: pressed ? `${theme.ac}22` : theme.pn,
-                borderColor: pressed ? theme.ac : theme.bd,
-              },
-            ]}
-          >
-            <ArrowDown size={18} color={theme.tx} />
-          </Pressable>
-        </View>
-
-        {/* Direct X / Y Coordinate Steppers */}
-        <View style={styles.coordsCol}>
-          <CoordRow
-            label="X"
-            value={xText}
-            unit={t('zoneEditor.detail.unitM')}
-            maxVal={Number(zone.widthM) || 4}
-            a11yLabel={t('zoneEditor.detail.coordXA11y')}
-            onChangeText={setXText}
-            onFocus={() => {
-              xFocusedRef.current = true;
-            }}
-            onEndEditing={() => {
-              xFocusedRef.current = false;
-              commitTypedCoord('x', xText);
-            }}
-            onDecrementIn={() => startHold(-stepM, 0)}
-            onIncrementIn={() => startHold(stepM, 0)}
-            onStepOut={() => stopHold(true)}
-            theme={theme}
-          />
-          <CoordRow
-            label="Y"
-            value={yText}
-            unit={t('zoneEditor.detail.unitM')}
-            maxVal={Number(zone.heightM) || 2}
-            a11yLabel={t('zoneEditor.detail.coordYA11y')}
-            onChangeText={setYText}
-            onFocus={() => {
-              yFocusedRef.current = true;
-            }}
-            onEndEditing={() => {
-              yFocusedRef.current = false;
-              commitTypedCoord('y', yText);
-            }}
-            onDecrementIn={() => startHold(0, -stepM)}
-            onIncrementIn={() => startHold(0, stepM)}
-            onStepOut={() => stopHold(true)}
-            theme={theme}
-          />
-          <Text
-            style={[styles.holdHint, { color: theme.mu }]}
-            numberOfLines={2}
-            maxFontSizeMultiplier={1.2}
-          >
-            {t('zoneEditor.detail.holdHint')}
-          </Text>
-        </View>
-      </View>
-
-      {/* Collapsible Details & Full Actions */}
-      {expanded ? (
+      {asSidePanel ? (
         <ScrollView
-          style={styles.detailsScroll}
-          bounces={false}
+          style={styles.sideScroll}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
         >
-          <View style={styles.meta}>
-            <Meta
-              label={t('zoneEditor.detail.typeLabel')}
-              value={plant.plantType?.name ?? '—'}
-              theme={theme}
-            />
-            <Meta
-              label={t('zoneEditor.detail.statusLabel')}
-              value={
-                STATUS_KEY_MAP[plant.status]
-                  ? translate(STATUS_KEY_MAP[plant.status])
-                  : plant.status
-              }
-              theme={theme}
-            />
-            <Meta
-              label={t('zoneEditor.detail.diameterLabel')}
-              value={t('zoneEditor.detail.diameterValue', {
-                size: (Number.isFinite(plant.size) && plant.size > 0 ? plant.size : 0.4).toFixed(2),
-              })}
-              theme={theme}
-            />
-            <Meta
-              label={t('zoneEditor.detail.plantedLabel')}
-              value={plant.plantedAt ? new Date(plant.plantedAt).toLocaleDateString(locale) : '—'}
-              theme={theme}
-            />
-          </View>
-
-          <View style={styles.actions}>
-            <Pressable
-              onPress={() => {
-                onClose();
-                router.push(`/plants/${plant.id}` as Href);
-              }}
-              style={[styles.btn, { borderColor: theme.ac, backgroundColor: theme.ac }]}
-            >
-              <FileText size={16} color="#ffffff" />
-              <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: '#ffffff' }]}>
-                {t('zoneEditor.detail.openCardBtn')}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={confirmDelete}
-              style={[styles.btn, { borderColor: theme.danger }]}
-            >
-              <Trash2 size={16} color={theme.danger} />
-              <Text maxFontSizeMultiplier={1.25} style={[styles.btnText, { color: theme.danger }]}>
-                {t('common.delete')}
-              </Text>
-            </Pressable>
-          </View>
+          {controlsBody}
         </ScrollView>
-      ) : null}
+      ) : (
+        controlsBody
+      )}
     </View>
   );
 }
@@ -652,9 +735,16 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   sidePanel: {
-    width: 300,
+    width: 280,
     borderLeftWidth: 1,
     justifyContent: 'flex-start',
+    height: '100%',
+  },
+  sideScroll: {
+    flex: 1,
+  },
+  detailsSection: {
+    marginTop: 10,
   },
   header: {
     flexDirection: 'row',
@@ -738,6 +828,10 @@ const styles = StyleSheet.create({
     padding: 10,
     gap: 12,
   },
+  controlsWrapCompact: {
+    padding: 8,
+    gap: 8,
+  },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -764,6 +858,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dpadBtnCompact: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
   },
   dpadCenterBtn: {
     borderRadius: 20,

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { GardenDto, MessageResponse, PaginatedResponse } from '@smart-garden/types';
-import type {
-  CreateGardenInput,
-  ListGardensQuery,
-  UpdateGardenInput,
+import {
+  ENTITY_LIMITS,
+  type CreateGardenInput,
+  type ListGardensQuery,
+  type UpdateGardenInput,
 } from '@smart-garden/validation';
 import { Prisma } from '@prisma/client';
 import { toGardenDto } from '../common/mappers/garden.mapper';
@@ -20,6 +21,14 @@ export class GardensService {
   ) {}
 
   async create(ownerId: string, input: CreateGardenInput): Promise<GardenDto> {
+    const existingCount = await this.prisma.garden.count({
+      where: { ownerId, deletedAt: null },
+    });
+    if (existingCount >= ENTITY_LIMITS.maxGardensPerUser) {
+      throw validationError({
+        garden: [`Максимум ${ENTITY_LIMITS.maxGardensPerUser} садів на акаунт`],
+      });
+    }
     const garden = await this.prisma.garden.create({
       data: {
         ownerId,

@@ -81,14 +81,18 @@ function isExactMultiple(axisM: number, stepM: number): boolean {
 
 /**
  * Підбирає рівний великий квадрат сітки, що ділить ОДНОЧАСНО ширину і висоту грядки
- * без обрізаних країв, орієнтуючись на ~5 квадратів вздовж довшої осі:
- * - 10×10 м → 2.0 м (5×5 рівних квадратів, рослина 1.48 м)
- * - 10×6 м → 2.0 м (5×3)
+ * без обрізаних країв і тримає пропорційну кількість квадратів на ОБОХ осях
+ * (зокрема для прямокутних грядок 10×20 / 20×10 / 4×2):
+ * - 10×20 м / 20×10 м → 2.0 м (5×10 / 10×5)
+ * - 10×10 м → 2.0 м (5×5)
+ * - 10×6 м → 1.0 м (10×6)
+ * - 10×5 м → 1.0 м (10×5)
  * - 8×8 м → 2.0 м (4×4)
  * - 6×4 м → 1.0 м (6×4)
+ * - 3×6 м → 0.5 м (6×12)
  * - 5×5 м → 1.0 м (5×5)
- * - 4×2 м → 1.0 м (4×2)
- * - 2×1 м → 0.5 м (4×2)
+ * - 4×2 м → 0.5 м (8×4)
+ * - 2×1 м → 0.25 м (8×4)
  * - 1×1 м → 0.25 м (4×4)
  * - 20×20 м → 4.0 м (5×5)
  * - 50×50 м → 10.0 м (5×5)
@@ -99,12 +103,12 @@ export function resolveGridCellSizeM(widthM: number, heightM: number): number {
   const maxAxis = Math.max(safeW, safeH);
   const minAxis = Math.min(safeW, safeH);
 
-  const pickClosestToTarget = (candidates: number[], targetCount = 5): number => {
+  const pickClosestMinCount = (candidates: number[], targetMinCount = 5): number => {
     let best = candidates[0];
-    let bestDiff = Math.abs(maxAxis / best - targetCount);
+    let bestDiff = Math.abs(minAxis / best - targetMinCount);
     for (let i = 1; i < candidates.length; i += 1) {
       const candidate = candidates[i];
-      const diff = Math.abs(maxAxis / candidate - targetCount);
+      const diff = Math.abs(minAxis / candidate - targetMinCount);
       if (diff < bestDiff - 1e-9 || (Math.abs(diff - bestDiff) <= 1e-9 && candidate > best)) {
         best = candidate;
         bestDiff = diff;
@@ -113,38 +117,50 @@ export function resolveGridCellSizeM(widthM: number, heightM: number): number {
     return best;
   };
 
-  // Прохід 1: ідеальні рівні великі квадрати (2..8 вздовж довшої осі).
+  // Прохід 1: ідеальні рівні квадрати для звичайних і прямокутних грядок (коротша сторона ≥ 4 клітинки, довша ≤ 12).
   const pass1 = GRID_CELL_STEPS_M.filter(
     (step) =>
       step <= minAxis + 1e-9 &&
       isExactMultiple(safeW, step) &&
       isExactMultiple(safeH, step) &&
-      maxAxis / step >= 2 - 1e-6 &&
-      maxAxis / step <= 8 + 1e-6,
+      minAxis / step >= 4 - 1e-6 &&
+      maxAxis / step <= 12 + 1e-6,
   );
   if (pass1.length > 0) {
-    return pickClosestToTarget(pass1, 5);
+    return pickClosestMinCount(pass1, 5);
   }
 
-  // Прохід 2: ширший діапазон рівних дільників (напр. 10×3, 10×1, 11×11).
+  // Прохід 2: видовжені рівні грядки (напр. 10×2, 20×2, 10×1).
   const pass2 = GRID_CELL_STEPS_M.filter(
     (step) =>
       step <= minAxis + 1e-9 &&
       isExactMultiple(safeW, step) &&
       isExactMultiple(safeH, step) &&
-      maxAxis / step >= 1 - 1e-6 &&
-      maxAxis / step <= 16 + 1e-6,
+      minAxis / step >= 2 - 1e-6 &&
+      maxAxis / step <= 20 + 1e-6,
   );
   if (pass2.length > 0) {
-    return pickClosestToTarget(pass2, 5);
+    return pickClosestMinCount(pass2, 4);
   }
 
-  // Прохід 3: фолбек для дробових неділимих розмірів (напр. 3.7×2.3 м або 10×0.5 м).
+  // Прохід 3: дуже вузькі рівні грядки (напр. 10×0.5).
+  const pass3 = GRID_CELL_STEPS_M.filter(
+    (step) =>
+      step <= minAxis + 1e-9 &&
+      isExactMultiple(safeW, step) &&
+      isExactMultiple(safeH, step) &&
+      maxAxis / step <= 24 + 1e-6,
+  );
+  if (pass3.length > 0) {
+    return pickClosestMinCount(pass3, 4);
+  }
+
+  // Прохід 4: фолбек для дробових неділимих розмірів (напр. 3.7×2.3 м).
   const fitting = GRID_CELL_STEPS_M.filter((step) => step <= minAxis + 1e-9);
   if (fitting.length > 0) {
-    const withinCap = fitting.filter((step) => maxAxis / step <= 16 + 1e-6);
+    const withinCap = fitting.filter((step) => maxAxis / step <= 20 + 1e-6);
     if (withinCap.length > 0) {
-      return pickClosestToTarget(withinCap, 5);
+      return pickClosestMinCount(withinCap, 4);
     }
     return fitting[fitting.length - 1];
   }

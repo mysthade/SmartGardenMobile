@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { nonEmptyTrimmedString, uuidSchema } from './base';
 import { plantStatusSchema } from './garden';
+import { zoneDimensionSchema } from './zone-settings';
 
 const optionalTrimmed = (max: number) =>
   z
@@ -22,13 +23,6 @@ const decimalString = z
   .union([z.string(), z.number()])
   .transform((value) => String(value))
   .refine((value) => /^-?\d+(\.\d+)?$/.test(value), { message: 'Некоректне число' });
-
-const positiveMeters = z
-  .union([z.string(), z.number()])
-  .transform((value) => String(value))
-  .refine((value) => /^(?:\d+)(?:\.\d+)?$/.test(value) && Number(value) > 0, {
-    message: 'Розмір має бути більше 0',
-  });
 
 const optionalDateTime = z
   .union([
@@ -135,11 +129,11 @@ export const updateBedLayoutSchema = z.object({
     .refine((value) => !Number.isNaN(Date.parse(value)), { message: 'Некоректна дата' }),
   bed: z.object({
     name: nonEmptyTrimmedString(2, 120).optional(),
-    width: positiveMeters,
-    height: positiveMeters,
+    width: zoneDimensionSchema,
+    height: zoneDimensionSchema,
   }),
   settings: z.unknown().optional(),
-  plants: z.array(bedLayoutPlantItemSchema).max(500),
+  plants: z.array(bedLayoutPlantItemSchema).max(200),
 });
 
 export type CreatePlantTypeInput = z.infer<typeof createPlantTypeSchema>;

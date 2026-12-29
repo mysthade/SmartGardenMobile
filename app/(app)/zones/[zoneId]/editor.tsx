@@ -13,8 +13,9 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Leaf, Plus } from 'lucide-react-native';
+import { Leaf } from 'lucide-react-native';
 
+import { ENTITY_LIMITS } from '@smart-garden/validation';
 import { api } from '@/src/lib/api';
 import { formatApiError } from '@/src/lib/api-errors';
 import { useTheme } from '@/src/theme/theme-context';
@@ -56,6 +57,9 @@ export default function ZoneEditorScreen() {
   const lastError = useZoneEditorStore((s) => s.lastError);
   const canUndo = useZoneEditorStore((s) => s.history.past.length > 0);
   const canRedo = useZoneEditorStore((s) => s.history.future.length > 0);
+  const activePlantsCount = useZoneEditorStore((s) =>
+    Object.values(s.plants).reduce((acc, p) => (p.deleted ? acc : acc + 1), 0),
+  );
 
   const hydrate = useZoneEditorStore((s) => s.hydrate);
   const select = useZoneEditorStore((s) => s.select);
@@ -121,13 +125,32 @@ export default function ZoneEditorScreen() {
     prevSelected.current = selectedId;
   }, [selectedId]);
 
+  // При зміні орієнтації перецентровуємо і вписуємо грядку у нові розміри екрана
+  const prevLandscapeRef = useRef(isLandscape);
+  useEffect(() => {
+    if (prevLandscapeRef.current !== isLandscape) {
+      prevLandscapeRef.current = isLandscape;
+      resetView();
+    }
+  }, [isLandscape, resetView]);
+
   const handleZoomIn = useCallback(() => zoomBy(1.2), [zoomBy]);
   const handleZoomOut = useCallback(() => zoomBy(1 / 1.2), [zoomBy]);
+  const handleToggleCatalog = useCallback(() => setCatalogOpen((prev) => !prev), []);
   const handleCloseCatalog = useCallback(() => setCatalogOpen(false), []);
   const handleCreateCustom = useCallback(() => {
     setCatalogOpen(false);
     setCreateTypeOpen(true);
   }, []);
+  const handleDuplicate = useCallback(() => {
+    const ok = duplicateSelected();
+    if (!ok) {
+      Alert.alert(
+        t('zoneEditor.maxPlantsTitle'),
+        t('zoneEditor.maxPlantsMsg', { max: ENTITY_LIMITS.maxPlantsPerZone }),
+      );
+    }
+  }, [duplicateSelected, t]);
   const handleCloseDetail = useCallback(() => {
     setDetailOpen(false);
     select(null);
@@ -213,18 +236,27 @@ export default function ZoneEditorScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[
         styles.root,
-        { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom },
+        {
+          backgroundColor: theme.bg,
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
       ]}
     >
       <EditorToolbar
         zoneName={zone.name || t('zoneEditor.fallbackZone')}
         zoneType={zoneType}
+        dimensionsText={`${Number(zone.widthM)}×${Number(zone.heightM)} ${t('zoneEditor.detail.unitM')}`}
         saveStatus={saveStatus}
         canUndo={canUndo}
         canRedo={canRedo}
         hasSelection={Boolean(selected)}
         showGrid={showGrid}
         snapToGrid={snapToGrid}
+        catalogOpen={catalogOpen}
+        isLandscape={isLandscape}
         onBack={goBack}
         onUndo={undo}
         onRedo={redo}
@@ -233,11 +265,23 @@ export default function ZoneEditorScreen() {
         onFit={resetView}
         onToggleGrid={toggleGrid}
         onToggleSnap={toggleSnap}
-        onDuplicate={duplicateSelected}
+        onDuplicate={handleDuplicate}
         onDelete={deleteSelected}
+        onOpenCatalog={handleToggleCatalog}
         onSave={() => void saveNow()}
         theme={theme}
       />
+
+      {activePlantsCount >= ENTITY_LIMITS.softPlantsWarningPerZone ? (
+        <View style={[styles.warnBar, { backgroundColor: theme.warnBg, borderBottomColor: theme.warnBorder }]}>
+          <Text style={[styles.warnText, { color: theme.warnText }]}>
+            {t('zoneEditor.plantsWarningBar', {
+              count: activePlantsCount,
+              max: ENTITY_LIMITS.maxPlantsPerZone,
+            })}
+          </Text>
+        </View>
+      ) : null}
 
       {lastError || saveStatus === 'error' ? (
         <View style={[styles.errorBar, { backgroundColor: theme.danger }]}>
@@ -262,7 +306,7 @@ export default function ZoneEditorScreen() {
           />
         ) : null}
 
-        <View style={styles.canvasArea}>
+        <View style={[styles.canvasArea, isLandscape && styles.canvasAreaLandscape]}>
           <ZoneCanvas theme={theme} />
         </View>
 
@@ -273,17 +317,6 @@ export default function ZoneEditorScreen() {
           theme={theme}
         />
       </View>
-
-      {!catalogOpen && !(detailOpen && Boolean(selected)) ? (
-        <Pressable
-          accessibilityLabel={t('zoneEditor.openCatalogA11y')}
-          onPress={() => setCatalogOpen(true)}
-          style={[styles.fab, { backgroundColor: theme.ac, bottom: insets.bottom + 24, right: 24 }]}
-        >
-          <Plus size={20} color="#fff" />
-          <Text style={styles.fabText}>{t('zoneEditor.plantBtn')}</Text>
-        </Pressable>
-      ) : null}
 
       {!isWide ? (
         <PlantCatalogSheet
@@ -314,6 +347,7 @@ const styles = StyleSheet.create({
   workspaceCol: { flex: 1 },
   workspaceRow: { flex: 1, flexDirection: 'row' },
   canvasArea: { flex: 1, padding: 10 },
+  canvasAreaLandscape: { padding: 6 },
   errorBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -330,21 +364,12 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   retrySaveText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  fab: {
-    position: 'absolute',
-    right: 18,
-    flexDirection: 'row',
+  warnBar: {
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 28,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 5,
   },
-  fabText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  warnText: { fontSize: 12, fontWeight: '600' },
 });
 

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
-import { computePxPerMeter } from '@/src/features/zone-editor/lib/geometry';
+import { computePxPerMeter, resolveGridCellSizeM } from '@/src/features/zone-editor/lib/geometry';
 import { api } from '@/src/lib/api';
 import { CATEGORY_EMOJI } from '@/src/lib/zone-labels';
 import { useI18n } from '@/src/i18n';
@@ -46,6 +46,7 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
   const layout = layoutQuery.data;
   const widthM = Number(layout?.zone.width) || 4;
   const heightM = Number(layout?.zone.height) || 2;
+  const gridStepM = useMemo(() => resolveGridCellSizeM(widthM, heightM), [widthM, heightM]);
 
   // Висота слота під міні-схему (від 90 до 190 dp) пропорційно реальному співвідношенню сторін
   const slotHeight = useMemo(() => {
@@ -133,9 +134,10 @@ function ZoneMiniMapInner({ zoneId, availableWidth, highlightedId, onPress, them
               widthM={widthM}
               heightM={heightM}
               pxPerMeter={pxPerMeter}
-              gridStepM={0.25}
+              gridStepM={gridStepM}
+              minStepPx={6}
               minorColor={theme.name === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}
-              majorColor={theme.name === 'dark' ? 'rgba(63,174,109,0.35)' : 'rgba(47,143,87,0.35)'}
+              majorColor={theme.name === 'dark' ? 'rgba(63,174,109,0.48)' : 'rgba(47,143,87,0.45)'}
               originX={0}
               originY={0}
             />

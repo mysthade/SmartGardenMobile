@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { MessageResponse, PaginatedResponse, ZoneDto } from '@smart-garden/types';
 import type { CreateZoneInput, ListZonesQuery, UpdateZoneInput } from '@smart-garden/validation';
-import { defaultZoneSettings } from '@smart-garden/validation';
+import {
+  ENTITY_LIMITS,
+  defaultZoneSettings,
+  validateZoneDimensions,
+} from '@smart-garden/validation';
 import { toZoneDto } from '../common/mappers/garden.mapper';
 import { validationError } from '../common/errors/http-errors';
 import { buildPaginationMeta, decodeCursor, takePage } from '../common/utils/pagination.util';
@@ -18,14 +22,27 @@ export class ZonesService {
 
   async create(ownerId: string, gardenId: string, input: CreateZoneInput): Promise<ZoneDto> {
     await this.ownership.requireGarden(gardenId, ownerId);
+    const existingCount = await this.prisma.gardenZone.count({
+      where: { gardenId, deletedAt: null },
+    });
+    if (existingCount >= ENTITY_LIMITS.maxZonesPerGarden) {
+      throw validationError({
+        zone: [`Максимум ${ENTITY_LIMITS.maxZonesPerGarden} зон в одному саду`],
+      });
+    }
     const settings = input.settings ?? defaultZoneSettings(input.type);
+    const computedArea =
+      input.area ??
+      (input.width != null && input.height != null
+        ? String(Math.round(Number(input.width) * Number(input.height) * 100) / 100)
+        : null);
     const zone = await this.prisma.gardenZone.create({
       data: {
         gardenId,
         name: input.name,
         type: input.type,
         description: input.description ?? null,
-        area: input.area ?? null,
+        area: computedArea,
         positionX: input.positionX ?? null,
         positionY: input.positionY ?? null,
         width: input.width ?? null,
@@ -89,14 +106,46 @@ export class ZonesService {
   }
 
   async update(ownerId: string, zoneId: string, input: UpdateZoneInput): Promise<ZoneDto> {
-    await this.ownership.requireZone(zoneId, ownerId);
+    const existing = await this.ownership.requireZone(zoneId, ownerId);
+    let nextArea = input.area;
+    if (input.width !== undefined || input.height !== undefined || input.type !== undefined) {
+      const effectiveType = input.type ?? existing.type;
+      const effectiveW =
+        input.width !== undefined
+          ? input.width == null
+            ? 0
+            : Number(input.width)
+          : existing.width == null
+            ? 0
+            : Number(existing.width);
+      const effectiveH =
+        input.height !== undefined
+          ? input.height == null
+            ? 0
+            : Number(input.height)
+          : existing.height == null
+            ? 0
+            : Number(existing.height);
+      if (effectiveW > 0 && effectiveH > 0) {
+        const check = validateZoneDimensions(effectiveType, effectiveW, effectiveH);
+        if (!check.ok) {
+          throw validationError(
+            { [check.code === 'max_area' ? 'area' : 'width']: [check.message] },
+            check.message,
+          );
+        }
+        if (input.area === undefined && (input.width !== undefined || input.height !== undefined)) {
+          nextArea = String(check.areaSqM);
+        }
+      }
+    }
     const zone = await this.prisma.gardenZone.update({
       where: { id: zoneId },
       data: {
         name: input.name,
         type: input.type,
         description: input.description === undefined ? undefined : input.description,
-        area: input.area === undefined ? undefined : input.area,
+        area: nextArea === undefined ? undefined : nextArea,
         positionX: input.positionX === undefined ? undefined : input.positionX,
         positionY: input.positionY === undefined ? undefined : input.positionY,
         width: input.width === undefined ? undefined : input.width,

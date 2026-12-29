@@ -14,6 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthSettingsModal } from '@/src/components/LanguageSwitcher';
 import { useI18n } from '@/src/i18n';
 import { useTheme } from '@/src/theme/theme-context';
@@ -55,6 +56,7 @@ export function AuthScreenLayout({
   const { theme } = useTheme();
   const { t } = useI18n();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const internalScrollRef = useRef<ScrollViewInstance | null>(null);
@@ -99,6 +101,12 @@ export function AuthScreenLayout({
 
   return (
     <AuthBackground>
+      <View
+        style={[
+          styles.flex,
+          { paddingLeft: insets.left, paddingRight: insets.right },
+        ]}
+      >
       <AuthTopBar>{topBar ?? defaultTopBar}</AuthTopBar>
       <KeyboardAvoidingView
         style={styles.flex}
@@ -124,6 +132,7 @@ export function AuthScreenLayout({
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
       <AuthSettingsModal visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      </View>
     </AuthBackground>
   );
 }

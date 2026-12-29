@@ -3,8 +3,10 @@ import { Prisma } from '@prisma/client';
 import type { BedLayoutDto, BedLayoutPlantDto, BedLayoutSaveResponse } from '@smart-garden/types';
 import {
   DEFAULT_PLANT_SIZE_M,
+  ENTITY_LIMITS,
   isInsideAllowedArea,
   parseZoneSettings,
+  validateZoneDimensions,
   type UpdateBedLayoutInput,
 } from '@smart-garden/validation';
 import { conflict, notFound, validationError } from '../common/errors/http-errors';
@@ -60,6 +62,36 @@ export class BedLayoutService {
 
     const width = Number(input.bed.width);
     const height = Number(input.bed.height);
+    const prevWidth = zone.width == null ? NaN : Number(zone.width);
+    const prevHeight = zone.height == null ? NaN : Number(zone.height);
+    const dimensionsChanged =
+      !Number.isFinite(prevWidth) ||
+      !Number.isFinite(prevHeight) ||
+      Math.abs(width - prevWidth) > 1e-6 ||
+      Math.abs(height - prevHeight) > 1e-6;
+    if (dimensionsChanged) {
+      const dimCheck = validateZoneDimensions(zone.type, width, height);
+      if (!dimCheck.ok) {
+        throw validationError(
+          { [dimCheck.code === 'max_area' ? 'area' : 'width']: [dimCheck.message] },
+          dimCheck.message,
+        );
+      }
+    }
+
+    const newCreates = input.plants.filter((item) => item.op !== 'delete' && !item.id).length;
+    const deletes = input.plants.filter((item) => item.op === 'delete' && item.id).length;
+    if (newCreates > 0) {
+      const existingCount = await this.prisma.plant.count({
+        where: { zoneId, deletedAt: null },
+      });
+      if (existingCount + newCreates - deletes > ENTITY_LIMITS.maxPlantsPerZone) {
+        throw validationError({
+          plants: [`Максимум ${ENTITY_LIMITS.maxPlantsPerZone} рослин в одній зоні`],
+        });
+      }
+    }
+
     const settings = parseZoneSettings(
       zone.type,
       input.settings !== undefined ? input.settings : zone.settings,

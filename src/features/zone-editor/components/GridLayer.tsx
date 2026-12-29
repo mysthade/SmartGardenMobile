@@ -11,6 +11,8 @@ type GridLayerProps = {
   minorColor: string;
   /** Колір пунктирних меж великих квадратів. */
   majorColor: string;
+  /** Мінімальний крок сітки у пікселях перед подвоєнням (менше для міні-карти). */
+  minStepPx?: number;
   /** Зсув зони на полотні (пікселі). За замовчуванням (0,0). */
   originX?: number;
   originY?: number;
@@ -28,6 +30,7 @@ function GridLayerInner({
   gridStepM,
   minorColor,
   majorColor,
+  minStepPx = 14,
   originX = 0,
   originY = 0,
 }: GridLayerProps) {
@@ -35,7 +38,7 @@ function GridLayerInner({
     const effectiveStepM = resolveVisibleGridStep(
       gridStepM,
       pxPerMeter,
-      14,
+      minStepPx,
       Math.max(widthM, heightM),
     );
     const stepPx = effectiveStepM * pxPerMeter;
@@ -84,7 +87,7 @@ function GridLayerInner({
     }
 
     return { minorPath: minor.join(''), majorPath: major.join('') };
-  }, [widthM, heightM, pxPerMeter, gridStepM, originX, originY]);
+  }, [widthM, heightM, pxPerMeter, gridStepM, minStepPx, originX, originY]);
 
   if (!minorPath && !majorPath) {
     return null;

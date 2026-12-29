@@ -12,15 +12,20 @@ export default function TabLayout() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const summary = useDashboardSummary();
-  const { width, isCompact, isTablet, isShortViewport } = useResponsiveLayout();
+  const { width, isCompact, isTablet, isLandscape, isShortViewport } = useResponsiveLayout();
+  const compactBar = isLandscape || isShortViewport;
 
-  const iconSize = isCompact ? 20 : 22;
-  const tabBarHeight = isShortViewport
-    ? 54 + Math.max(insets.bottom, 4)
+  const iconSize = isCompact ? 20 : compactBar ? 19 : 22;
+  const tabBarHeight = compactBar
+    ? 50 + Math.max(insets.bottom, 4)
     : Platform.OS === 'ios'
       ? 88
       : 70 + (insets.bottom > 0 ? insets.bottom : 4);
-  const tabBarHorizontalPad = isTablet ? Math.max(24, Math.round((width - 640) / 2)) : 0;
+  const tabBarHorizontalPad = Math.max(
+    insets.left,
+    insets.right,
+    isTablet ? Math.round((width - 640) / 2) : 0,
+  );
 
   const tasksBadge = summary.data?.tasksTodayCount && summary.data.tasksTodayCount > 0
     ? summary.data.tasksTodayCount
@@ -37,8 +42,8 @@ export default function TabLayout() {
           borderTopColor: theme.bd,
           borderTopWidth: 1,
           height: tabBarHeight,
-          paddingBottom: insets.bottom > 0 ? insets.bottom : isShortViewport ? 4 : 8,
-          paddingTop: isShortViewport ? 4 : 8,
+          paddingBottom: insets.bottom > 0 ? insets.bottom : compactBar ? 4 : 8,
+          paddingTop: compactBar ? 4 : 8,
           paddingHorizontal: tabBarHorizontalPad,
           elevation: 8,
           shadowColor: '#000',
